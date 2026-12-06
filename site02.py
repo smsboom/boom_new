@@ -1,6 +1,6 @@
-import time
-from common import logger
-
+import time, re
+from common import logger, capture, mask_phone
+from captcha import solve_slider, HAS_CV2
 
 def doubao(tab, browser, phone, dry_run=True):
     res = "错误"
@@ -394,21 +394,35 @@ def nfby(tab, browser, phone, dry_run=True):
 
 
 def ydyp(tab, browser, phone, dry_run=True):
+    """移动云盘: 填手机号 -> 触发滑块 -> 求解 -> 发短信.
+    阿里云滑块通过通用 captcha.solve_slider 求解.
+    缺 cv2/numpy 时不影响其他站点, 仅 ydyp 报错."""
+    if not HAS_CV2:
+        logger.info('移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy')
+        return None
     tab.get('https://yun.139.com/w/#/')
-    time.sleep(1.5)
-    tab.ele('css=.default_box_phone input').input(phone)
+    time.sleep(5)
+    tel = tab.ele('css=input.code-phone-input', timeout=8)
+    if not tel:
+        logger.info('移动云盘失败：未找到手机号输入框'); return None
+    tel.input(phone, clear=True); time.sleep(0.5)
+    if tel.value != phone:
+        tel.input(phone, clear=True); time.sleep(0.4)
+    if tel.value != phone:
+        logger.info('移动云盘失败：手机号输入未生效'); return None
     if dry_run:
         logger.info('移动云盘 dry-run 通过'); return None
-    tab.listen.start(targets='/getSmsVerifyCode')
-    try:
-        tab.ele('css=.default_box_phone > span').click()
-    except Exception as e:
-        logger.info(f'移动云盘失败：{type(e).__name__}: {e}'); return None
-    pkt = tab.listen.wait(timeout=12)
-    if not pkt:
-        logger.info('移动云盘失败：未拿到响应'); return None
-    res = pkt.response.body
-    logger.info(f'----移动云盘----：{res}'); return res
+    # 触发: 获取验证码 -> 勾选并获取验证码 (弹出阿里云滑块)
+    tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1)
+    confirm = tab.ele('text=勾选并获取验证码', timeout=5)
+    if confirm:
+        confirm.click(); time.sleep(2)
+    # 通用滑块求解 (阿里云 DOM: 背景图 #aliyunCaptcha-img, 滑块 .slider-move, 容器 .aliyun-captcha)
+    ok = solve_slider(tab,
+                      bg_sel='#aliyunCaptcha-img',
+                      handle_sel='.slider-move',
+                      captcha_sel='.aliyun-captcha')
+    return {'solved': True} if ok else None
 
 
 def yiche(tab, browser, phone, dry_run=True):
