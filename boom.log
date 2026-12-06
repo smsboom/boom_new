@@ -1,0 +1,11 @@
+2026-12-06 15:15:22,523 - INFO - ----阿里云----：{'success': True}
+2026-12-06 15:15:22,523 - INFO - aliyun 成功
+2026-12-06 15:15:46,722 - ERROR - baidu 失败: 'bool' object has no attribute 'response'
+2026-12-06 15:15:49,705 - INFO - ----凤凰网----：{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}
+2026-12-06 15:15:49,705 - INFO - fenghuang 成功
+2026-12-06 15:15:59,216 - INFO - ----联通云盘----：{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '6006', 'RSP_DESC': '图形验证码未输入或缺失参数！', 'DATA': {'isNeedVerfyCode': 1}}}
+2026-12-06 15:15:59,216 - INFO - ltyp 成功
+2026-12-06 15:16:10,089 - ERROR - tyyp 失败: 
+该元素没有位置及大小。
+版本: 4.1.1.4
+2026-12-06 15:16:10,631 - INFO - 结果文件：result.csv

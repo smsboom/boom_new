@@ -1,0 +1,8 @@
+﻿运行时间,手机号,站点,状态,耗时(秒),返回/错误
+2026-12-06 15:16:10,****5544,aliyun,成功,54.88,{'success': True}
+2026-12-06 15:16:10,****5544,baidu,失败,24.21,AttributeError: 'bool' object has no attribute 'response'
+2026-12-06 15:16:10,****5544,fenghuang,成功,2.98,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
+2026-12-06 15:16:10,****5544,ltyp,成功,9.51,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '6006', 'RSP_DESC': '图形验证码未输入或缺失参数！', 'DATA': {'isNeedVerfyCode': 1}}}"
+2026-12-06 15:16:10,****5544,tyyp,失败,10.37,"NoRectError: 
+该元素没有位置及大小。
+版本: 4.1.1.4"
