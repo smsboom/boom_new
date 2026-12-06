@@ -67,6 +67,15 @@ jobs:
             *.log
           if-no-files-found: warn
 
+
+      # 把文件内容直接打到日志，不用下载 artifact 也能看到
+      - name: Show results in log
+        run: |
+          echo "===== 日志文件 ====="
+          for f in *.log; do [ -f "$f" ] && cat "$f"; done
+          echo "===== 结果文件 ====="
+          for f in result_*.json; do [ -f "$f" ] && cat "$f"; done
+
       - name: Commit all changes
         run: |
           git config --local user.email "action@github.com"
