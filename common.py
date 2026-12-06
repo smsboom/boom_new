@@ -2,8 +2,6 @@ import sys, time, json, logging
 from datetime import datetime
 from DrissionPage import Chromium, ChromiumOptions
 
-ALLOWED_TAIL = "5544"   # 改成你自己的号码后四位
-
 def create_browser():
     co = ChromiumOptions().auto_port()
     co.incognito()
@@ -13,15 +11,17 @@ def create_browser():
 logger = logging.getLogger('boom')
 if not logger.handlers:
     logger.setLevel(logging.INFO)
-    h = logging.StreamHandler(sys.stdout)
-    h.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
-    logger.addHandler(h)
+    fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    sh = logging.StreamHandler(sys.stdout)
+    sh.setFormatter(fmt)
+    logger.addHandler(sh)
+    fh = logging.FileHandler(f"boom_{datetime.now():%Y%m%d_%H%M%S}.log", encoding='utf-8')
+    fh.setFormatter(fmt)
+    logger.addHandler(fh)
 
 def check_phone(phone):
     if len(phone) != 11 or not phone.isdigit():
-        raise ValueError("手机号格式不对")
-    if phone[-4:] != ALLOWED_TAIL:
-        raise ValueError("号码不在白名单")
+        raise ValueError("手机号格式不对，应为 11 位数字")
 
 def safe_execute(func, phone, dry_run=True):
     start = time.time()
@@ -38,8 +38,10 @@ def safe_execute(func, phone, dry_run=True):
         item["ok"] = True
         if res is not None:
             item["response"] = res
+        logger.info(f"{func.__name__} 成功")
     except Exception as e:
         item["error"] = f"{type(e).__name__}: {e}"
+        logger.error(f"{func.__name__} 失败: {e}")
     finally:
         if browser is not None:
             try: browser.quit()
@@ -61,4 +63,5 @@ def save_results(results, phone):
     path = f"result_{datetime.now():%Y%m%d_%H%M%S}.json"
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    logger.info(f"结果文件：{path}")
     return path
