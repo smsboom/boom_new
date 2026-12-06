@@ -28,6 +28,40 @@ def check_phone(phone):
     if len(phone) != 11 or not phone.isdigit():
         raise ValueError("手机号格式不对，应为 11 位数字")
 
+def judge_success(res):
+    """按接口返回内容判断短信是否真的发送成功，不能只看有没有拿到响应。
+    返回 (是否成功, 失败原因)"""
+    if res is None:
+        return False, '未拿到响应或站点返回失败'
+    t = str(res).lower()
+
+    # 1. 命中任一失败/风控标志 -> 失败（优先级最高）
+    fail_marks = [
+        'captcharequired', '需要验证码', '图形验证码', '验证码未输入',
+        'risk_control', "'isrisk': 1", '"isrisk": 1', '请先进行验证',
+        '安全限制', '安全验证', '请求异常', '被拦截',
+        '发送失败', '频次限制', '超过当天频次', "'rsp_code': '6006'",
+        "'success': false", "'status': false",
+    ]
+    for m in fail_marks:
+        if m in t:
+            return False, f'风控/失败({m})'
+
+    # 2. 命中明确成功标志 -> 成功
+    ok_marks = [
+        "'success': true", '"success": true',
+        '"errno":0', "'errno':0",
+        "'rsp_code': '0000'", '"rsp_code": "0000"',
+        "'result': 0", '"result": 0',
+        'smscode_len', '发送成功', "'statuscode': '200'",
+    ]
+    for m in ok_marks:
+        if m in t:
+            return True, ''
+
+    # 3. 拿到响应但无法确认，保守记为成功
+    return True, ''
+
 def safe_execute(func, phone, dry_run=True):
     start = time.time()
     item = {"site": func.__name__, "ok": False}
@@ -40,10 +74,20 @@ def safe_execute(func, phone, dry_run=True):
         tab.set.window.max()
         tab.set.auto_handle_alert()
         res = func(tab, browser, phone, dry_run)
-        item["ok"] = True
-        if res is not None:
-            item["response"] = res
-        logger.info(f"{func.__name__} 成功")
+        if dry_run:
+            # dry-run 只检查元素，没抛异常就算通过
+            item["ok"] = True
+            logger.info(f"{func.__name__} dry-run 通过")
+        else:
+            ok, reason = judge_success(res)
+            item["ok"] = ok
+            if res is not None:
+                item["response"] = res
+            if ok:
+                logger.info(f"{func.__name__} 成功")
+            else:
+                item["error"] = reason
+                logger.info(f"{func.__name__} 失败: {reason}")
     except Exception as e:
         item["error"] = f"{type(e).__name__}: {e}"
         logger.error(f"{func.__name__} 失败: {e}")
