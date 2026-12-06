@@ -195,12 +195,97 @@ def kzxy(tab, browser, phone, dry_run=True):
     logger.info(f'----孔子学院----：{res}'); return res
 
 
+def _open_login_dialog(tab):
+    """点击右上角头像图标打开/激活登录弹窗 (必须主动点, 否则弹窗虽在DOM但输入框不响应)"""
+    for e in tab.eles('tag:img'):
+        try:
+            r = e.rect.location
+            if r and r[0] > 1200 and r[1] < 80 and e.attr('class') != 'check-logo':
+                e.click()
+                time.sleep(1.5)
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def mita(tab, browser, phone, dry_run=True):
     tab.get('https://www.xiezuocat.com/')
-    time.sleep(1.5)
+    time.sleep(3)
+
+    # 1. 打开登录弹窗
+    if not _open_login_dialog(tab):
+        logger.info('秘塔失败：未找到登录入口'); return None
+
+    # 2. 切到"手机验证"tab (by_js 规避 NoRect)
+    try:
+        tab.ele('text=手机验证', timeout=5).click(by_js=True)
+    except Exception as e:
+        logger.info(f'秘塔失败：未找到手机验证tab {e}'); return None
+    time.sleep(1)
+
+    # 3. 填手机号 (校验是否真的填进去, 必要时重试)
+    tel = tab.ele('css=.login-container input[placeholder=手机号]', timeout=5)
+    if not tel:
+        logger.info('秘塔失败：未找到手机号输入框'); return None
+    for _ in range(3):
+        tel.input(phone, clear=True)
+        time.sleep(0.4)
+        if tel.value == phone:
+            break
+    logger.info(f'手机号已输入: {tel.value}')
+    if tel.value != phone:
+        logger.info('秘塔失败：手机号输入未生效'); return None
+
     if dry_run:
         logger.info('秘塔 dry-run 通过'); return None
-    logger.info('秘塔失败：登录入口为动态图标，未找到稳定选择器'); return None
+
+    # 4. 勾选"我已阅读并同意"协议 (默认未勾)
+    try:
+        for cb in tab.eles('css=.login-container .el-checkbox'):
+            label = cb.text or ''
+            if ('用户协议' in label or '隐私' in label) and 'is-checked' not in (cb.attr('class') or ''):
+                cb.click(by_js=True)
+                time.sleep(0.5)
+                break
+    except Exception as e:
+        logger.info(f'秘塔警告：协议勾选异常 {e}')
+
+    # 5. 监听 verify 接口并点击获取验证码
+    #    站点会连发两个请求: 先 login_sms(老号成功/新号失败), 再 signup(新号成功)
+    #    所以要收集所有包, 找 code==0 的那个
+    btn = tab.ele('css=.login-container .phonecode-btn', timeout=3)
+    if not btn:
+        logger.info('秘塔失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start(targets='verify?type=')
+    btn.click(by_js=True)
+    logger.info('已点击 获取短信验证码')
+
+    pkts = tab.listen.wait(count=5, timeout=12, fit_count=False)
+    tab.listen.stop()
+    if not pkts:
+        logger.info('秘塔失败：未拿到响应'); return None
+
+    pkts = pkts if isinstance(pkts, (list, tuple)) else [pkts]
+    success = None
+    for p in pkts:
+        # 只认短信相关请求, 排除 invite_code 等其它 verify 校验
+        if 'type=login_sms' not in p.url and 'type=signup' not in p.url:
+            continue
+        try:
+            body = p.response.body
+            logger.info(f'----秘塔----：{p.url} | {body}')
+            if isinstance(body, dict) and body.get('code') == 0:
+                success = body
+        except Exception as e:
+            logger.info(f'响应体读取失败: {e}')
+
+    if success:
+        return success
+    logger.info('秘塔失败：短信接口(login_sms/signup)未返回 code==0, 可能是发送频率过快或风控')
+    return None
+
 
 
 def _click_register_panel(tab):
