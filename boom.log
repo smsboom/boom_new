@@ -229,3 +229,8 @@
 2026-12-06 19:50:59,444 - INFO - ----水滴筹----：{'code': 0, 'msg': None, 'data': None}
 2026-12-06 19:50:59,444 - INFO - shuidichou 成功
 2026-12-06 19:51:00,449 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 19:55:48 ==========
+2026-12-06 19:56:11,471 - INFO - 豆包失败：未找到登录按钮 url=https://www.doubao.com/security/doubao-region-ban?source=1 title=豆包，截图 doubao_debug.png
+2026-12-06 19:56:11,518 - INFO - doubao 失败: 未拿到响应或站点返回失败
+2026-12-06 19:56:12,388 - INFO - 结果文件：result.csv

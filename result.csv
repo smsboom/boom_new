@@ -99,3 +99,4 @@
 参数: {'locator': 'css:button[data-testid=""to_login_button""]', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4"
 2026-12-06 19:51:00,****5544,shuidichou,✅ 成功,20.3,"{'code': 0, 'msg': None, 'data': None}"
+2026-12-06 19:56:12,****5111,doubao,❌ 失败,23.88,未拿到响应或站点返回失败
