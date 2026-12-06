@@ -27,18 +27,73 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
 
     log('百度：开始')
     tab.get('https://www.baidu.com/', timeout=30)
-    try:
-        tab.ele('css=#s-top-loginbtn', timeout=10).click(by_js=True)
-        tab.ele('css=[id*="changeSmsCodeItem"]', timeout=10).click(by_js=True)
-        phone_el = tab.ele('css=input[id*="__smsPhone"]', timeout=10)
-    except Exception as e:
-        log(f'百度失败：前置步骤出错 {type(e).__name__}: {e}')
+    time.sleep(3)   # GHA 网络慢，等登录按钮的 JS 事件绑定完，否则 by_js 点击是白点
+    log('百度：页面已加载，找登录按钮')
+
+    login = None
+    for sel in ('css=#s-top-loginbtn', 'text:登录'):
+        try:
+            el = tab.ele(sel, timeout=8)
+            if el and el.states.is_displayed:
+                login = el
+                break
+        except Exception:
+            pass
+    if not login:
+        snippet = ''
+        try:
+            snippet = (tab.run_js('return document.body.innerText') or '')[:250].replace('\n', ' ')
+        except Exception:
+            pass
+        log(f'百度失败：没找到登录按钮，标题={tab.title}，正文={snippet}')
         return None
+    try:
+        login.click()                    # 真实点击优先
+    except Exception:
+        login.click(by_js=True)
+    time.sleep(2)
+
+    # 有的环境登录框会开在新标签页
+    try:
+        if browser is not None and browser.tabs_count > 1:
+            tab = browser.latest_tab
+    except Exception:
+        pass
+    log('百度：已点登录，等短信登录入口')
+
+    sms_tab = None
+    for sel in ('css=[id*="changeSmsCodeItem"]',
+                'css=#TANGRAM__PSP_11__changeSmsCodeItem',
+                'text:短信登录'):
+        try:
+            el = tab.ele(sel, timeout=6)
+            if el:
+                sms_tab = el
+                break
+        except Exception:
+            pass
+    if not sms_tab:
+        snippet = ''
+        try:
+            snippet = (tab.run_js('return document.body.innerText') or '')[:250].replace('\n', ' ')
+        except Exception:
+            pass
+        log(f'百度失败：登录框/短信入口没出现，标题={tab.title}，正文={snippet}')
+        return None
+    log('百度：找到短信登录入口')
+    sms_tab.click(by_js=True)
+    time.sleep(1)
+
+    try:
+        phone_el = tab.ele('css=input[id*="__smsPhone"]', timeout=10)
+    except Exception:
+        phone_el = None
     if not phone_el:
         log('百度失败：短信面板未出现')
         return None
     phone_el.input(str(phone))
     time.sleep(0.3)
+    log('百度：手机号已填')
 
     # 关键：不勾协议，百度会静默丢弃点击，一个请求都不发
     try:
@@ -84,6 +139,7 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
         packets = [p for p in tab.listen.steps(timeout=1) if p]
     finally:
         tab.listen.stop()
+    log(f'百度：抓到 {len(packets)} 个包')
 
     hits = [p for p in packets if url_re.search(p.url or '')]
     if hits:
@@ -116,6 +172,7 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
             pass
     log(f'百度失败：{hint or "点击后未产生任何请求（接口路径变化或风控）"}')
     return None
+
 
 
 
