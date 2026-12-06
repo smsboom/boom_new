@@ -203,7 +203,7 @@ def mita(tab, browser, phone, dry_run=True):
     logger.info('秘塔失败：登录入口为动态图标，未找到稳定选择器'); return None
 
 
-def nfby(tab, browser, phonenum):
+def nfby(tab, browser, phone, dry_run=True):
     # browser 参数保留兼容现有调用；签到流程结束前不要关闭它
     tab.get("https://www.cnppump.ltd/#/CN/login/tel")
 
