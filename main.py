@@ -18,6 +18,12 @@ def main():
     confirmed = args.confirm or os.environ.get('GITHUB_ACTIONS') == 'true'
     dry = args.dry_run or not confirmed
 
+    # 在日志写入本次运行的分隔标记，workflow 靠它只回显本次内容
+    from datetime import datetime
+    run_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    with open('boom.log', 'a', encoding='utf-8') as f:
+        f.write(f'\n========== RUN START {run_at} ==========\n')
+
     print('=' * 60)
     print(f'手机号：****{args.phone[-4:]}   模式：{"真实发送" if not dry else "只检查元素"}')
     print('=' * 60)
