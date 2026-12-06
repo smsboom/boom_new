@@ -1,6 +1,9 @@
-import sys, time, json, logging
+import sys, time, csv, os, logging
 from datetime import datetime
 from DrissionPage import Chromium, ChromiumOptions
+
+LOG_FILE = "boom.log"        # 所有日志都进这一个文件，追加模式
+RESULT_FILE = "result.csv"   # 所有结果都进这一个 CSV，追加模式
 
 def create_browser():
     co = ChromiumOptions().auto_port()
@@ -17,7 +20,7 @@ if not logger.handlers:
     sh = logging.StreamHandler(sys.stdout)
     sh.setFormatter(fmt)
     logger.addHandler(sh)
-    fh = logging.FileHandler(f"boom_{datetime.now():%Y%m%d_%H%M%S}.log", encoding='utf-8')
+    fh = logging.FileHandler(LOG_FILE, mode='a', encoding='utf-8')
     fh.setFormatter(fmt)
     logger.addHandler(fh)
 
@@ -52,18 +55,19 @@ def safe_execute(func, phone, dry_run=True):
     return item
 
 def save_results(results, phone):
-    data = {
-        "run_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "phone": "****" + phone[-4:],
-        "tasks": results,
-        "summary": {
-            "total": len(results),
-            "success": sum(r["ok"] for r in results),
-            "failed": sum(not r["ok"] for r in results),
-        },
-    }
-    path = f"result_{datetime.now():%Y%m%d_%H%M%S}.json"
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    logger.info(f"结果文件：{path}")
-    return path
+    run_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    write_header = not os.path.exists(RESULT_FILE) or os.path.getsize(RESULT_FILE) == 0
+    # utf-8-sig 让 Excel 打开中文不乱码
+    with open(RESULT_FILE, "a", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        if write_header:
+            writer.writerow(["运行时间", "手机号", "站点", "状态", "耗时(秒)", "返回/错误"])
+        for item in results:
+            status = "成功" if item["ok"] else "失败"
+            detail = item.get("response") or item.get("error") or ""
+            writer.writerow([
+                run_at, "****" + phone[-4:], item["site"],
+                status, item["elapsed"], str(detail)[:200],
+            ])
+    logger.info(f"结果文件：{RESULT_FILE}")
+    return RESULT_FILE
