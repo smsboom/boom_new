@@ -20,12 +20,13 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
     try:
         log = logger.info          # 复用你项目里的 logger
     except NameError:
-        log = print                # 没有就退化成 print，保证单文件可用
+        log = lambda msg: print(msg, flush=True)   # CI 里 print 必须 flush，否则日志憋着不输出
 
     # 接口路径会变，宽抓包后再按 URL 筛
     url_re = re.compile(r'(senddpass|login/sms|sms/send|smscode|sendcode|v2/api\?.*sms)', re.I)
 
-    tab.get('https://www.baidu.com/')
+    log('百度：开始')
+    tab.get('https://www.baidu.com/', timeout=30)
     try:
         tab.ele('css=#s-top-loginbtn', timeout=10).click(by_js=True)
         tab.ele('css=[id*="changeSmsCodeItem"]', timeout=10).click(by_js=True)
@@ -74,11 +75,13 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
         log('百度失败：找不到发送验证码按钮')
         return None
 
+    log('百度：点击发送验证码')
     tab.listen.start(targets=True)
     try:
         send_btn.click()           # 真实点击，不用 by_js，避免绕过百度的事件校验
         time.sleep(timeout)
-        packets = list(tab.listen.steps())
+        # steps() 不传 timeout 是无限生成器，会永远卡住；这里必须给 timeout，并过滤结尾哨兵 False
+        packets = [p for p in tab.listen.steps(timeout=1) if p]
     finally:
         tab.listen.stop()
 
@@ -113,6 +116,7 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
             pass
     log(f'百度失败：{hint or "点击后未产生任何请求（接口路径变化或风控）"}')
     return None
+
 
 
 def fenghuang(tab, browser, phone, dry_run=True):
