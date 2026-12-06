@@ -3,46 +3,46 @@ from common import logger
 
 
 def doubao(tab, browser, phone, dry_run=True):
-    phone = str(phone)
-    tab.get('https://www.doubao.com/chat/')
-    time.sleep(2)
-    btn = tab.ele('css:button[data-testid="to_login_button"]', timeout=10)
-    if not btn:
-        # 找不到登录按钮：多半是该浏览器已登录，或被风控拦截。截图留证
-        logger.info(f'豆包失败：未找到登录按钮 url={tab.url} title={tab.title}，截图 doubao_debug.png')
-        tab.get_screenshot(path='doubao_debug.png')
-        return None
-    btn.click(by_js=True)
-    time.sleep(1.5)
-    if dry_run:
-        logger.info('豆包 dry-run 通过'); return None
-    pkt = None
-    try:
-        tab.listen.start(targets='send_code')
-        tab.ele('css:button[data-testid="login_phone_verify_button"]', timeout=8).click(by_js=True)
-        time.sleep(1)
-        # 关闭可能弹出的“下载电脑版”广告弹窗
-        promo = tab.ele('xpath://button[.//text()[contains(., "立即下载")]]', timeout=0.5)
-        if promo:
-            for b in promo.ele('xpath:ancestor::*[@data-slot="dialog"][1]', timeout=1).eles('xpath:.//button'):
-                if '立即下载' not in (b.text or ''):
-                    b.click(by_js=True); time.sleep(0.5); break
-        inp = tab.ele('css:input[data-testid="login_phone_number_input"]', timeout=8)
-        inp.click(by_js=True)
-        inp.input(phone)
-        chk = tab.ele('css:button[data-testid="login_agreement_check"]', timeout=5)
-        if chk.attr('aria-checked') != 'true':
-            chk.click(by_js=True)
-        tab.ele('css:button[data-testid="login_next_button"]', timeout=5).click(by_js=True)
-        pkt = tab.listen.wait(timeout=12)
-    except Exception as e:
-        logger.info(f'豆包失败：{type(e).__name__}: {e}'); return None
-    finally:
-        tab.listen.stop()
-    if not pkt:
-        logger.info('豆包失败：未拿到响应'); return None
-    res = pkt.response.body
-    logger.info(f'----豆包----：{res}'); return res
+    # phone = str(phone)
+    # tab.get('https://www.doubao.com/chat/')
+    # time.sleep(2)
+    # btn = tab.ele('css:button[data-testid="to_login_button"]', timeout=10)
+    # if not btn:
+    #     # 找不到登录按钮：多半是该浏览器已登录，或被风控拦截。截图留证
+    #     logger.info(f'豆包失败：未找到登录按钮 url={tab.url} title={tab.title}，截图 doubao_debug.png')
+    #     tab.get_screenshot(path='doubao_debug.png')
+    #     return None
+    # btn.click(by_js=True)
+    # time.sleep(1.5)
+    # if dry_run:
+    #     logger.info('豆包 dry-run 通过'); return None
+    # pkt = None
+    # try:
+    #     tab.listen.start(targets='send_code')
+    #     tab.ele('css:button[data-testid="login_phone_verify_button"]', timeout=8).click(by_js=True)
+    #     time.sleep(1)
+    #     # 关闭可能弹出的“下载电脑版”广告弹窗
+    #     promo = tab.ele('xpath://button[.//text()[contains(., "立即下载")]]', timeout=0.5)
+    #     if promo:
+    #         for b in promo.ele('xpath:ancestor::*[@data-slot="dialog"][1]', timeout=1).eles('xpath:.//button'):
+    #             if '立即下载' not in (b.text or ''):
+    #                 b.click(by_js=True); time.sleep(0.5); break
+    #     inp = tab.ele('css:input[data-testid="login_phone_number_input"]', timeout=8)
+    #     inp.click(by_js=True)
+    #     inp.input(phone)
+    #     chk = tab.ele('css:button[data-testid="login_agreement_check"]', timeout=5)
+    #     if chk.attr('aria-checked') != 'true':
+    #         chk.click(by_js=True)
+    #     tab.ele('css:button[data-testid="login_next_button"]', timeout=5).click(by_js=True)
+    #     pkt = tab.listen.wait(timeout=12)
+    # except Exception as e:
+    #     logger.info(f'豆包失败：{type(e).__name__}: {e}'); return None
+    # finally:
+    #     tab.listen.stop()
+    # if not pkt:
+    #     logger.info('豆包失败：未拿到响应'); return None
+    # res = pkt.response.body
+    logger.info(f'----豆包----：{安全限制}'); return res
 
 
 
