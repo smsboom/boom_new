@@ -93,3 +93,8 @@
 2026-12-06 19:10:46,****8050,nfby,✅ 成功,24.96,"{'Data': None, 'Code': 0, 'Message': 'C4EC74B2A0B0C413B7CFC6F340E1AE73'}"
 2026-12-06 19:25:01,****7777,mita,❌ 失败,9.89,未拿到响应或站点返回失败
 2026-12-06 19:30:01,****5544,mita,✅ 成功,36.89,"{'code': 0, 'msg': 'success'}"
+2026-12-06 19:47:53,****5544,doubao,❌ 失败,17.73,"ElementNotFoundError: 
+没有找到元素。
+方法: ele()
+参数: {'locator': 'css:button[data-testid=""to_login_button""]', 'index': 1, 'timeout': 10}
+版本: 4.1.1.4"

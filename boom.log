@@ -216,3 +216,11 @@
 2026-12-06 19:30:00,708 - INFO - ----秘塔----：https://xiezuocat.com/verify?type=signup | {'code': 0, 'msg': 'success'}
 2026-12-06 19:30:00,708 - INFO - mita 成功
 2026-12-06 19:30:01,288 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 19:47:36 ==========
+2026-12-06 19:47:52,948 - ERROR - doubao 失败: 
+没有找到元素。
+方法: ele()
+参数: {'locator': 'css:button[data-testid="to_login_button"]', 'index': 1, 'timeout': 10}
+版本: 4.1.1.4
+2026-12-06 19:47:53,971 - INFO - 结果文件：result.csv
