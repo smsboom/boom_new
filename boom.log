@@ -35,3 +35,13 @@
 参数: {'locator': 'css=#tab-pw > span', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4
 2026-12-06 15:53:08,754 - INFO - 结果文件：result.csv
+2026-12-06 16:01:08,510 - INFO - ----阿里云----：{'success': True}
+2026-12-06 16:01:08,510 - INFO - aliyun 成功
+2026-12-06 16:01:30,405 - ERROR - baidu 失败: 'bool' object has no attribute 'response'
+2026-12-06 16:01:35,016 - INFO - ----凤凰网----：{'smscode_len': 6}
+2026-12-06 16:01:35,016 - INFO - fenghuang 成功
+2026-12-06 16:01:44,985 - INFO - ----联通云盘----：{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}
+2026-12-06 16:01:44,985 - INFO - ltyp 成功
+2026-12-06 16:01:55,973 - INFO - ----天翼云盘----：{'result': 0, 'msg': 'success'}
+2026-12-06 16:01:55,974 - INFO - tyyp 成功
+2026-12-06 16:01:57,023 - INFO - 结果文件：result.csv
