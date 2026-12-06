@@ -151,3 +151,66 @@ def save_results(results, phone):
             ])
     logger.info(f"结果文件：{RESULT_FILE}")
     return RESULT_FILE
+
+
+def update_readme_success_rate():
+    """统计 result.csv 全部历史，按站点算成功率，更新 README 站点清单的「成功率」列。
+    直接执行 `python common.py` 即可，供 GitHub Actions 在每次运行后调用。
+    """
+    if not os.path.exists(RESULT_FILE):
+        logger.info(f'未找到 {RESULT_FILE}，跳过 README 成功率更新')
+        return
+
+    stats = {}
+    with open(RESULT_FILE, encoding='utf-8-sig', newline='') as f:
+        for row in csv.reader(f):
+            if len(row) < 4 or row[0] == '运行时间':
+                continue
+            site = row[2].strip()
+            if not site:
+                continue
+            ok, total = stats.get(site, (0, 0))
+            stats[site] = (ok + (1 if '✅' in row[3] else 0), total + 1)
+
+    rates = {
+        site: f'{ok / total * 100:.1f}%（{ok}/{total}）'
+        for site, (ok, total) in stats.items() if total
+    }
+
+    readme = 'README.md'
+    if not os.path.exists(readme):
+        logger.info('未找到 README.md，跳过成功率更新')
+        return
+
+    with open(readme, encoding='utf-8') as f:
+        lines = f.readlines()
+
+    changed = False
+    out = []
+    for line in lines:
+        if line.lstrip().startswith('|'):
+            parts = line.rstrip('\n').split('|')
+            if len(parts) >= 7:                       # 新格式：5 列 + 首尾空
+                func = parts[2].strip()
+                if func in rates and parts[5].strip() != rates[func]:
+                    parts[5] = f' {rates[func]} '
+                    line = '|'.join(parts) + '\n'
+                    changed = True
+            elif len(parts) == 6:                     # 旧格式：4 列，补成功率列
+                func = parts[2].strip()
+                if func in rates:
+                    parts = parts[:-1] + [f' {rates[func]} ', '']
+                    line = '|'.join(parts) + '\n'
+                    changed = True
+        out.append(line)
+
+    if changed:
+        with open(readme, 'w', encoding='utf-8') as f:
+            f.writelines(out)
+        logger.info(f'README 站点成功率已更新（{len(rates)} 个站点）')
+    else:
+        logger.info('README 站点成功率无需更新')
+
+
+if __name__ == '__main__':
+    update_readme_success_rate()
