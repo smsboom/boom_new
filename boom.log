@@ -239,3 +239,8 @@
 2026-12-06 19:59:32,779 - INFO - ----巨量----：{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_CGCYVMQKZFZAGUWRU4K2ZYZVHGJH2MX4'}
 2026-12-06 19:59:32,779 - INFO - juliang 成功
 2026-12-06 19:59:33,799 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 20:10:08 ==========
+2026-12-06 20:10:38,432 - INFO - ----雪球----：{'success': True}
+2026-12-06 20:10:38,432 - INFO - xueqiu 成功
+2026-12-06 20:10:39,446 - INFO - 结果文件：result.csv
