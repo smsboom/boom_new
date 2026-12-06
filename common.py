@@ -63,7 +63,7 @@ def save_results(results, phone):
         if write_header:
             writer.writerow(["运行时间", "手机号", "站点", "状态", "耗时(秒)", "返回/错误"])
         for item in results:
-            status = "成功" if item["ok"] else "失败"
+            status = "✅ 成功" if item["ok"] else "❌ 失败"
             detail = item.get("response") or item.get("error") or ""
             writer.writerow([
                 run_at, "****" + phone[-4:], item["site"],
