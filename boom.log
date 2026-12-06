@@ -185,3 +185,7 @@
 2026-12-06 18:06:02,040 - INFO - ----火山引擎----：{'ResponseMetadata': {'RequestId': '20261206180600E9A664140767B20A1B41', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCredentialId': '40dd36a6-d04e-4e2a-b100-96f288b542f5', 'CurState': 'Blank', 'AuthType': '', 'AuthIdentityType': '', 'AuthedIdentityList': None, 'CurSession': None}, 'EventName': 'SendTelCode'}
 2026-12-06 18:06:02,040 - INFO - huoshanyq 成功
 2026-12-06 18:06:03,044 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 18:43:48 ==========
+2026-12-06 18:44:00,009 - ERROR - nfby 失败: nfby() takes 3 positional arguments but 4 were given
+2026-12-06 18:44:00,619 - INFO - 结果文件：result.csv
