@@ -68,13 +68,20 @@ jobs:
           if-no-files-found: warn
 
 
-      # 把文件内容直接打到日志，不用下载 artifact 也能看到
+      # 只回显本次运行的内容：日志取最后一个 RUN START 之后，CSV 取表头+最近10行
       - name: Show results in log
         run: |
-          echo "===== 日志文件 (boom.log) ====="
-          [ -f boom.log ] && cat boom.log
-          echo "===== 结果文件 (result.csv) ====="
-          [ -f result.csv ] && cat result.csv
+          echo "===== 本次运行日志 (boom.log) ====="
+          if [ -f boom.log ] && grep -q 'RUN START' boom.log; then
+            awk '/RUN START/{buf=""} {buf=buf $0 ORS} END{printf "%s", buf}' boom.log
+          elif [ -f boom.log ]; then
+            cat boom.log
+          fi
+          echo "===== 结果文件 (result.csv, 表头+最近10行) ====="
+          if [ -f result.csv ]; then
+            head -1 result.csv
+            tail -n 10 result.csv
+          fi
 
       - name: Commit all changes
         run: |
