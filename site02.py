@@ -1,4 +1,4 @@
-import time, re
+import time, re,os
 from common import logger, capture, mask_phone
 from captcha import solve_slider, HAS_CV2
 
