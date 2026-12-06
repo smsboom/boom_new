@@ -203,43 +203,83 @@ def mita(tab, browser, phone, dry_run=True):
     logger.info('秘塔失败：登录入口为动态图标，未找到稳定选择器'); return None
 
 
+def _click_register_panel(tab):
+    """点击'注册'按钮切换到注册面板"""
+    for b in tab.eles('css=button.btn'):
+        if (b.text or '').strip() == '注册':
+            b.click()
+            return True
+    return False
+
+
 def nfby(tab, browser, phone, dry_run=True):
-    # browser 参数保留兼容现有调用；签到流程结束前不要关闭它
-    tab.get("https://www.cnppump.ltd/#/CN/login/tel")
+    tab.get('https://www.cnppump.ltd/#/CN/login/tel')
+    time.sleep(3)
 
-    # 切换到原代码指定的手机号入口
-    tab.ele(
-        "css=#pane-tel > div > button:nth-child(6)",
-        timeout=10,
-    ).click()
+    # 1. 切换到注册面板
+    if not _click_register_panel(tab):
+        logger.info('南方泵业失败：未找到注册按钮'); return None
+    time.sleep(2)
 
-    # 直接定位并填写手机号，避免依赖“手机号”标签的多层相对位置
-    phone_input = tab.ele("css:input[type='tel']", timeout=10)
-    phone_input.input(str(phonenum), clear=True)
+    # 2. 填手机号, 失焦触发 GetAuth (拿图形码答案)
+    tel = tab.ele('css=input[placeholder=请输入手机号]', timeout=8)
+    if not tel:
+        logger.info('南方泵业失败：未找到手机号输入框'); return None
+    tab.listen.start(targets='SmsAuth/GetAuth')
+    tel.input(phone)
+    tab.run_js('document.activeElement && document.activeElement.blur()')
+    pkt = tab.listen.wait(timeout=8)
+    tab.listen.stop()
+    if not pkt:
+        logger.info('南方泵业失败：未拿到图形码(GetAuth无响应)'); return None
+    try:
+        auth_body = pkt.response.body
+        auth_code = auth_body['Data']
+        if auth_body.get('Code') != 0 or not auth_code:
+            raise ValueError(str(auth_body))
+    except Exception as e:
+        logger.info(f'南方泵业失败：图形码获取异常 {e}'); return None
+    logger.info(f'图形码答案: {auth_code}')
 
-    # 必须在点击发送按钮之前启动监听
-    tab.listen.start(targets="GetTelVerifyCode3")
+    if dry_run:
+        logger.info('南方泵业 dry-run 通过'); return None
 
-    send_button = tab.ele(
-        "css=#app > div > div.forms-container > div > "
-        "form.el-form.el-form--default.el-form--label-right.sign-up-form.login_form > "
-        "div > div > div:nth-child(3) > div > div:nth-child(2) > button > span",
-        timeout=10,
-    )
-    send_button.click()
+    # 3. 填图形码 (验证码按钮随后出现)
+    time.sleep(1)
+    img_inp = tab.ele('css=input[placeholder=请输入图文验证码]', timeout=5)
+    if not img_inp:
+        logger.info('南方泵业失败：未找到图形码输入框'); return None
+    img_inp.input(auth_code)
+    tab.run_js('document.activeElement && document.activeElement.blur()')
+    time.sleep(1.5)
 
-    packet = tab.listen.wait(timeout=15)
-    if packet is False:
-        raise TimeoutError("等待验证码请求超时")
+    # 4. 找"验证码"按钮并点击
+    code_btn = None
+    for b in tab.eles('tag:button'):
+        try:
+            if b.states.is_displayed and b.rect.size[0] > 0 and (
+                    '获取' in (b.text or '') or (b.text or '').strip() == '验证码'):
+                code_btn = b
+                break
+        except Exception:
+            continue
+    if not code_btn:
+        logger.info('南方泵业失败：验证码按钮未出现(图形码可能未通过校验)'); return None
 
-    if packet.response is None:
-        raise RuntimeError("验证码请求没有收到响应")
+    tab.listen.start(targets='GetTelVerifyCode')
+    code_btn.click()
+    pkt = tab.listen.wait(timeout=10)
+    tab.listen.stop()
+    if not pkt:
+        logger.info('南方泵业失败：未拿到响应'); return None
 
-    # 只记录 HTTP 状态，不读取或记录验证码接口的响应内容
-    logger.info("验证码请求收到 HTTP 响应：%s", packet.response.status)
+    res = pkt.response.body
+    logger.info(f'----南方泵业----：{res}')
 
-    # 验证码由你从手机短信中读取后输入
-    return input("请输入短信验证码：").strip()
+    if isinstance(res, dict) and res.get('Code') == 0:
+        return res   # 短信已发送
+    logger.info('南方泵业失败：接口返回异常')
+    return None
 
 
 def ydyp(tab, browser, phone, dry_run=True):
