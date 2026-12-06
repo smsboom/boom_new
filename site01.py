@@ -69,7 +69,8 @@ def tyyp(tab, browser, phone, dry_run=True):
     logger.info(f'----天翼云盘----：{res}'); return res
 
 def xhs(tab, browser, phone, dry_run=True):
-    logger.info(f'----小红书----：{安全限制}'); return res
+    res = "错误"
+    logger.info(f'----小红书----：{res}'); return res
     # phone = str(phone)
     # # 无头模式下 UA 带 HeadlessChrome，小红书会判定风险并跳到“安全限制”页，这里改成普通 Chrome
     # ua = tab.run_js('return navigator.userAgent')
