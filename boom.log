@@ -308,3 +308,8 @@
 2026-12-06 21:19:44,692 - INFO - 移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy
 2026-12-06 21:19:44,692 - INFO - ydyp 失败: 未拿到响应或站点返回失败
 2026-12-06 21:19:45,181 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 21:27:17 ==========
+2026-12-06 21:27:25,684 - INFO - 移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy
+2026-12-06 21:27:25,684 - INFO - ydyp 失败: 未拿到响应或站点返回失败
+2026-12-06 21:27:26,244 - INFO - 结果文件：result.csv
