@@ -1,0 +1,56 @@
+{
+  "run_at": "2026-12-06 15:09:25",
+  "phone": "****5544",
+  "tasks": [
+    {
+      "site": "aliyun",
+      "ok": true,
+      "response": {
+        "success": true
+      },
+      "elapsed": 20.75
+    },
+    {
+      "site": "baidu",
+      "ok": false,
+      "error": "AttributeError: 'bool' object has no attribute 'response'",
+      "elapsed": 21.62
+    },
+    {
+      "site": "fenghuang",
+      "ok": true,
+      "response": {
+        "code": "CaptchaRequired",
+        "msg": "code: CaptchaRequired, msg: 需要验证码",
+        "tips": "需要验证码"
+      },
+      "elapsed": 3.98
+    },
+    {
+      "site": "ltyp",
+      "ok": true,
+      "response": {
+        "STATUS": "200",
+        "MSG": "服务调用成功！",
+        "LOGID": null,
+        "RSP": {
+          "RSP_CODE": "0000",
+          "RSP_DESC": "成功",
+          "DATA": null
+        }
+      },
+      "elapsed": 7.82
+    },
+    {
+      "site": "tyyp",
+      "ok": false,
+      "error": "NoRectError: \n该元素没有位置及大小。\n版本: 4.1.1.4",
+      "elapsed": 11.25
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "success": 3,
+    "failed": 2
+  }
+}
