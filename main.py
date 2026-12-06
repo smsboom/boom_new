@@ -2,8 +2,10 @@ import os
 import argparse
 from common import safe_execute, save_results
 from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou
+from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
 
-TASKS = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou]
+TASKS = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
+         doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche]
 
 def main():
     ap = argparse.ArgumentParser(description='自有号码测试')
