@@ -1,7 +1,7 @@
 import os
 import argparse
 from common import safe_execute, save_results
-from sites_01 import aliyun, baidu, fenghuang, ltyp, tyyp
+from sites01 import aliyun, baidu, fenghuang, ltyp, tyyp
 
 TASKS = [aliyun, baidu, fenghuang, ltyp, tyyp]
 
