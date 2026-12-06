@@ -106,28 +106,65 @@ def xueqiu(tab, browser, phone, dry_run=True):
 
 def juliang(tab, browser, phone, dry_run=True):
     tab.get('https://business.oceanengine.com/login')
-    time.sleep(3)
-    login = tab.ele('text=手机登录', timeout=3)
-    if not login:
+    time.sleep(6)          # 页面要加载 mssdk 风控 SDK，3 秒不够
+
+    # 默认是「邮箱登录」，必须先切到「手机登录」。
+    # 用精确 css：text=手机登录 会模糊匹配到外层容器
+    sw = tab.ele('css=div.account-center-switch-button.mobile', timeout=5)
+    if not sw:
         logger.info('巨量失败：手机登录入口未找到'); return None
-    login.click(by_js=True)
-    time.sleep(1)
+    sw.click()
+    time.sleep(2)
+
     inp = tab.ele('css=input[placeholder="请输入手机号码"]', timeout=3)
     if not inp:
         logger.info('巨量失败：手机号输入框未找到'); return None
+    inp.clear()
     inp.input(phone)
+    time.sleep(1)
+
+    # 协议必须勾选，否则点发送验证码无反应。
+    # 勾选状态看 class 是否带 checked，图标本身样式不变
+    agree = tab.ele('css=div.account-center-agreement-check', timeout=3)
+    if not agree:
+        logger.info('巨量失败：协议勾选框未找到'); return None
+    if 'checked' not in (agree.attr('class') or ''):
+        agree.click()
+        time.sleep(1)
+    if 'checked' not in (agree.attr('class') or ''):
+        logger.info('巨量失败：协议勾选未生效'); return None
+
     if dry_run:
         logger.info('巨量 dry-run 通过'); return None
-    tab.listen.start(targets='send_activation_code')
-    btn = tab.ele('text=发送验证码', timeout=3)
+
+    # 手机号填入后按钮才从 disable 变 active
+    btn = tab.ele('css=div.account-center-code-captcha', timeout=3)
     if not btn:
         logger.info('巨量失败：发送验证码按钮未找到'); return None
-    btn.click(by_js=True)
-    pkt = tab.listen.wait(timeout=10)
+    if 'active' not in (btn.attr('class') or ''):
+        logger.info('巨量失败：发送验证码按钮不可用（手机号未生效）'); return None
+
+    # targets 是 URL 子串匹配：
+    # POST https://sso.oceanengine.com/passport/sso/send_activation_code/v2/
+    tab.listen.start('send_activation_code')
+    btn.click()            # 真实点击，不用 by_js
+    pkt = tab.listen.wait(timeout=15)
+    tab.listen.stop()
+
     if not pkt:
-        logger.info('巨量失败：未抓到发送接口（可能触发风控或当天频次限制）'); return None
+        btn = tab.ele('css=div.account-center-code-captcha', timeout=2)
+        if btn and (btn.text or '').strip().endswith('S'):
+            why = f'接口已调用过，按钮倒计时中（{btn.text}）'
+        elif tab.ele('css=[class*="captcha"] img', timeout=1):
+            why = '触发图形验证码'
+        else:
+            why = '触发风控或当天频次限制'
+        logger.info(f'巨量失败：未抓到发送接口（{why}）'); return None
+
     res = pkt.response.body
-    logger.info(f'----巨量----：{res}'); return res
+    logger.info(f'----巨量----：{res}')
+    return res
+
 
 def tuxi(tab, browser, phone, dry_run=True):
     tab.get('https://kdcs.tuxi.com/#/login')
