@@ -21,3 +21,17 @@
 该元素没有位置及大小。
 版本: 4.1.1.4
 2026-12-06 15:34:31,737 - INFO - 结果文件：result.csv
+2026-12-06 15:50:16,932 - INFO - ----阿里云----：{'success': True}
+2026-12-06 15:50:16,932 - INFO - aliyun 成功
+2026-12-06 15:50:31,758 - INFO - ----百度----：bd__cbs__8r6h8o({"errno":0,"msg":"\u53d1\u9001\u6210\u529f","vcodestr":null,"vcodesign":null,"isslide":null})
+2026-12-06 15:50:31,758 - INFO - baidu 成功
+2026-12-06 15:50:36,920 - INFO - ----凤凰网----：{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}
+2026-12-06 15:50:36,921 - INFO - fenghuang 成功
+2026-12-06 15:50:49,144 - INFO - ----联通云盘----：{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}
+2026-12-06 15:50:49,144 - INFO - ltyp 成功
+2026-12-06 15:53:07,771 - ERROR - tyyp 失败: 
+没有找到元素。
+方法: ele()
+参数: {'locator': 'css=#tab-pw > span', 'index': 1, 'timeout': 10}
+版本: 4.1.1.4
+2026-12-06 15:53:08,754 - INFO - 结果文件：result.csv
