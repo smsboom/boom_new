@@ -3,6 +3,8 @@ from common import logger
 
 
 def doubao(tab, browser, phone, dry_run=True):
+    res = "错误"
+    logger.info(f'----豆包----：{res}'); return res
     # phone = str(phone)
     # tab.get('https://www.doubao.com/chat/')
     # time.sleep(2)
@@ -42,7 +44,7 @@ def doubao(tab, browser, phone, dry_run=True):
     # if not pkt:
     #     logger.info('豆包失败：未拿到响应'); return None
     # res = pkt.response.body
-    logger.info(f'----豆包----：{安全限制}'); return res
+    # logger.info(f'----豆包----：{安全限制}'); return res
 
 
 
