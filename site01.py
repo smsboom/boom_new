@@ -22,7 +22,11 @@ def baidu(tab, browser, phone, dry_run=True):
         logger.info('百度 dry-run 通过'); return None
     tab.listen.start(targets='api/senddpass')
     tab.ele('css=#TANGRAM__PSP_11__smsTimer').click(by_js=True)
-    res = tab.listen.wait(timeout=10).response.body
+    pkt = tab.listen.wait(timeout=15)
+    if not pkt:
+        logger.info('百度失败：未拿到发送接口响应（可能风控或接口超时）')
+        return None
+    res = pkt.response.body
     logger.info(f'----百度----：{res}'); return res
 
 def fenghuang(tab, browser, phone, dry_run=True):
