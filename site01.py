@@ -157,21 +157,61 @@ def tuxi(tab, browser, phone, dry_run=True):
     logger.info(f'----兔喜----：{res}'); return res
 
 def shuidichou(tab, browser, phone, dry_run=True):
-    tab.get('https://www.shuidichou.com/')
+    # 真正的登录页；首页那个表单是「筹款登记」，不是登录入口
+    tab.get('https://www.shuidichou.com/login')
     time.sleep(3)
-    inp = tab.ele('css=input.input[placeholder="请输入手机号码"]', timeout=3)
+
+    inp = tab.ele('css=input.field-input[placeholder="请输入手机号"]', timeout=3)
     if not inp:
         logger.info('水滴筹失败：手机号输入框未找到'); return None
+    inp.clear()
     inp.input(phone)
+    time.sleep(0.5)
+
+    # 协议必须勾选，否则点「点击获取」不发出任何请求。
+    # wrapper 的 class 恒定不变，状态只能靠图片 src 判断
+    agree = tab.ele('css=img.chooseImgs', timeout=3)
+    if not agree:
+        logger.info('水滴筹失败：协议勾选框未找到'); return None
+    if 'no-choose' in (agree.attr('src') or ''):
+        agree.click()          # 点圆圈图片本身，点文字会打开协议页
+        time.sleep(1)
+    if 'no-choose' in (agree.attr('src') or ''):
+        logger.info('水滴筹失败：协议勾选未生效'); return None
+
     if dry_run:
         logger.info('水滴筹 dry-run 通过'); return None
-    tab.listen.start(targets='verify-code-send')
-    btn = tab.ele('css=button.code-btn', timeout=3)
+
+    # targets 是 URL 子串匹配：/api/account/v3/verify-code-send
+    tab.listen.start('verify-code-send')
+    btn = tab.ele('css=div.get-code', timeout=3)     # 文字「点击获取」，不是 <button>
     if not btn:
         logger.info('水滴筹失败：获取验证码按钮未找到'); return None
-    btn.click(by_js=True)
-    pkt = tab.listen.wait(timeout=10)
+    btn.click()                                     # 真实点击，不用 by_js
+    pkt = tab.listen.wait(timeout=15)
+    tab.listen.stop()
+
     if not pkt:
-        logger.info('水滴筹失败：未抓到发送接口（可能需勾选协议或触发风控）'); return None
-    res = pkt.response.body
-    logger.info(f'----水滴筹----：{res}'); return res
+        gc = tab.ele('css=div.get-code', timeout=2)
+        if gc and '重试' in (gc.text or ''):
+            why = f'接口已调用过，按钮冷却中（{gc.text}）'
+        elif tab.ele('css=[class*="geetest"]', timeout=1):
+            why = '触发极验滑块'
+        elif tab.ele('css=[class*="captcha"]', timeout=1):
+            why = '触发图形验证码'
+        else:
+            why = '协议未勾选或接口路径变更'
+        logger.info(f'水滴筹失败：未抓到发送接口（{why}）'); return None
+
+    body = pkt.response.body
+    if isinstance(body, bytes):
+        body = body.decode('utf-8', 'ignore')
+    if isinstance(body, str):
+        try:
+            body = json.loads(body)
+        except Exception:
+            pass
+    logger.info(f'----水滴筹----：{body}')
+    return body
+
+
