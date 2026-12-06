@@ -103,3 +103,23 @@
 2026-12-06 19:59:33,****5544,juliang,✅ 成功,28.49,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_CGCYVMQKZFZAGUWRU4K2ZYZVHGJH2MX4'}"
 2026-12-06 20:10:39,****5111,xueqiu,✅ 成功,31.03,{'success': True}
 2026-12-06 20:14:06,****2221,xhs,❌ 失败,17.48,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,aliyun,✅ 成功,18.27,{'success': True}
+2026-12-06 20:37:58,****7655,baidu,❌ 失败,28.68,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,fenghuang,✅ 成功,4.71,{'smscode_len': 6}
+2026-12-06 20:37:58,****7655,ltyp,✅ 成功,11.06,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 20:37:58,****7655,tyyp,✅ 成功,16.68,"{'result': 0, 'msg': 'success'}"
+2026-12-06 20:37:58,****7655,xhs,❌ 失败,1.3,NameError: name '安全限制' is not defined
+2026-12-06 20:37:58,****7655,xueqiu,✅ 成功,16.48,{'success': True}
+2026-12-06 20:37:58,****7655,juliang,✅ 成功,17.28,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_R5UV2V3WQCZPVYN234SHU54CHBS7DRM8'}"
+2026-12-06 20:37:58,****7655,tuxi,✅ 成功,11.68,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'statusCode': '200', 'status': True}"
+2026-12-06 20:37:58,****7655,shuidichou,✅ 成功,12.71,"{'code': 0, 'msg': None, 'data': None}"
+2026-12-06 20:37:58,****7655,doubao,❌ 失败,1.28,NameError: name '安全限制' is not defined
+2026-12-06 20:37:58,****7655,kye,❌ 失败,12.73,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,webcsdn,✅ 成功,9.89,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
+2026-12-06 20:37:58,****7655,huoshanyq,✅ 成功,9.38,"{'ResponseMetadata': {'RequestId': '20261206203614DA62213322EB7034B421', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
+2026-12-06 20:37:58,****7655,juren,✅ 成功,11.24,"{'success': True, 'msg': '', 'data': []}"
+2026-12-06 20:37:58,****7655,kzxy,✅ 成功,7.65,"{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 4, 'remainDay': 9}}"
+2026-12-06 20:37:58,****7655,mita,✅ 成功,20.43,"{'code': 0, 'msg': 'success'}"
+2026-12-06 20:37:58,****7655,nfby,✅ 成功,18.25,"{'Data': None, 'Code': 0, 'Message': '17EA314A798DB22E7BB50345A458B44E'}"
+2026-12-06 20:37:58,****7655,ydyp,❌ 失败,34.85,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,yiche,✅ 成功,9.23,"{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'TzzTla1ViPPZBSpeMFEhOA==', 'nationCode': '86'}}"

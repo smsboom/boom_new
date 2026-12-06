@@ -249,3 +249,57 @@
 2026-12-06 20:14:05,928 - INFO - 小红书失败：页面触发安全限制或登录框未找到 url=https://www.rednote.com/
 2026-12-06 20:14:05,929 - INFO - xhs 失败: 未拿到响应或站点返回失败
 2026-12-06 20:14:06,852 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 20:33:24 ==========
+2026-12-06 20:33:41,551 - INFO - ----阿里云----：{'success': True}
+2026-12-06 20:33:41,551 - INFO - aliyun 成功
+2026-12-06 20:34:10,331 - INFO - 百度失败：未拿到发送接口响应（可能风控或接口超时）
+2026-12-06 20:34:10,331 - INFO - baidu 失败: 未拿到响应或站点返回失败
+2026-12-06 20:34:14,941 - INFO - ----凤凰网----：{'smscode_len': 6}
+2026-12-06 20:34:14,941 - INFO - fenghuang 成功
+2026-12-06 20:34:25,982 - INFO - ----联通云盘----：{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}
+2026-12-06 20:34:25,982 - INFO - ltyp 成功
+2026-12-06 20:34:42,663 - INFO - ----天翼云盘----：{'result': 0, 'msg': 'success'}
+2026-12-06 20:34:42,663 - INFO - tyyp 成功
+2026-12-06 20:34:44,005 - ERROR - xhs 失败: name '安全限制' is not defined
+2026-12-06 20:35:00,455 - INFO - ----雪球----：{'success': True}
+2026-12-06 20:35:00,455 - INFO - xueqiu 成功
+2026-12-06 20:35:17,730 - INFO - ----巨量----：{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_R5UV2V3WQCZPVYN234SHU54CHBS7DRM8'}
+2026-12-06 20:35:17,730 - INFO - juliang 成功
+2026-12-06 20:35:29,400 - INFO - ----兔喜----：{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'statusCode': '200', 'status': True}
+2026-12-06 20:35:29,400 - INFO - tuxi 成功
+2026-12-06 20:35:42,127 - INFO - ----水滴筹----：{'code': 0, 'msg': None, 'data': None}
+2026-12-06 20:35:42,127 - INFO - shuidichou 成功
+2026-12-06 20:35:43,450 - ERROR - doubao 失败: name '安全限制' is not defined
+2026-12-06 20:35:56,102 - INFO - 跨越速运失败：强制滑块验证，无法通过
+2026-12-06 20:35:56,102 - INFO - kye 失败: 未拿到响应或站点返回失败
+2026-12-06 20:36:06,004 - INFO - ----CSDN学院----：{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}
+2026-12-06 20:36:06,005 - INFO - webcsdn 成功
+2026-12-06 20:36:09,480 - INFO - 页面打开: https://console.volcengine.com/auth/signup | 账号登录-火山引擎
+2026-12-06 20:36:12,716 - INFO - 手机号已输入: 19909877655
+2026-12-06 20:36:13,622 - INFO - 协议复选框已勾选
+2026-12-06 20:36:13,883 - INFO - 已点击 获取验证码
+2026-12-06 20:36:15,374 - INFO - 抓到响应: 200 https://console.volcengine.com/api/passport/login/mixtureLogin?msToken=1dwThK-yp-9kZVbXrUBKcmEkhAh8X
+2026-12-06 20:36:15,374 - INFO - ----火山引擎----：{'ResponseMetadata': {'RequestId': '20261206203614DA62213322EB7034B421', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCredentialId': '5046965a-8bc0-4355-9f38-7dd9838c4c58', 'CurState': 'Blank', 'AuthType': '', 'AuthIdentityType': '', 'AuthedIdentityList': None, 'CurSession': None}, 'EventName': 'SendTelCode'}
+2026-12-06 20:36:15,374 - INFO - huoshanyq 成功
+2026-12-06 20:36:26,650 - INFO - ----巨人网络----：{'success': True, 'msg': '', 'data': []}
+2026-12-06 20:36:26,650 - INFO - juren 成功
+2026-12-06 20:36:34,271 - INFO - ----孔子学院----：{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 4, 'remainDay': 9}}
+2026-12-06 20:36:34,272 - INFO - kzxy 成功
+2026-12-06 20:36:42,969 - INFO - 手机号已输入: 19909877655
+2026-12-06 20:36:42,989 - INFO - 已点击 获取短信验证码
+2026-12-06 20:36:55,381 - INFO - ----秘塔----：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-06 20:36:55,381 - INFO - ----秘塔----：https://xiezuocat.com/verify?type=signup | {'code': 0, 'msg': 'success'}
+2026-12-06 20:36:55,381 - INFO - mita 成功
+2026-12-06 20:37:08,787 - INFO - 图形码答案: 0222
+2026-12-06 20:37:12,953 - INFO - ----南方泵业----：{'Data': None, 'Code': 0, 'Message': '17EA314A798DB22E7BB50345A458B44E'}
+2026-12-06 20:37:12,953 - INFO - nfby 成功
+2026-12-06 20:37:47,936 - INFO - 移动云盘失败：ElementNotFoundError: 
+没有找到元素。
+方法: ele()
+参数: {'locator': 'css=.default_box_phone > span', 'index': 1, 'timeout': 10}
+版本: 4.1.1.4
+2026-12-06 20:37:47,936 - INFO - ydyp 失败: 未拿到响应或站点返回失败
+2026-12-06 20:37:57,042 - INFO - ----易车----：{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'TzzTla1ViPPZBSpeMFEhOA==', 'nationCode': '86'}}
+2026-12-06 20:37:57,043 - INFO - yiche 成功
+2026-12-06 20:37:58,046 - INFO - 结果文件：result.csv
