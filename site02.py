@@ -55,22 +55,45 @@ def webcsdn(tab, browser, phone, dry_run=True):
 
 def huoshanyq(tab, browser, phone, dry_run=True):
     tab.get('https://console.volcengine.com/auth/signup')
-    time.sleep(1.5)
-    tab.ele('css=#Tel_input').input(phone)
+
+    # 1. 填手机号 (等元素出现, 比固定 sleep 稳)
+    tel = tab.ele('css=#Tel_input', timeout=10)
+    if not tel:
+        logger.info('火山引擎失败：未找到手机号输入框'); return None
+    tel.input(phone)
+
     if dry_run:
         logger.info('火山引擎 dry-run 通过'); return None
-    tab.listen.start(targets='login/sendSignupSms')
+
+    # 2. 勾选协议 (点击整个 label, 并校验结果)
     try:
-        tab.ele('css=.arco-checkbox-mask-wrapper div').click()
-        time.sleep(0.5)
-        tab.ele('text=获取验证码').click()
+        cb = tab.ele('css=.arco-checkbox', timeout=5)
+        if 'arco-checkbox-checked' not in (cb.attr('class') or ''):
+            cb.click()
+            time.sleep(0.5)
+        if 'arco-checkbox-checked' not in (tab.ele('css=.arco-checkbox').attr('class') or ''):
+            logger.info('火山引擎失败：协议复选框勾选未生效'); return None
+
+        btn = tab.ele('text=获取验证码', timeout=5)
+        tab.listen.start(targets='login/mixtureLogin')   # 真实接口!
+        btn.click()
     except Exception as e:
         logger.info(f'火山引擎失败：{type(e).__name__}: {e}'); return None
+
+    # 3. 等待响应
     pkt = tab.listen.wait(timeout=12)
+    tab.listen.stop()
     if not pkt:
         logger.info('火山引擎失败：未拿到响应'); return None
+
     res = pkt.response.body
-    logger.info(f'----火山引擎----：{res}'); return res
+    logger.info(f'----火山引擎----：{res}')
+
+    # 4. 校验真的发出去了
+    if isinstance(res, dict) and res.get('EventName') == 'SendTelCode':
+        # res['Result']['LoginCredentialId'] 后续提交验证码时会用到
+        return res
+    logger.info('火山引擎失败：响应异常, 未确认短信下发'); return None
 
 
 def juren(tab, browser, phone, dry_run=True):
