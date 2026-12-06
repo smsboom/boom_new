@@ -49,8 +49,9 @@ def ltyp(tab, browser, phone, dry_run=True):
 
 def tyyp(tab, browser, phone, dry_run=True):
     tab.get('https://cloud.189.cn/web/login.html')
-    time.sleep(1)  # 无头模式渲染慢一点，多等一会
-    # 无头模式下这些元素可能不可见，用 by_js=True 强制点击
+    time.sleep(1)
+    # 无头模式下 #j-jump-sms 位于隐藏的账号登录面板，普通 click 会报
+    # "该元素没有位置及大小"，必须用 by_js=True 强制点击
     tab.ele('css=#tab-pw > span').click(by_js=True)
     time.sleep(0.5)
     tab.ele('css=#j-jump-sms').click(by_js=True)
@@ -62,4 +63,3 @@ def tyyp(tab, browser, phone, dry_run=True):
     tab.ele('css=#j-msg-verifyCode').click(by_js=True)
     res = tab.listen.wait(timeout=10).response.body
     logger.info(f'----天翼云盘----：{res}'); return res
-
