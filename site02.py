@@ -203,12 +203,43 @@ def mita(tab, browser, phone, dry_run=True):
     logger.info('秘塔失败：登录入口为动态图标，未找到稳定选择器'); return None
 
 
-def nfby(tab, browser, phone, dry_run=True):
-    tab.get('https://www.cnppump.ltd/#/CN/login/tel')
-    time.sleep(1.5)
-    if dry_run:
-        logger.info('南方泵业 dry-run 通过'); return None
-    logger.info('南方泵业失败：页面结构复杂，未找到稳定发送入口'); return None
+def nfby(tab, browser, phonenum):
+    # browser 参数保留兼容现有调用；签到流程结束前不要关闭它
+    tab.get("https://www.cnppump.ltd/#/CN/login/tel")
+
+    # 切换到原代码指定的手机号入口
+    tab.ele(
+        "css=#pane-tel > div > button:nth-child(6)",
+        timeout=10,
+    ).click()
+
+    # 直接定位并填写手机号，避免依赖“手机号”标签的多层相对位置
+    phone_input = tab.ele("css:input[type='tel']", timeout=10)
+    phone_input.input(str(phonenum), clear=True)
+
+    # 必须在点击发送按钮之前启动监听
+    tab.listen.start(targets="GetTelVerifyCode3")
+
+    send_button = tab.ele(
+        "css=#app > div > div.forms-container > div > "
+        "form.el-form.el-form--default.el-form--label-right.sign-up-form.login_form > "
+        "div > div > div:nth-child(3) > div > div:nth-child(2) > button > span",
+        timeout=10,
+    )
+    send_button.click()
+
+    packet = tab.listen.wait(timeout=15)
+    if packet is False:
+        raise TimeoutError("等待验证码请求超时")
+
+    if packet.response is None:
+        raise RuntimeError("验证码请求没有收到响应")
+
+    # 只记录 HTTP 状态，不读取或记录验证码接口的响应内容
+    logger.info("验证码请求收到 HTTP 响应：%s", packet.response.status)
+
+    # 验证码由你从手机短信中读取后输入
+    return input("请输入短信验证码：").strip()
 
 
 def ydyp(tab, browser, phone, dry_run=True):
