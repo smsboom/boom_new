@@ -1,5 +1,5 @@
 import time, re
-from common import logger, capture, mask_phone
+from common import logger, slidecapture, mask_phone
 from slidecaptcha import solve_slider, HAS_CV2
 
 def doubao(tab, browser, phone, dry_run=True):
