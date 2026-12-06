@@ -165,3 +165,13 @@
 2026-12-06 17:57:03,411 - INFO - 火山引擎失败：未拿到响应
 2026-12-06 17:57:03,411 - INFO - huoshanyq 失败: 未拿到响应或站点返回失败
 2026-12-06 17:57:04,194 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 18:02:44 ==========
+2026-12-06 18:02:54,880 - INFO - 页面打开: https://console.volcengine.com/auth/signup | 账号登录-火山引擎
+2026-12-06 18:02:57,720 - INFO - 手机号已输入: 19934562222
+2026-12-06 18:02:58,606 - INFO - 协议复选框已勾选
+2026-12-06 18:02:58,872 - INFO - 已点击 获取验证码
+2026-12-06 18:03:00,564 - INFO - 抓到响应: 200 https://console.volcengine.com/api/passport/login/mixtureLogin?msToken=EzI1OySrJJUbnEl1TD2fhyw5QtQqd
+2026-12-06 18:03:00,564 - INFO - ----火山引擎----：{'ResponseMetadata': {'RequestId': '20261206180259FF10FE698D6B660753B6', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCredentialId': 'c8a4d3c3-2057-48aa-952b-5c79744ac71b', 'CurState': 'Blank', 'AuthType': '', 'AuthIdentityType': '', 'AuthedIdentityList': None, 'CurSession': None}, 'EventName': 'SendTelCode'}
+2026-12-06 18:03:00,565 - INFO - huoshanyq 成功
+2026-12-06 18:03:01,537 - INFO - 结果文件：result.csv
