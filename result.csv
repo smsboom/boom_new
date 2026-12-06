@@ -1,129 +1,129 @@
-﻿运行时间,手机号,站点,状态,耗时(秒),返回/错误
-2026-12-06 15:16:10,****5544,aliyun,成功,54.88,{'success': True}
-2026-12-06 15:16:10,****5544,baidu,失败,24.21,AttributeError: 'bool' object has no attribute 'response'
-2026-12-06 15:16:10,****5544,fenghuang,成功,2.98,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
-2026-12-06 15:16:10,****5544,ltyp,成功,9.51,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '6006', 'RSP_DESC': '图形验证码未输入或缺失参数！', 'DATA': {'isNeedVerfyCode': 1}}}"
-2026-12-06 15:16:10,****5544,tyyp,失败,10.37,"NoRectError: 
+﻿运行时间,手机号,站点,状态,成功率,耗时(秒),返回/错误
+2026-12-06 15:16:10,****5544,aliyun,成功,0.0%,54.88,{'success': True}
+2026-12-06 15:16:10,****5544,baidu,失败,0.0%,24.21,AttributeError: 'bool' object has no attribute 'response'
+2026-12-06 15:16:10,****5544,fenghuang,成功,0.0%,2.98,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
+2026-12-06 15:16:10,****5544,ltyp,成功,0.0%,9.51,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '6006', 'RSP_DESC': '图形验证码未输入或缺失参数！', 'DATA': {'isNeedVerfyCode': 1}}}"
+2026-12-06 15:16:10,****5544,tyyp,失败,0.0%,10.37,"NoRectError: 
 该元素没有位置及大小。
 版本: 4.1.1.4"
-2026-12-06 15:34:31,****8050,aliyun,成功,15.99,{'success': True}
-2026-12-06 15:34:31,****8050,baidu,成功,17.52,"bd__cbs__7j2zp6({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
-2026-12-06 15:34:31,****8050,fenghuang,成功,5.1,{'smscode_len': 6}
-2026-12-06 15:34:31,****8050,ltyp,成功,11.81,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 15:34:31,****8050,tyyp,失败,13.94,"NoRectError: 
+2026-12-06 15:34:31,****8050,aliyun,成功,0.0%,15.99,{'success': True}
+2026-12-06 15:34:31,****8050,baidu,成功,0.0%,17.52,"bd__cbs__7j2zp6({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
+2026-12-06 15:34:31,****8050,fenghuang,成功,0.0%,5.1,{'smscode_len': 6}
+2026-12-06 15:34:31,****8050,ltyp,成功,0.0%,11.81,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 15:34:31,****8050,tyyp,失败,0.0%,13.94,"NoRectError: 
 该元素没有位置及大小。
 版本: 4.1.1.4"
-2026-12-06 15:53:08,****8050,aliyun,成功,21.27,{'success': True}
-2026-12-06 15:53:08,****8050,baidu,成功,14.8,"bd__cbs__8r6h8o({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
-2026-12-06 15:53:08,****8050,fenghuang,成功,5.17,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
-2026-12-06 15:53:08,****8050,ltyp,成功,12.21,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 15:53:08,****8050,tyyp,失败,138.62,"ElementNotFoundError: 
+2026-12-06 15:53:08,****8050,aliyun,成功,0.0%,21.27,{'success': True}
+2026-12-06 15:53:08,****8050,baidu,成功,0.0%,14.8,"bd__cbs__8r6h8o({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
+2026-12-06 15:53:08,****8050,fenghuang,成功,0.0%,5.17,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
+2026-12-06 15:53:08,****8050,ltyp,成功,0.0%,12.21,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 15:53:08,****8050,tyyp,失败,0.0%,138.62,"ElementNotFoundError: 
 没有找到元素。
 方法: ele()
 参数: {'locator': 'css=#tab-pw > span', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4"
-2026-12-06 16:01:56,****9823,aliyun,成功,19.26,{'success': True}
-2026-12-06 16:01:56,****9823,baidu,失败,21.92,AttributeError: 'bool' object has no attribute 'response'
-2026-12-06 16:01:56,****9823,fenghuang,成功,4.61,{'smscode_len': 6}
-2026-12-06 16:01:56,****9823,ltyp,成功,9.97,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 16:01:56,****9823,tyyp,成功,10.99,"{'result': 0, 'msg': 'success'}"
-2026-12-06 16:35:40,****5522,aliyun,✅ 成功,18.56,{'success': True}
-2026-12-06 16:35:40,****5522,baidu,❌ 失败,27.36,AttributeError: 'bool' object has no attribute 'response'
-2026-12-06 16:35:40,****5522,fenghuang,✅ 成功,4.94,{'smscode_len': 6}
-2026-12-06 16:35:40,****5522,ltyp,✅ 成功,12.39,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 16:35:40,****5522,tyyp,✅ 成功,15.75,"{'result': 0, 'msg': 'success'}"
-2026-12-06 16:35:40,****5522,xhs,✅ 成功,15.84,
-2026-12-06 16:35:40,****5522,xueqiu,✅ 成功,10.43,
-2026-12-06 16:35:40,****5522,juliang,✅ 成功,17.51,
-2026-12-06 16:35:40,****5522,tuxi,✅ 成功,12.35,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
-2026-12-06 16:35:40,****5522,shuidichou,✅ 成功,19.77,
-2026-12-06 16:44:08,****5123,aliyun,✅ 成功,17.4,{'success': True}
-2026-12-06 16:44:08,****5123,baidu,❌ 失败,23.79,AttributeError: 'bool' object has no attribute 'response'
-2026-12-06 16:44:08,****5123,fenghuang,✅ 成功,4.21,{'smscode_len': 6}
-2026-12-06 16:44:08,****5123,ltyp,✅ 成功,10.91,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 16:44:08,****5123,tyyp,✅ 成功,18.19,"{'result': 0, 'msg': 'success'}"
-2026-12-06 16:44:08,****5123,xhs,❌ 失败,16.0,未拿到响应或站点返回失败
-2026-12-06 16:44:08,****5123,xueqiu,❌ 失败,10.08,未拿到响应或站点返回失败
-2026-12-06 16:44:08,****5123,juliang,❌ 失败,17.86,未拿到响应或站点返回失败
-2026-12-06 16:44:08,****5123,tuxi,✅ 成功,13.09,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
-2026-12-06 16:44:08,****5123,shuidichou,❌ 失败,19.44,未拿到响应或站点返回失败
-2026-12-06 16:54:40,****7788,aliyun,✅ 成功,14.29,{'success': True}
-2026-12-06 16:54:40,****7788,baidu,✅ 成功,13.57,"bd__cbs__s0r5wf({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
-2026-12-06 16:54:40,****7788,fenghuang,✅ 成功,5.43,{'smscode_len': 6}
-2026-12-06 16:54:40,****7788,ltyp,✅ 成功,10.8,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 16:54:40,****7788,tyyp,✅ 成功,16.25,"{'result': 0, 'msg': 'success'}"
-2026-12-06 16:54:40,****7788,xhs,❌ 失败,14.73,未拿到响应或站点返回失败
-2026-12-06 16:54:40,****7788,xueqiu,❌ 失败,9.85,未拿到响应或站点返回失败
-2026-12-06 16:54:40,****7788,juliang,❌ 失败,19.65,未拿到响应或站点返回失败
-2026-12-06 16:54:40,****7788,tuxi,✅ 成功,42.65,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
-2026-12-06 16:54:40,****7788,shuidichou,❌ 失败,19.49,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,aliyun,✅ 成功,9.73,{'success': True}
-2026-12-06 17:10:44,****7788,baidu,✅ 成功,13.41,"bd__cbs__1yztor({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
-2026-12-06 17:10:44,****7788,fenghuang,❌ 失败,4.27,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
-2026-12-06 17:10:44,****7788,ltyp,✅ 成功,11.73,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 17:10:44,****7788,tyyp,✅ 成功,13.65,"{'result': 0, 'msg': 'success'}"
-2026-12-06 17:10:44,****7788,xhs,❌ 失败,14.7,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,xueqiu,❌ 失败,9.99,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,juliang,❌ 失败,28.25,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,tuxi,❌ 失败,10.73,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,shuidichou,❌ 失败,19.79,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,doubao,❌ 失败,16.03,"ElementNotFoundError: 
+2026-12-06 16:01:56,****9823,aliyun,成功,0.0%,19.26,{'success': True}
+2026-12-06 16:01:56,****9823,baidu,失败,0.0%,21.92,AttributeError: 'bool' object has no attribute 'response'
+2026-12-06 16:01:56,****9823,fenghuang,成功,0.0%,4.61,{'smscode_len': 6}
+2026-12-06 16:01:56,****9823,ltyp,成功,0.0%,9.97,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 16:01:56,****9823,tyyp,成功,0.0%,10.99,"{'result': 0, 'msg': 'success'}"
+2026-12-06 16:35:40,****5522,aliyun,✅ 成功,90.0%,18.56,{'success': True}
+2026-12-06 16:35:40,****5522,baidu,❌ 失败,90.0%,27.36,AttributeError: 'bool' object has no attribute 'response'
+2026-12-06 16:35:40,****5522,fenghuang,✅ 成功,90.0%,4.94,{'smscode_len': 6}
+2026-12-06 16:35:40,****5522,ltyp,✅ 成功,90.0%,12.39,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 16:35:40,****5522,tyyp,✅ 成功,90.0%,15.75,"{'result': 0, 'msg': 'success'}"
+2026-12-06 16:35:40,****5522,xhs,✅ 成功,90.0%,15.84,
+2026-12-06 16:35:40,****5522,xueqiu,✅ 成功,90.0%,10.43,
+2026-12-06 16:35:40,****5522,juliang,✅ 成功,90.0%,17.51,
+2026-12-06 16:35:40,****5522,tuxi,✅ 成功,90.0%,12.35,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
+2026-12-06 16:35:40,****5522,shuidichou,✅ 成功,90.0%,19.77,
+2026-12-06 16:44:08,****5123,aliyun,✅ 成功,50.0%,17.4,{'success': True}
+2026-12-06 16:44:08,****5123,baidu,❌ 失败,50.0%,23.79,AttributeError: 'bool' object has no attribute 'response'
+2026-12-06 16:44:08,****5123,fenghuang,✅ 成功,50.0%,4.21,{'smscode_len': 6}
+2026-12-06 16:44:08,****5123,ltyp,✅ 成功,50.0%,10.91,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 16:44:08,****5123,tyyp,✅ 成功,50.0%,18.19,"{'result': 0, 'msg': 'success'}"
+2026-12-06 16:44:08,****5123,xhs,❌ 失败,50.0%,16.0,未拿到响应或站点返回失败
+2026-12-06 16:44:08,****5123,xueqiu,❌ 失败,50.0%,10.08,未拿到响应或站点返回失败
+2026-12-06 16:44:08,****5123,juliang,❌ 失败,50.0%,17.86,未拿到响应或站点返回失败
+2026-12-06 16:44:08,****5123,tuxi,✅ 成功,50.0%,13.09,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
+2026-12-06 16:44:08,****5123,shuidichou,❌ 失败,50.0%,19.44,未拿到响应或站点返回失败
+2026-12-06 16:54:40,****7788,aliyun,✅ 成功,60.0%,14.29,{'success': True}
+2026-12-06 16:54:40,****7788,baidu,✅ 成功,60.0%,13.57,"bd__cbs__s0r5wf({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
+2026-12-06 16:54:40,****7788,fenghuang,✅ 成功,60.0%,5.43,{'smscode_len': 6}
+2026-12-06 16:54:40,****7788,ltyp,✅ 成功,60.0%,10.8,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 16:54:40,****7788,tyyp,✅ 成功,60.0%,16.25,"{'result': 0, 'msg': 'success'}"
+2026-12-06 16:54:40,****7788,xhs,❌ 失败,60.0%,14.73,未拿到响应或站点返回失败
+2026-12-06 16:54:40,****7788,xueqiu,❌ 失败,60.0%,9.85,未拿到响应或站点返回失败
+2026-12-06 16:54:40,****7788,juliang,❌ 失败,60.0%,19.65,未拿到响应或站点返回失败
+2026-12-06 16:54:40,****7788,tuxi,✅ 成功,60.0%,42.65,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'status': True, 'statusCode': '200'}"
+2026-12-06 16:54:40,****7788,shuidichou,❌ 失败,60.0%,19.49,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,aliyun,✅ 成功,40.0%,9.73,{'success': True}
+2026-12-06 17:10:44,****7788,baidu,✅ 成功,40.0%,13.41,"bd__cbs__1yztor({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
+2026-12-06 17:10:44,****7788,fenghuang,❌ 失败,40.0%,4.27,"{'code': 'CaptchaRequired', 'msg': 'code: CaptchaRequired, msg: 需要验证码', 'tips': '需要验证码'}"
+2026-12-06 17:10:44,****7788,ltyp,✅ 成功,40.0%,11.73,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 17:10:44,****7788,tyyp,✅ 成功,40.0%,13.65,"{'result': 0, 'msg': 'success'}"
+2026-12-06 17:10:44,****7788,xhs,❌ 失败,40.0%,14.7,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,xueqiu,❌ 失败,40.0%,9.99,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,juliang,❌ 失败,40.0%,28.25,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,tuxi,❌ 失败,40.0%,10.73,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,shuidichou,❌ 失败,40.0%,19.79,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,doubao,❌ 失败,40.0%,16.03,"ElementNotFoundError: 
 没有找到元素。
 方法: ele()
 参数: {'locator': 'css=button[data-testid=to_login_button]', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4"
-2026-12-06 17:10:44,****7788,kye,❌ 失败,11.9,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,webcsdn,✅ 成功,9.9,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
-2026-12-06 17:10:44,****7788,huoshanyq,❌ 失败,19.81,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,juren,✅ 成功,9.83,"{'success': True, 'msg': '', 'data': []}"
-2026-12-06 17:10:44,****7788,kzxy,✅ 成功,9.48,"{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 3, 'remainDay': 8}}"
-2026-12-06 17:10:44,****7788,mita,❌ 失败,6.65,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,nfby,❌ 失败,3.68,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,ydyp,❌ 失败,33.01,未拿到响应或站点返回失败
-2026-12-06 17:10:44,****7788,yiche,✅ 成功,8.28,"{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'dmcmjRuppyfNpz64662aIg==', 'nationCode': '86'}}"
-2026-12-06 17:57:04,****2345,huoshanyq,❌ 失败,30.29,未拿到响应或站点返回失败
-2026-12-06 18:03:01,****2222,huoshanyq,✅ 成功,16.8,"{'ResponseMetadata': {'RequestId': '20261206180259FF10FE698D6B660753B6', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
-2026-12-06 18:06:03,****5500,huoshanyq,✅ 成功,10.46,"{'ResponseMetadata': {'RequestId': '20261206180600E9A664140767B20A1B41', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
-2026-12-06 18:44:00,****5542,nfby,❌ 失败,12.33,TypeError: nfby() takes 3 positional arguments but 4 were given
-2026-12-06 18:50:36,****5234,nfby,❌ 失败,18.4,"ElementNotFoundError: 
+2026-12-06 17:10:44,****7788,kye,❌ 失败,40.0%,11.9,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,webcsdn,✅ 成功,40.0%,9.9,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
+2026-12-06 17:10:44,****7788,huoshanyq,❌ 失败,40.0%,19.81,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,juren,✅ 成功,40.0%,9.83,"{'success': True, 'msg': '', 'data': []}"
+2026-12-06 17:10:44,****7788,kzxy,✅ 成功,40.0%,9.48,"{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 3, 'remainDay': 8}}"
+2026-12-06 17:10:44,****7788,mita,❌ 失败,40.0%,6.65,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,nfby,❌ 失败,40.0%,3.68,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,ydyp,❌ 失败,40.0%,33.01,未拿到响应或站点返回失败
+2026-12-06 17:10:44,****7788,yiche,✅ 成功,40.0%,8.28,"{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'dmcmjRuppyfNpz64662aIg==', 'nationCode': '86'}}"
+2026-12-06 17:57:04,****2345,huoshanyq,❌ 失败,0.0%,30.29,未拿到响应或站点返回失败
+2026-12-06 18:03:01,****2222,huoshanyq,✅ 成功,100.0%,16.8,"{'ResponseMetadata': {'RequestId': '20261206180259FF10FE698D6B660753B6', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
+2026-12-06 18:06:03,****5500,huoshanyq,✅ 成功,100.0%,10.46,"{'ResponseMetadata': {'RequestId': '20261206180600E9A664140767B20A1B41', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
+2026-12-06 18:44:00,****5542,nfby,❌ 失败,0.0%,12.33,TypeError: nfby() takes 3 positional arguments but 4 were given
+2026-12-06 18:50:36,****5234,nfby,❌ 失败,0.0%,18.4,"ElementNotFoundError: 
 没有找到元素。
 方法: ele()
 参数: {'locator': ""css:input[type='tel']"", 'index': 1, 'timeout': 10}
 版本: 4.1.1.4"
-2026-12-06 19:10:46,****8050,nfby,✅ 成功,24.96,"{'Data': None, 'Code': 0, 'Message': 'C4EC74B2A0B0C413B7CFC6F340E1AE73'}"
-2026-12-06 19:25:01,****7777,mita,❌ 失败,9.89,未拿到响应或站点返回失败
-2026-12-06 19:30:01,****5544,mita,✅ 成功,36.89,"{'code': 0, 'msg': 'success'}"
-2026-12-06 19:47:53,****5544,doubao,❌ 失败,17.73,"ElementNotFoundError: 
+2026-12-06 19:10:46,****8050,nfby,✅ 成功,100.0%,24.96,"{'Data': None, 'Code': 0, 'Message': 'C4EC74B2A0B0C413B7CFC6F340E1AE73'}"
+2026-12-06 19:25:01,****7777,mita,❌ 失败,0.0%,9.89,未拿到响应或站点返回失败
+2026-12-06 19:30:01,****5544,mita,✅ 成功,100.0%,36.89,"{'code': 0, 'msg': 'success'}"
+2026-12-06 19:47:53,****5544,doubao,❌ 失败,0.0%,17.73,"ElementNotFoundError: 
 没有找到元素。
 方法: ele()
 参数: {'locator': 'css:button[data-testid=""to_login_button""]', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4"
-2026-12-06 19:51:00,****5544,shuidichou,✅ 成功,20.3,"{'code': 0, 'msg': None, 'data': None}"
-2026-12-06 19:56:12,****5111,doubao,❌ 失败,23.88,未拿到响应或站点返回失败
-2026-12-06 19:59:33,****5544,juliang,✅ 成功,28.49,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_CGCYVMQKZFZAGUWRU4K2ZYZVHGJH2MX4'}"
-2026-12-06 20:10:39,****5111,xueqiu,✅ 成功,31.03,{'success': True}
-2026-12-06 20:14:06,****2221,xhs,❌ 失败,17.48,未拿到响应或站点返回失败
-2026-12-06 20:37:58,****7655,aliyun,✅ 成功,18.27,{'success': True}
-2026-12-06 20:37:58,****7655,baidu,❌ 失败,28.68,未拿到响应或站点返回失败
-2026-12-06 20:37:58,****7655,fenghuang,✅ 成功,4.71,{'smscode_len': 6}
-2026-12-06 20:37:58,****7655,ltyp,✅ 成功,11.06,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
-2026-12-06 20:37:58,****7655,tyyp,✅ 成功,16.68,"{'result': 0, 'msg': 'success'}"
-2026-12-06 20:37:58,****7655,xhs,❌ 失败,1.3,NameError: name '安全限制' is not defined
-2026-12-06 20:37:58,****7655,xueqiu,✅ 成功,16.48,{'success': True}
-2026-12-06 20:37:58,****7655,juliang,✅ 成功,17.28,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_R5UV2V3WQCZPVYN234SHU54CHBS7DRM8'}"
-2026-12-06 20:37:58,****7655,tuxi,✅ 成功,11.68,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'statusCode': '200', 'status': True}"
-2026-12-06 20:37:58,****7655,shuidichou,✅ 成功,12.71,"{'code': 0, 'msg': None, 'data': None}"
-2026-12-06 20:37:58,****7655,doubao,❌ 失败,1.28,NameError: name '安全限制' is not defined
-2026-12-06 20:37:58,****7655,kye,❌ 失败,12.73,未拿到响应或站点返回失败
-2026-12-06 20:37:58,****7655,webcsdn,✅ 成功,9.89,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
-2026-12-06 20:37:58,****7655,huoshanyq,✅ 成功,9.38,"{'ResponseMetadata': {'RequestId': '20261206203614DA62213322EB7034B421', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
-2026-12-06 20:37:58,****7655,juren,✅ 成功,11.24,"{'success': True, 'msg': '', 'data': []}"
-2026-12-06 20:37:58,****7655,kzxy,✅ 成功,7.65,"{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 4, 'remainDay': 9}}"
-2026-12-06 20:37:58,****7655,mita,✅ 成功,20.43,"{'code': 0, 'msg': 'success'}"
-2026-12-06 20:37:58,****7655,nfby,✅ 成功,18.25,"{'Data': None, 'Code': 0, 'Message': '17EA314A798DB22E7BB50345A458B44E'}"
-2026-12-06 20:37:58,****7655,ydyp,❌ 失败,34.85,未拿到响应或站点返回失败
-2026-12-06 20:37:58,****7655,yiche,✅ 成功,9.23,"{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'TzzTla1ViPPZBSpeMFEhOA==', 'nationCode': '86'}}"
-2026-12-06 21:19:45,****5545,ydyp,❌ 失败,10.29,未拿到响应或站点返回失败
-2026-12-06 21:27:26,****5544,ydyp,❌ 失败,8.55,未拿到响应或站点返回失败
-2026-12-06 21:33:32,****5544,ydyp,✅ 成功,66.57,{'solved': True}
-2026-12-06 21:45:06,****4545,baidu,❌ 失败,39.32,未拿到响应或站点返回失败
+2026-12-06 19:51:00,****5544,shuidichou,✅ 成功,100.0%,20.3,"{'code': 0, 'msg': None, 'data': None}"
+2026-12-06 19:56:12,****5111,doubao,❌ 失败,0.0%,23.88,未拿到响应或站点返回失败
+2026-12-06 19:59:33,****5544,juliang,✅ 成功,100.0%,28.49,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_CGCYVMQKZFZAGUWRU4K2ZYZVHGJH2MX4'}"
+2026-12-06 20:10:39,****5111,xueqiu,✅ 成功,100.0%,31.03,{'success': True}
+2026-12-06 20:14:06,****2221,xhs,❌ 失败,0.0%,17.48,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,aliyun,✅ 成功,75.0%,18.27,{'success': True}
+2026-12-06 20:37:58,****7655,baidu,❌ 失败,75.0%,28.68,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,fenghuang,✅ 成功,75.0%,4.71,{'smscode_len': 6}
+2026-12-06 20:37:58,****7655,ltyp,✅ 成功,75.0%,11.06,"{'STATUS': '200', 'MSG': '服务调用成功！', 'LOGID': None, 'RSP': {'RSP_CODE': '0000', 'RSP_DESC': '成功', 'DATA': None}}"
+2026-12-06 20:37:58,****7655,tyyp,✅ 成功,75.0%,16.68,"{'result': 0, 'msg': 'success'}"
+2026-12-06 20:37:58,****7655,xhs,❌ 失败,75.0%,1.3,NameError: name '安全限制' is not defined
+2026-12-06 20:37:58,****7655,xueqiu,✅ 成功,75.0%,16.48,{'success': True}
+2026-12-06 20:37:58,****7655,juliang,✅ 成功,75.0%,17.28,"{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_R5UV2V3WQCZPVYN234SHU54CHBS7DRM8'}"
+2026-12-06 20:37:58,****7655,tuxi,✅ 成功,75.0%,11.68,"{'result': {'isRisk': 0}, 'code': None, 'message': '操作成功', 'statusCode': '200', 'status': True}"
+2026-12-06 20:37:58,****7655,shuidichou,✅ 成功,75.0%,12.71,"{'code': 0, 'msg': None, 'data': None}"
+2026-12-06 20:37:58,****7655,doubao,❌ 失败,75.0%,1.28,NameError: name '安全限制' is not defined
+2026-12-06 20:37:58,****7655,kye,❌ 失败,75.0%,12.73,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,webcsdn,✅ 成功,75.0%,9.89,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
+2026-12-06 20:37:58,****7655,huoshanyq,✅ 成功,75.0%,9.38,"{'ResponseMetadata': {'RequestId': '20261206203614DA62213322EB7034B421', 'Action': 'FireEvent', 'Version': '2018-01-01', 'Service': 'account_management', 'Region': 'cn-beijing'}, 'Result': {'LoginCred"
+2026-12-06 20:37:58,****7655,juren,✅ 成功,75.0%,11.24,"{'success': True, 'msg': '', 'data': []}"
+2026-12-06 20:37:58,****7655,kzxy,✅ 成功,75.0%,7.65,"{'msg': '操作成功', 'code': 200, 'data': {'remainMinute': 0, 'remainHour': 4, 'remainDay': 9}}"
+2026-12-06 20:37:58,****7655,mita,✅ 成功,75.0%,20.43,"{'code': 0, 'msg': 'success'}"
+2026-12-06 20:37:58,****7655,nfby,✅ 成功,75.0%,18.25,"{'Data': None, 'Code': 0, 'Message': '17EA314A798DB22E7BB50345A458B44E'}"
+2026-12-06 20:37:58,****7655,ydyp,❌ 失败,75.0%,34.85,未拿到响应或站点返回失败
+2026-12-06 20:37:58,****7655,yiche,✅ 成功,75.0%,9.23,"{'status': '1', 'message': '验证码发送成功', 'data': {'mobile': 'TzzTla1ViPPZBSpeMFEhOA==', 'nationCode': '86'}}"
+2026-12-06 21:19:45,****5545,ydyp,❌ 失败,0.0%,10.29,未拿到响应或站点返回失败
+2026-12-06 21:27:26,****5544,ydyp,❌ 失败,0.0%,8.55,未拿到响应或站点返回失败
+2026-12-06 21:33:32,****5544,ydyp,✅ 成功,100.0%,66.57,{'solved': True}
+2026-12-06 21:45:06,****4545,baidu,❌ 失败,0.0%,39.32,未拿到响应或站点返回失败
