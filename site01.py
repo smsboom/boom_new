@@ -87,22 +87,62 @@ def xhs(tab, browser, phone, dry_run=True):
     logger.info(f'----小红书----：{res}'); return res
 
 def xueqiu(tab, browser, phone, dry_run=True):
+    # 默认 HeadlessChrome UA 会被雪球安全策略直接拦截（返回「访问提示」页，
+    # 登录框根本不存在），必须先覆盖 UA
+    tab.run_cdp('Network.setUserAgentOverride', userAgent=(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'))
     tab.get('https://xueqiu.com/')
-    time.sleep(3)
-    inp = tab.ele('css=#modal__login__main > div.newLogin_modal__login__mod_37E > div:nth-child(1) > div.newLogin_modal__login__form_JoE > div > div > form > div:nth-child(1) > input[type=text]', timeout=3)
+    time.sleep(5)
+
+    if '安全策略拦截' in tab.title:
+        logger.info('雪球失败：仍被安全策略拦截（UA 未生效或本机 IP 已受限）'); return None
+
+    inp = tab.ele('css=input[placeholder="请输入手机号"]', timeout=3)
     if not inp:
-        logger.info('雪球失败：页面被安全策略拦截或登录框未找到'); return None
+        logger.info('雪球失败：手机号输入框未找到'); return None
+    inp.clear()
     inp.input(phone)
+    time.sleep(1)
+
+    # 协议必须勾选，否则点发送验证码不发出任何请求。
+    # 未勾选时图标 class 含 nochecked，勾选后该类消失
+    agree = tab.ele('css=i[class*="nochecked"]', timeout=3)
+    if not agree:
+        logger.info('雪球失败：协议勾选框未找到'); return None
+    agree.click()
+    time.sleep(1)
+    if tab.ele('css=i[class*="nochecked"]', timeout=1):
+        logger.info('雪球失败：协议勾选未生效'); return None
+
     if dry_run:
         logger.info('雪球 dry-run 通过'); return None
-    tab.listen.start(targets='/account/sms/')
-    tab.ele('css=#modal__login__main > div:nth-child(2) > label > i').click()
-    tab.ele('css=#modal__login__main > div.newLogin_modal__login__mod_37E > div:nth-child(1) > div.newLogin_modal__login__form_JoE > div > div > form > div:nth-child(2) > span > a').click()
-    pkt = tab.listen.wait(timeout=10)
+
+    # 手机号填入后按钮 class 才追加 newLogin_active_2CK
+    btn = tab.ele('css=a[class*="send-code"]', timeout=3)
+    if not btn:
+        logger.info('雪球失败：发送验证码按钮未找到'); return None
+    if 'active' not in (btn.attr('class') or ''):
+        logger.info('雪球失败：发送验证码按钮不可用（手机号未生效）'); return None
+
+    # 点击后先 GET /snb/provider/gee_test/get 取极验 token，
+    # 再 POST /account/sms/send_verification_code.json
+    tab.listen.start('/account/sms/')
+    btn.click()
+    pkt = tab.listen.wait(timeout=15)
+    tab.listen.stop()
+
     if not pkt:
-        logger.info('雪球失败：未抓到发送接口'); return None
+        if tab.ele('css=[class*="geetest"]', timeout=1):
+            why = '触发极验滑块，需人工或打码平台处理'
+        else:
+            why = '协议未勾选、接口路径变更或处于发送冷却'
+        logger.info(f'雪球失败：未抓到发送接口（{why}）'); return None
+
     res = pkt.response.body
-    logger.info(f'----雪球----：{res}'); return res
+    logger.info(f'----雪球----：{res}')
+    return res
+
 
 def juliang(tab, browser, phone, dry_run=True):
     tab.get('https://business.oceanengine.com/login')
