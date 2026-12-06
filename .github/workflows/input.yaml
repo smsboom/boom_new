@@ -8,6 +8,10 @@ on:
         description: '手机号'
         required: true
         default: '19934565544'
+      scope:
+        description: '跑哪些: all / 序号(如7) / 范围(如11-20) / 站点名(如tyyp)，不填=全部'
+        required: false
+        default: 'all'
 
   # 确认无误后再取消注释。定时触发没有输入，会读取 secrets.PHONE
   # schedule:
@@ -53,7 +57,7 @@ jobs:
           pip install DrissionPage requests
 
       - name: Run main.py
-        run: python main.py "${{ github.event.inputs.phone || secrets.PHONE }}"
+        run: python main.py "${{ github.event.inputs.phone || secrets.PHONE }}" --scope "${{ github.event.inputs.scope || 'all' }}"
         env:
           BROWSER_PATH: /usr/bin/google-chrome
 
