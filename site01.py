@@ -14,21 +14,106 @@ def aliyun(tab, browser, phone, dry_run=True):
     res = tab.listen.wait(timeout=10).response.body
     logger.info(f'----阿里云----：{res}'); return res
 
-def baidu(tab, browser, phone, dry_run=True):
+def baidu(tab, browser, phone, dry_run=True, timeout=8):
+    """打开百度短信登录，点发送验证码并抓响应。失败返回 None。
+    dry_run=True 只走前置步骤，不真的发短信。"""
+    try:
+        log = logger.info          # 复用你项目里的 logger
+    except NameError:
+        log = print                # 没有就退化成 print，保证单文件可用
+
+    # 接口路径会变，宽抓包后再按 URL 筛
+    url_re = re.compile(r'(senddpass|login/sms|sms/send|smscode|sendcode|v2/api\?.*sms)', re.I)
+
     tab.get('https://www.baidu.com/')
-    tab.ele('css=#s-top-loginbtn').click(by_js=True)
-    tab.ele('css=#TANGRAM__PSP_11__changeSmsCodeItem').click(by_js=True)
-    tab.ele('css=#TANGRAM__PSP_11__smsPhone').input(phone)
-    if dry_run:
-        logger.info('百度 dry-run 通过'); return None
-    tab.listen.start(targets='api/senddpass')
-    tab.ele('css=#TANGRAM__PSP_11__smsTimer').click(by_js=True)
-    pkt = tab.listen.wait(timeout=15)
-    if not pkt:
-        logger.info('百度失败：未拿到发送接口响应（可能风控或接口超时）')
+    try:
+        tab.ele('css=#s-top-loginbtn', timeout=10).click(by_js=True)
+        tab.ele('css=[id*="changeSmsCodeItem"]', timeout=10).click(by_js=True)
+        phone_el = tab.ele('css=input[id*="__smsPhone"]', timeout=10)
+    except Exception as e:
+        log(f'百度失败：前置步骤出错 {type(e).__name__}: {e}')
         return None
-    res = pkt.response.body
-    logger.info(f'----百度----：{res}'); return res
+    if not phone_el:
+        log('百度失败：短信面板未出现')
+        return None
+    phone_el.input(str(phone))
+    time.sleep(0.3)
+
+    # 关键：不勾协议，百度会静默丢弃点击，一个请求都不发
+    try:
+        agree = tab.ele('css=input[id*="__smsIsAgree"]', timeout=5)
+    except Exception:
+        agree = None
+    if agree and not agree.states.is_checked:
+        agree.click(by_js=True)
+        time.sleep(0.3)
+        if not agree.states.is_checked:
+            agree.check(by_js=True)
+    if agree and not agree.states.is_checked:
+        log('百度失败：用户协议勾选不上')
+        return None
+
+    try:
+        risk = tab.ele('css=.upsms-dialog-wrap', timeout=0.5)
+        risk_on = bool(risk and risk.states.is_displayed)
+    except Exception:
+        risk_on = False
+    if risk_on:
+        log('百度失败：命中风控弹窗，需短信验证（非接口超时）')
+        return None
+
+    if dry_run:
+        log('百度 dry-run 通过')
+        return None
+
+    try:
+        send_btn = tab.ele('css=button[id*="__smsTimer"]', timeout=8)
+    except Exception:
+        send_btn = None
+    if not send_btn:
+        log('百度失败：找不到发送验证码按钮')
+        return None
+
+    tab.listen.start(targets=True)
+    try:
+        send_btn.click()           # 真实点击，不用 by_js，避免绕过百度的事件校验
+        time.sleep(timeout)
+        packets = list(tab.listen.steps())
+    finally:
+        tab.listen.stop()
+
+    hits = [p for p in packets if url_re.search(p.url or '')]
+    if hits:
+        try:
+            body = hits[-1].response.body if hits[-1].response else None
+        except Exception as e:
+            log(f'百度失败：响应体读取失败 {e}')
+            return None
+        log(f'----百度----：{body}')
+        return body
+
+    # 没抓到包但按钮进入倒计时，也算发送成功
+    try:
+        timer = tab.ele('css=button[id*="__smsTimer"]', timeout=1)
+        timer_text = timer.text if timer else ''
+    except Exception:
+        timer_text = ''
+    if re.search(r'\d+\s*[sS秒]|重新发送|重新获取', timer_text or ''):
+        log('百度：未抓到接口包，但按钮已进入倒计时，按发送成功处理')
+        return {'sent': True, 'source': 'countdown'}
+
+    hint = ''
+    for sel in ('css=[id*="smsError"]', 'css=[id*="tipToast-body"]'):
+        try:
+            el = tab.ele(sel, timeout=0.4)
+            if el and (el.text or '').strip():
+                hint = el.text.strip()[:120]
+                break
+        except Exception:
+            pass
+    log(f'百度失败：{hint or "点击后未产生任何请求（接口路径变化或风控）"}')
+    return None
+
 
 def fenghuang(tab, browser, phone, dry_run=True):
     tab.get('https://user.ifeng.com/register/')
