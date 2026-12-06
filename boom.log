@@ -234,3 +234,8 @@
 2026-12-06 19:56:11,471 - INFO - 豆包失败：未找到登录按钮 url=https://www.doubao.com/security/doubao-region-ban?source=1 title=豆包，截图 doubao_debug.png
 2026-12-06 19:56:11,518 - INFO - doubao 失败: 未拿到响应或站点返回失败
 2026-12-06 19:56:12,388 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 19:59:05 ==========
+2026-12-06 19:59:32,779 - INFO - ----巨量----：{'description': '', 'error_code': 0, 'mobile_ticket': 'mobile_ticket_CGCYVMQKZFZAGUWRU4K2ZYZVHGJH2MX4'}
+2026-12-06 19:59:32,779 - INFO - juliang 成功
+2026-12-06 19:59:33,799 - INFO - 结果文件：result.csv
