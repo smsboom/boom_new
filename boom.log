@@ -224,3 +224,8 @@
 参数: {'locator': 'css:button[data-testid="to_login_button"]', 'index': 1, 'timeout': 10}
 版本: 4.1.1.4
 2026-12-06 19:47:53,971 - INFO - 结果文件：result.csv
+
+========== RUN START 2026-12-06 19:50:40 ==========
+2026-12-06 19:50:59,444 - INFO - ----水滴筹----：{'code': 0, 'msg': None, 'data': None}
+2026-12-06 19:50:59,444 - INFO - shuidichou 成功
+2026-12-06 19:51:00,449 - INFO - 结果文件：result.csv
