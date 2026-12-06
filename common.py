@@ -4,6 +4,42 @@ from DrissionPage import Chromium, ChromiumOptions
 
 LOG_FILE = "boom.log"        # 所有日志都进这一个文件，追加模式
 RESULT_FILE = "result.csv"   # 所有结果都进这一个 CSV，追加模式
+def mask_phone(phone):
+    """手机号脱敏: 取后4位, 前面用 ****"""
+    return '****' + phone[-4:] if phone and len(phone) >= 4 else ''
+
+def capture(tab, site, phone, target, click_fn, *, timeout=12, ok=None,
+            dry_run=False, dry_msg=None):
+    """通用: 监听 target → 执行 click_fn → 等响应包 → 读 body → 日志 → 返回.
+    click_fn 可传回调(无参)或选择器字符串. ok 为成功判定 body->bool, 默认有响应即成功."""
+    if dry_run:
+        logger.info(dry_msg or f'{site} dry-run 通过')
+        return None
+    tab.listen.start(targets=target)
+    try:
+        if callable(click_fn):
+            click_fn()
+        else:
+            tab.ele(click_fn).click()
+    except Exception as e:
+        logger.info(f'{site} 失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    pkt = tab.listen.wait(timeout=timeout)
+    tab.listen.stop()
+    if not pkt:
+        logger.info(f'{site} 失败：未抓到响应')
+        return None
+    try:
+        body = pkt.response.body
+    except Exception as e:
+        logger.info(f'{site} 失败：响应体读取失败 {e}')
+        return None
+    logger.info(f'----{site}{mask_phone(phone)}----：{body}')
+    if ok is None or ok(body):
+        return body
+    logger.info(f'{site} 失败：响应未满足成功条件')
+    return None
 
 def create_browser():
     co = ChromiumOptions().auto_port()
