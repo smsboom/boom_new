@@ -63,3 +63,111 @@ def tyyp(tab, browser, phone, dry_run=True):
     tab.ele('css=#j-msg-verifyCode').click(by_js=True)
     res = tab.listen.wait(timeout=10).response.body
     logger.info(f'----天翼云盘----：{res}'); return res
+
+def xhs(tab, browser, phone, dry_run=True):
+    tab.get('https://www.xiaohongshu.com/explore')
+    time.sleep(6)
+    # 站点可能触发"安全限制"风控，找不到元素就记录失败
+    inp = tab.ele('css=#app > div:nth-child(1) > div > div.login-container > div.right > div.input-container.mt-20px > form > label.phone > input[type=text]', timeout=3)
+    if not inp:
+        logger.info('小红书失败：页面触发安全限制或登录框未找到'); return None
+    inp.input(phone)
+    if dry_run:
+        logger.info('小红书 dry-run 通过'); return None
+    tab.listen.start(targets='send_code?phone')
+    tab.ele('css=#app > div:nth-child(1) > div > div.login-container > div.right > div.input-container.mt-20px > form > label.auth-code > span').click()
+    pkt = tab.listen.wait(timeout=10)
+    if not pkt:
+        logger.info('小红书失败：未抓到发送接口'); return None
+    res = pkt.response.body
+    logger.info(f'----小红书----：{res}'); return res
+
+def xueqiu(tab, browser, phone, dry_run=True):
+    tab.get('https://xueqiu.com/')
+    time.sleep(3)
+    inp = tab.ele('css=#modal__login__main > div.newLogin_modal__login__mod_37E > div:nth-child(1) > div.newLogin_modal__login__form_JoE > div > div > form > div:nth-child(1) > input[type=text]', timeout=3)
+    if not inp:
+        logger.info('雪球失败：页面被安全策略拦截或登录框未找到'); return None
+    inp.input(phone)
+    if dry_run:
+        logger.info('雪球 dry-run 通过'); return None
+    tab.listen.start(targets='/account/sms/')
+    tab.ele('css=#modal__login__main > div:nth-child(2) > label > i').click()
+    tab.ele('css=#modal__login__main > div.newLogin_modal__login__mod_37E > div:nth-child(1) > div.newLogin_modal__login__form_JoE > div > div > form > div:nth-child(2) > span > a').click()
+    pkt = tab.listen.wait(timeout=10)
+    if not pkt:
+        logger.info('雪球失败：未抓到发送接口'); return None
+    res = pkt.response.body
+    logger.info(f'----雪球----：{res}'); return res
+
+def juliang(tab, browser, phone, dry_run=True):
+    tab.get('https://business.oceanengine.com/login')
+    time.sleep(3)
+    login = tab.ele('text=手机登录', timeout=3)
+    if not login:
+        logger.info('巨量失败：手机登录入口未找到'); return None
+    login.click(by_js=True)
+    time.sleep(1)
+    inp = tab.ele('css=input[placeholder="请输入手机号码"]', timeout=3)
+    if not inp:
+        logger.info('巨量失败：手机号输入框未找到'); return None
+    inp.input(phone)
+    if dry_run:
+        logger.info('巨量 dry-run 通过'); return None
+    tab.listen.start(targets='send_activation_code')
+    btn = tab.ele('text=发送验证码', timeout=3)
+    if not btn:
+        logger.info('巨量失败：发送验证码按钮未找到'); return None
+    btn.click(by_js=True)
+    pkt = tab.listen.wait(timeout=10)
+    if not pkt:
+        logger.info('巨量失败：未抓到发送接口（可能触发风控或当天频次限制）'); return None
+    res = pkt.response.body
+    logger.info(f'----巨量----：{res}'); return res
+
+def tuxi(tab, browser, phone, dry_run=True):
+    tab.get('https://kdcs.tuxi.com/#/login')
+    time.sleep(3)
+    mode = tab.eles('css=.mode-item')
+    if len(mode) >= 2:
+        mode[1].click()
+    time.sleep(1)
+    inp = tab.ele('css=input[placeholder="请输入用户名"]', timeout=3)
+    if not inp:
+        logger.info('兔喜失败：手机号输入框未找到'); return None
+    inp.input(phone)
+    if dry_run:
+        logger.info('兔喜 dry-run 通过'); return None
+    tab.listen.start(targets='gateway.do')
+    btn = tab.ele('css=.verify-code-input-btn', timeout=3)
+    if not btn:
+        logger.info('兔喜失败：获取验证码按钮未找到'); return None
+    btn.click()
+    pkt = tab.listen.wait(timeout=10)
+    if not pkt:
+        logger.info('兔喜失败：未抓到发送接口'); return None
+    res = pkt.response.body
+    # 站点返回 isRisk=1 表示触发风控，视为失败
+    if isinstance(res, dict) and (res.get('result', {}).get('isRisk') == 1 or 'risk_control' in str(res.get('statusCode', ''))):
+        logger.info(f'兔喜失败：触发风控验证 {res}'); return None
+    logger.info(f'----兔喜----：{res}'); return res
+
+def shuidichou(tab, browser, phone, dry_run=True):
+    tab.get('https://www.shuidichou.com/')
+    time.sleep(3)
+    inp = tab.ele('css=input.input[placeholder="请输入手机号码"]', timeout=3)
+    if not inp:
+        logger.info('水滴筹失败：手机号输入框未找到'); return None
+    inp.input(phone)
+    if dry_run:
+        logger.info('水滴筹 dry-run 通过'); return None
+    tab.listen.start(targets='verify-code-send')
+    btn = tab.ele('css=button.code-btn', timeout=3)
+    if not btn:
+        logger.info('水滴筹失败：获取验证码按钮未找到'); return None
+    btn.click(by_js=True)
+    pkt = tab.listen.wait(timeout=10)
+    if not pkt:
+        logger.info('水滴筹失败：未抓到发送接口（可能需勾选协议或触发风控）'); return None
+    res = pkt.response.body
+    logger.info(f'----水滴筹----：{res}'); return res
