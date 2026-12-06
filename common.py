@@ -4,8 +4,10 @@ from DrissionPage import Chromium, ChromiumOptions
 
 def create_browser():
     co = ChromiumOptions().auto_port()
-    co.incognito()
-    co.set_argument('--disable-gpu')
+    co.headless(True)   # 无头模式
+    co.set_argument('--no-sandbox')
+    co.set_argument('--headless=new')
+    co.set_paths(browser_path="/opt/google/chrome/google-chrome")
     return Chromium(addr_or_opts=co)
 
 logger = logging.getLogger('boom')
