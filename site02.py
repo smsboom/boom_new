@@ -6,7 +6,13 @@ def doubao(tab, browser, phone, dry_run=True):
     phone = str(phone)
     tab.get('https://www.doubao.com/chat/')
     time.sleep(2)
-    tab.ele('css:button[data-testid="to_login_button"]', timeout=10).click(by_js=True)
+    btn = tab.ele('css:button[data-testid="to_login_button"]', timeout=10)
+    if not btn:
+        # 找不到登录按钮：多半是该浏览器已登录，或被风控拦截。截图留证
+        logger.info(f'豆包失败：未找到登录按钮 url={tab.url} title={tab.title}，截图 doubao_debug.png')
+        tab.get_screenshot(path='doubao_debug.png')
+        return None
+    btn.click(by_js=True)
     time.sleep(1.5)
     if dry_run:
         logger.info('豆包 dry-run 通过'); return None
@@ -37,6 +43,7 @@ def doubao(tab, browser, phone, dry_run=True):
         logger.info('豆包失败：未拿到响应'); return None
     res = pkt.response.body
     logger.info(f'----豆包----：{res}'); return res
+
 
 
 
