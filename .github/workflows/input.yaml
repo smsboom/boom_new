@@ -1,0 +1,79 @@
+name: run_boom
+
+on:
+  # 手动触发（验证阶段用这个）
+  workflow_dispatch:
+    # inputs:
+    #   name:
+    #     description: 'Name'
+    #     required: true
+    #     default: '邮箱'
+  # 确认无误后取消下面两行注释，开启定时（每 12 小时）
+  # schedule:
+  #   - cron: '0 */12 * * *'
+
+# 需要写权限，把推进后的 counter.txt 推回仓库
+permissions:
+  contents: write
+
+jobs:
+  run-signup:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      # 拉取代码（仓库里只有 lajiaoyun.py / run.yml / counter.txt）
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      # 设置 Python 3.12
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 安装中文字体（截图用）
+      - name: Install Chinese Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+          sudo fc-cache -f -v
+
+      # 设置 UTF-8 编码
+      - name: Set UTF-8 Environment
+        run: |
+          echo "LANG=zh_CN.UTF-8" >> $GITHUB_ENV
+          echo "LC_ALL=C.UTF-8" >> $GITHUB_ENV
+          echo "PYTHONUTF8=1" >> $GITHUB_ENV
+          echo "PYTHONIOENCODING=utf-8" >> $GITHUB_ENV
+
+      # 安装依赖（不需要 requirements.txt）
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install DrissionPage requests
+
+      # 运行注册脚本（counter.txt 从仓库读取，跑完自动 +1 写回）
+      # 运行 lajiaoyun.py
+      - name: Run lajiaoyun.py
+        run: python main.py "${{ github.event.inputs.name }}"
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          ydyp: ${{ secrets.ydyp }}
+          BROWSER_PATH: /usr/bin/google-chrome
+
+      # 提交所有修改
+      - name: Commit all changes
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add -A
+          git diff-index --quiet HEAD || git commit -m "Update all modified files"
+  
+      # 推送到 main 分支
+      - name: Push changes
+        uses: ad-m/github-push-action@v0.8.0
+        with:
+          github_token: ${{ secrets.TOKEN }}
+          branch: main
