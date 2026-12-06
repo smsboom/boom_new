@@ -1,2 +1,4 @@
 DrissionPage
 requests
+opencv-python
+numpy
