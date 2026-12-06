@@ -63,18 +63,18 @@ jobs:
         with:
           name: boom-results-${{ github.run_number }}
           path: |
-            result_*.json
-            *.log
+            result.csv
+            boom.log
           if-no-files-found: warn
 
 
       # 把文件内容直接打到日志，不用下载 artifact 也能看到
       - name: Show results in log
         run: |
-          echo "===== 日志文件 ====="
-          for f in *.log; do [ -f "$f" ] && cat "$f"; done
-          echo "===== 结果文件 ====="
-          for f in result_*.json; do [ -f "$f" ] && cat "$f"; done
+          echo "===== 日志文件 (boom.log) ====="
+          [ -f boom.log ] && cat boom.log
+          echo "===== 结果文件 (result.csv) ====="
+          [ -f result.csv ] && cat result.csv
 
       - name: Commit all changes
         run: |
