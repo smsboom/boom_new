@@ -137,20 +137,17 @@ def safe_execute(func, phone, dry_run=True):
 def save_results(results, phone):
     run_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     write_header = not os.path.exists(RESULT_FILE) or os.path.getsize(RESULT_FILE) == 0
-    total = len(results)
-    ok_count = sum(1 for item in results if item["ok"])
-    rate = f"{ok_count / total * 100:.1f}%" if total else "0.0%"
     # utf-8-sig 让 Excel 打开中文不乱码
     with open(RESULT_FILE, "a", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         if write_header:
-            writer.writerow(["运行时间", "手机号", "站点", "状态", "成功率", "耗时(秒)", "返回/错误"])
+            writer.writerow(["运行时间", "手机号", "站点", "状态", "耗时(秒)", "返回/错误"])
         for item in results:
             status = "✅ 成功" if item["ok"] else "❌ 失败"
             detail = item.get("response") or item.get("error") or ""
             writer.writerow([
                 run_at, "****" + phone[-4:], item["site"],
-                status, rate, item["elapsed"], str(detail)[:200],
+                status, item["elapsed"], str(detail)[:200],
             ])
-    logger.info(f"结果文件：{RESULT_FILE}（本次成功率 {rate}）")
+    logger.info(f"结果文件：{RESULT_FILE}")
     return RESULT_FILE
