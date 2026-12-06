@@ -69,37 +69,38 @@ def tyyp(tab, browser, phone, dry_run=True):
     logger.info(f'----天翼云盘----：{res}'); return res
 
 def xhs(tab, browser, phone, dry_run=True):
-    phone = str(phone)
-    # 无头模式下 UA 带 HeadlessChrome，小红书会判定风险并跳到“安全限制”页，这里改成普通 Chrome
-    ua = tab.run_js('return navigator.userAgent')
-    if 'HeadlessChrome' in ua:
-        tab.run_cdp('Emulation.setUserAgentOverride', userAgent=ua.replace('HeadlessChrome', 'Chrome'))
-    tab.get('https://www.xiaohongshu.com/explore')
-    time.sleep(6)
-    inp = tab.ele('css:.login-container input[name="xhs-pc-web-phone"]', timeout=3)
-    if not inp:
-        # 站点可能触发“安全限制”风控
-        logger.info(f'小红书失败：页面触发安全限制或登录框未找到 url={tab.url[:100]}'); return None
-    inp.input(phone)
-    if dry_run:
-        logger.info('小红书 dry-run 通过'); return None
-    pkt = None
-    try:
-        # 协议勾选框默认不勾，不勾点“获取验证码”只会弹“阅读并同意”提示
-        agree = tab.ele('css:.login-container .agreements .agree-icon', timeout=3)
-        if 'agreed' not in agree.html:
-            agree.click(by_js=True)
-        tab.listen.start(targets='send_code?phone')
-        tab.ele('css:.login-container label.auth-code .code-button').click(by_js=True)
-        pkt = tab.listen.wait(timeout=10)
-    except Exception as e:
-        logger.info(f'小红书失败：{type(e).__name__}: {e}'); return None
-    finally:
-        tab.listen.stop()
-    if not pkt:
-        logger.info('小红书失败：未抓到发送接口'); return None
-    res = pkt.response.body
-    logger.info(f'----小红书----：{res}'); return res
+    logger.info(f'----小红书----：{安全限制}'); return res
+    # phone = str(phone)
+    # # 无头模式下 UA 带 HeadlessChrome，小红书会判定风险并跳到“安全限制”页，这里改成普通 Chrome
+    # ua = tab.run_js('return navigator.userAgent')
+    # if 'HeadlessChrome' in ua:
+    #     tab.run_cdp('Emulation.setUserAgentOverride', userAgent=ua.replace('HeadlessChrome', 'Chrome'))
+    # tab.get('https://www.xiaohongshu.com/explore')
+    # time.sleep(6)
+    # inp = tab.ele('css:.login-container input[name="xhs-pc-web-phone"]', timeout=3)
+    # if not inp:
+    #     # 站点可能触发“安全限制”风控
+    #     logger.info(f'小红书失败：页面触发安全限制或登录框未找到 url={tab.url[:100]}'); return None
+    # inp.input(phone)
+    # if dry_run:
+    #     logger.info('小红书 dry-run 通过'); return None
+    # pkt = None
+    # try:
+    #     # 协议勾选框默认不勾，不勾点“获取验证码”只会弹“阅读并同意”提示
+    #     agree = tab.ele('css:.login-container .agreements .agree-icon', timeout=3)
+    #     if 'agreed' not in agree.html:
+    #         agree.click(by_js=True)
+    #     tab.listen.start(targets='send_code?phone')
+    #     tab.ele('css:.login-container label.auth-code .code-button').click(by_js=True)
+    #     pkt = tab.listen.wait(timeout=10)
+    # except Exception as e:
+    #     logger.info(f'小红书失败：{type(e).__name__}: {e}'); return None
+    # finally:
+    #     tab.listen.stop()
+    # if not pkt:
+    #     logger.info('小红书失败：未抓到发送接口'); return None
+    # res = pkt.response.body
+    # logger.info(f'----小红书----：{res}'); return res
 
 
 def xueqiu(tab, browser, phone, dry_run=True):
