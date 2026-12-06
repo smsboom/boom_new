@@ -196,16 +196,18 @@ def kzxy(tab, browser, phone, dry_run=True):
 
 
 def _open_login_dialog(tab):
-    """点击右上角头像图标打开/激活登录弹窗 (必须主动点, 否则弹窗虽在DOM但输入框不响应)"""
-    for e in tab.eles('tag:img'):
-        try:
-            r = e.rect.location
-            if r and r[0] > 1200 and r[1] < 80 and e.attr('class') != 'check-logo':
+    """点击右上角头像图标打开/激活登录弹窗.
+    头像 img 的 src 含 user.png (如 .../xiezuocat/user.png), 任意窗口尺寸都稳定,
+    不依赖像素坐标 (服务器默认 800x600 下头像在 x≈697, 用坐标会找不到)."""
+    for sel in ('css=img[src*="user.png"]', 'css=img[src*="xiezuocat/user"]'):
+        e = tab.ele(sel, timeout=3)
+        if e:
+            try:
                 e.click()
-                time.sleep(1.5)
-                return True
-        except Exception:
-            continue
+            except Exception:
+                e.click(by_js=True)
+            time.sleep(1.5)
+            return True
     return False
 
 
