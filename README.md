@@ -1,16 +1,85 @@
-# boom（本地测试版）
+# boom
 
-仅用于自有手机号的合规测试。默认 dry-run，只检查页面元素，不发送短信。
+按网站分组的短信验证码自动化脚本仓库。**仅用于自有手机号的合规测试**，禁止用于他人号码。
 
-安装：pip install -r requirements.txt
-检查元素：python main.py --phone 19934565544
-真实发送：python main.py --phone 19934565544 --confirm
+## 安装
 
-文件说明：
-- common.py   浏览器、日志、结果统计
-- sites_01.py 前五个网站函数
-- main.py     入口
+```bash
+pip install -r requirements.txt
+```
 
-号码白名单在 common.py 的 ALLOWED_TAIL，改成你自己的后四位。
-结果文件 result_时间戳.json 只记手机号后四位，存本地，不上传。
-禁止用于他人号码。
+浏览器由 DrissionPage 驱动：GitHub Actions 使用 `/opt/google/chrome/google-chrome`（ubuntu-latest 预装 Chrome）；本地运行需确保能找到 Chrome 或 Edge，且为无头模式。
+
+## 文件结构
+
+| 文件 | 说明 |
+|---|---|
+| `common.py` | 浏览器创建、日志、成功判定、CSV 结果写入 |
+| `site01.py` | 站点函数 1-10 |
+| `site02.py` | 站点函数 11-20 |
+| `main.py` | 入口，支持选择性运行 |
+| `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
+| `result.csv` | 运行结果（追加，Excel 可直接打开） |
+| `boom.log` | 运行日志（追加，单次运行以 RUN START 分隔） |
+
+## 本地运行
+
+```bash
+python main.py --list                          # 查看站点序号，不运行
+python main.py 19934565544                     # 默认 dry-run：只检查元素，不发短信
+python main.py 19934565544 --confirm           # 真实发送
+python main.py 19934565544 --scope 7            # 只跑第 7 个站点
+python main.py 19934565544 --scope 11-20        # 跑第 11 到 20 个
+python main.py 19934565544 --scope tyyp         # 按站点名跑一个
+python main.py 19934565544 --scope tyyp,baidu   # 跑多个
+```
+
+`--scope` 支持：`all`（默认，全部 20 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+
+## GitHub Actions
+
+Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运行。云端手动触发视为已确认，会真实发送。
+
+如需按范围运行，先更新 `.github/workflows/input.yaml`：增加 `scope` 输入框，并把运行命令改为
+
+```yaml
+run: python main.py "${{ github.event.inputs.phone || secrets.PHONE }}" --scope "${{ github.event.inputs.scope || 'all' }}"
+```
+
+之后 Run workflow 时即可填 `7`、`11-20`、`tyyp` 等，不填则跑全部。
+
+运行结果在三个地方可见：
+- **Run main.py** 步骤：实时打印每个站点的成功 / 失败与耗时
+- **Show results in log** 步骤：回显本次运行日志和 CSV 最近 10 行
+- **Artifacts**（Summary 页最底部）：下载 `result.csv` 和 `boom.log`
+
+## 结果与判定
+
+`result.csv` 每行一条：运行时间、手机号（仅后四位）、站点、状态（✅ 成功 / ❌ 失败）、耗时、返回或错误。文件持续追加，编码 `utf-8-sig`，Excel 双击打开中文不乱码。
+
+`boom.log` 持续追加，每次运行前写入 `========== RUN START 时间 ==========`，回显时只显示最后一次运行的内容。
+
+成功与否由 `common.py` 的 `judge_success()` **按响应内容判断**，不只看有没有拿到响应：
+- 失败标志：`CaptchaRequired` / `需要验证码` / `图形验证码` / `RSP_CODE:6006` / `risk_control` / `isRisk:1` / `频次限制` / `安全限制` 等
+- 成功标志：`success:true` / `errno:0` / `RSP_CODE:0000` / `result:0` / `smscode_len` / `发送成功` 等
+
+站点风控和接口格式会变，若出现新的响应格式无法归类，把响应内容贴出来补一条规则即可。
+
+## 站点清单
+
+状态为 2026-12-06 云端验证结果，站点风控随时可能变化。
+
+| # | 函数 | 站点 | 状态 | # | 函数 | 站点 | 状态 |
+|---|---|---|---|---|---|---|---|
+| 1 | aliyun | 阿里云 | ✅ | 11 | doubao | 豆包 | ❌ |
+| 2 | baidu | 百度 | ✅ | 12 | kye | 跨越速运 | ❌ 滑块验证 |
+| 3 | fenghuang | 凤凰网 | ✅ | 13 | webcsdn | CSDN 学院 | ✅ |
+| 4 | ltyp | 联通云盘 | ✅ | 14 | huoshanyq | 火山引擎 | ❌ |
+| 5 | tyyp | 天翼云盘 | ✅ | 15 | juren | 巨人网络 | ✅ |
+| 6 | xhs | 小红书 | ❌ 安全限制 | 16 | kzxy | 孔子学院 | ✅ |
+| 7 | xueqiu | 雪球 | ❌ 安全策略 | 17 | mita | 秘塔写作猫 | ❌ |
+| 8 | juliang | 巨量 | ❌ 风控 | 18 | nfby | 南方泵业 | ❌ |
+| 9 | tuxi | 兔喜 | ⚠️ 不稳定 | 19 | ydyp | 移动云盘 | ❌ |
+| 10 | shuidichou | 水滴筹 | ❌ 风控 | 20 | yiche | 易车 | ✅ |
+
+新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
