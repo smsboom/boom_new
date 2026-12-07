@@ -1,5 +1,6 @@
 import time
 import os
+import cv2
 import requests
 from common import logger, mask_phone
 from captcha import solve_slider, HAS_CV2, decode_img, detect_gap, _find_piece, gen_trajectory
@@ -125,10 +126,9 @@ def aippt(tab, browser, phone, dry_run=True):
     return body
 
 def aihaoji(tab, browser, phone, dry_run=True):
-    """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块 -> 获取验证码。"""
+    """AI好记：打开登录 -> 验证码登录 -> 保存拼图素材诊断。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(4)
-
     sms = None
     for attempt in range(1, 4):
         tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
@@ -137,113 +137,41 @@ def aihaoji(tab, browser, phone, dry_run=True):
             if sms:
                 break
             time.sleep(0.6)
-        _diag(f'open attempt {attempt} sms={bool(sms)}')
         if sms:
             break
     if not sms:
         logger.info('AI好记失败：未找到验证码登录'); return None
-    try:
-        sms.click(by_js=True)
-    except Exception:
-        sms.click()
+    sms.click(by_js=True)
     time.sleep(2)
     tel = tab.ele('css=input[name="mobile"]', timeout=5)
     if not tel:
         logger.info('AI好记失败：未找到手机号输入框'); return None
     tel.input(phone)
-    if dry_run:
-        logger.info('AI好记 dry-run 通过'); return None
-
-    def img_info():
-        return tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');if(!e)return null;const r=e.getBoundingClientRect();return {src:e.src||'',nw:e.naturalWidth||0,complete:!!e.complete,vis:r.width>0}""")
-
-    def handle_pt():
-        return tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
-
-    def ready():
-        info = img_info()
-        pt = handle_pt()
-        if info and info['complete'] and info['nw'] > 0 and str(info['src']).startswith('data:image') and pt:
-            return info, pt
-        return None, None
-
-    def drag(pt, distance):
-        ac = tab.actions
-        ac.move_to((pt[0], pt[1]))
-        time.sleep(0.3)
-        ac.hold()
-        for dx, dy, dur in gen_trajectory(distance):
-            ac.move(dx, dy, duration=dur)
-        time.sleep(0.2)
-        ac.release()
-
-    tab.listen.start()
-    try:
-        info, pt = None, None
-        for attempt in range(1, 7):
-            btn = tab.ele('text=获取验证码', timeout=4)
-            if not btn:
-                logger.info('AI好记失败：未找到获取验证码按钮'); return None
-            try:
-                btn.click()
-            except Exception:
-                btn.click(by_js=True)
-            for _ in range(14):
-                info, pt = ready()
-                if pt:
-                    break
-                time.sleep(0.5)
-            _diag(f'click attempt {attempt} ready={bool(pt)}')
-            if pt:
+    btn = tab.ele('text=获取验证码', timeout=4)
+    if not btn:
+        logger.info('AI好记失败：未找到获取验证码按钮'); return None
+    for attempt in range(1, 6):
+        btn.click()
+        for _ in range(16):
+            info = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');if(!e)return null;const r=e.getBoundingClientRect();return {src:e.src||'',nw:e.naturalWidth||0,complete:!!e.complete,vis:r.width>0}""")
+            pt = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
+            if info and info['complete'] and info['nw'] > 0 and str(info['src']).startswith('data:image') and pt:
                 break
-        _snap(tab, 'ahj_r12_captcha')
-        if not pt:
-            logger.info('AI好记失败：滑块或图片未加载'); return None
-
-        biases = [-10, -14, -6, -18, -2, -22]
-        for attempt, bias in enumerate(biases, 1):
-            info, pt = ready()
-            if not pt:
-                _diag(f'attempt {attempt} not ready'); break
-            bg = decode_img(info['src'])
-            piece = _find_piece(tab)
-            if bg is None or piece is None:
-                _diag(f'attempt {attempt} decode/piece failed'); break
-            gap_left, pmin = detect_gap(bg, piece)
-            distance = (gap_left - pmin) * 300 / bg.shape[1] + bias
-            _diag(f'attempt {attempt} bias={bias} gap={gap_left} pmin={pmin} nw={bg.shape[1]} distance={distance:.1f} pt={pt}')
-            old_src = info['src'][:80]
-            drag(pt, distance)
-            time.sleep(2)
-            _snap(tab, f'ahj_r12_after{attempt}')
-            body = ''
-            for p in tab.listen.steps(timeout=5, gap=1):
-                url = str(getattr(p, 'url', ''))
-                if 'send_sms' in url:
-                    try:
-                        body = str(p.response.body)
-                    except Exception as ex:
-                        body = f'(no body: {ex})'
-                    _diag(f'PKT {url[:160]} | {body[:400]}')
-            if '发送成功' in body or "'code': 0" in body:
-                return body
-            # 等验证码自动刷新出新图（src 变化）
-            new_src = None
-            for _ in range(20):
-                info2 = img_info()
-                if info2 and info2['src'] and info2['src'][:80] != old_src and info2['complete'] and info2['nw'] > 0:
-                    new_src = info2['src']
-                    break
-                time.sleep(0.5)
-            _diag(f'attempt {attempt} new_src={bool(new_src)}')
-            if not new_src:
-                # 手动点刷新
-                tab.run_js("""const e=document.querySelector('#aliyunCaptcha-btn-refresh');if(e)e.click()""")
-                time.sleep(2)
-    except Exception as e:
-        logger.info(f'AI好记失败：{type(e).__name__}: {e}')
-    finally:
-        tab.listen.stop()
+            time.sleep(0.5)
+        else:
+            continue
+        break
+    if not info or not info['src'].startswith('data:image'):
+        logger.info('AI好记失败：验证码图片未加载'); return None
+    bg = decode_img(info['src'])
+    piece = _find_piece(tab)
+    _diag(f'bg={None if bg is None else bg.shape} piece={None if piece is None else piece.shape}')
+    os.makedirs('site04_debug', exist_ok=True)
+    if bg is not None:
+        cv2.imwrite('site04_debug/ahj_bg.png', bg)
+    if piece is not None:
+        cv2.imwrite('site04_debug/ahj_piece.png', piece)
+    _snap(tab, 'ahj_r14_screen')
     return None
 
 def wanxing(tab, browser, phone, dry_run=True):
