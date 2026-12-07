@@ -2,7 +2,7 @@ import time
 import os
 import requests
 from common import logger, mask_phone
-from captcha import solve_slider, HAS_CV2, decode_img, detect_gap, _find_piece
+from captcha import solve_slider, HAS_CV2, decode_img, detect_gap, _find_piece, gen_trajectory
 
 # ===== 临时诊断：云端验证通过后删除 =====
 SITE04_DEBUG = True
@@ -147,7 +147,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
 
     tab.listen.start()
     try:
-        handle = None
+        handle_pt = None
         for attempt in range(1, 5):
             btn = tab.ele('text=获取验证码', timeout=4)
             if not btn:
@@ -157,23 +157,54 @@ def aihaoji(tab, browser, phone, dry_run=True):
             except Exception:
                 btn.click()
             for _ in range(16):
-                h = tab.ele('css=#aliyunCaptcha-sliding-slider', timeout=1)
-                if h and h.states.is_displayed:
-                    handle = h
+                pt = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
+                if pt:
+                    handle_pt = pt
                     break
                 time.sleep(0.5)
-            _diag(f'attempt {attempt} handle={bool(handle)}')
-            if handle:
+            _diag(f'attempt {attempt} handle_pt={handle_pt}')
+            if handle_pt:
                 break
-        _snap(tab, 'ahj_r8_captcha')
-        if not handle:
+        _snap(tab, 'ahj_r9_captcha')
+        if not handle_pt:
             logger.info('AI好记失败：滑块未弹出'); return None
-        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='#aliyunCaptcha-sliding-slider',
-                          captcha_sel='.aliyun-captcha', display_w=300, attempts=5,
-                          btn_text='获取验证码', bias=-4, jitter=4)
-        _diag(f'solve_slider={ok}')
-        time.sleep(4)
-        _snap(tab, 'ahj_r8_after_solve')
+
+        for attempt in range(1, 4):
+            bg_el = tab.ele('css=#aliyunCaptcha-img', timeout=5)
+            bg = decode_img(bg_el.attr('src') or '') if bg_el else None
+            piece = _find_piece(tab)
+            if bg is None or piece is None:
+                _diag(f'attempt {attempt} bg/piece missing')
+                break
+            gap_left, pmin = detect_gap(bg, piece)
+            distance = (gap_left - pmin) * 300 / bg.shape[1] - 4
+            _diag(f'attempt {attempt} gap_left={gap_left} pmin={pmin} distance={distance:.1f} pt={handle_pt}')
+            ac = tab.actions
+            ac.move_to((handle_pt[0], handle_pt[1]))
+            time.sleep(0.3)
+            ac.hold()
+            for dx, dy, dur in gen_trajectory(distance):
+                ac.move(dx, dy, duration=dur)
+            time.sleep(0.2)
+            ac.release()
+            time.sleep(3)
+            _snap(tab, f'ahj_r9_after{attempt}')
+            still = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');return !!e&&e.getBoundingClientRect().width>0""")
+            b2 = tab.ele('text=获取验证码', timeout=2)
+            txt = b2.text if b2 else ''
+            _diag(f'attempt {attempt} captcha_still={still} btn={txt}')
+            if not still or any(ch.isdigit() for ch in txt):
+                break
+            # 失败后重新点一次获取验证码换图
+            b3 = tab.ele('text=获取验证码', timeout=2)
+            if b3:
+                b3.click(by_js=True)
+            time.sleep(2)
+            handle_pt = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
+            if not handle_pt:
+                break
+
+        time.sleep(3)
         for p in tab.listen.steps(timeout=8, gap=1):
             url = str(getattr(p, 'url', ''))
             if 'send_sms' in url or 'captcha-open.aliyuncs' in url:
