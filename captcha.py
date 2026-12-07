@@ -151,18 +151,24 @@ def _find_piece(tab):
 
 
 def _find_handle(tab, handle_sel):
-    """找滑块按钮. 单个直接取; 多个候选按宽约40筛"""
-    el = tab.ele(f'css={handle_sel}', timeout=3)
-    if el:
-        return el
+    """找滑块按钮. 多个候选时只取可见的(宽>0), 再按宽约40优先.
+    站点常有隐藏的重复实例(如移动端 menu), 必须排除否则 NoRectError."""
+    cands = []
     for e in tab.eles(f'css={handle_sel}'):
         try:
-            sz = e.rect.size
-            if sz and 30 < sz[0] < 50:
+            r = e.rect
+            if r and r.width > 0:
+                cands.append(e)
+        except Exception:
+            continue
+    # 宽度接近滑块的优先
+    for e in cands:
+        try:
+            if 30 < e.rect.width < 60:
                 return e
         except Exception:
             continue
-    return None
+    return cands[0] if cands else None
 
 
 def _refresh(tab, captcha_sel):
