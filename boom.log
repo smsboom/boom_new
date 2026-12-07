@@ -1149,3 +1149,18 @@
 2026-12-07 22:33:16,035 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
 2026-12-07 22:33:17,048 - INFO - 结果文件：result.csv
 2026-12-07 22:33:17,286 - INFO - README 站点成功率已更新（40 个站点）
+
+========== RUN START 2026-12-07 22:35:05 ==========
+2026-12-07 22:35:42,901 - INFO - [DIAG][aihaoji] open attempt 1 sms=False
+2026-12-07 22:35:43,267 - INFO - [DIAG][aihaoji] open attempt 2 sms=True
+2026-12-07 22:35:53,189 - INFO - [DIAG][aihaoji] click attempt 1 ready=False
+2026-12-07 22:35:53,463 - INFO - [DIAG][aihaoji] click attempt 2 ready=True
+2026-12-07 22:35:53,667 - INFO - [DIAG][aihaoji] snap ahj_r12_captcha saved
+2026-12-07 22:37:03,488 - INFO - [DIAG][aihaoji] attempt 1 bias=-10 gap=152 pmin=2 nw=296 distance=142.0 pt=[270, 355]
+2026-12-07 22:37:09,011 - INFO - [DIAG][aihaoji] snap ahj_r12_after1 saved
+2026-12-07 22:37:09,403 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/user/mobile/send_sms | {'code': 10310, 'message': '验证码选择不正确，请重新选择', 'data': {}}
+2026-12-07 22:37:16,936 - INFO - [DIAG][aihaoji] attempt 1 new_src=True
+2026-12-07 22:37:16,938 - INFO - [DIAG][aihaoji] attempt 2 not ready
+2026-12-07 22:37:17,890 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
+2026-12-07 22:37:18,714 - INFO - 结果文件：result.csv
+2026-12-07 22:37:18,935 - INFO - README 站点成功率已更新（40 个站点）
