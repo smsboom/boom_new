@@ -1081,3 +1081,11 @@
 2026-12-07 22:11:54,479 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
 2026-12-07 22:11:55,279 - INFO - 结果文件：result.csv
 2026-12-07 22:11:55,504 - INFO - README 站点成功率已更新（40 个站点）
+
+========== RUN START 2026-12-07 22:13:04 ==========
+2026-12-07 22:13:41,621 - INFO - [DIAG][aihaoji] handle found=False rect=None
+2026-12-07 22:13:46,632 - INFO - [DIAG][aihaoji] solve_slider=False
+2026-12-07 22:13:50,774 - INFO - [DIAG][aihaoji] snap ahj_r7_after_solve saved
+2026-12-07 22:13:59,616 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
+2026-12-07 22:14:00,589 - INFO - 结果文件：result.csv
+2026-12-07 22:14:00,777 - INFO - README 站点成功率已更新（40 个站点）
