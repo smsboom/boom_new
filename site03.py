@@ -380,19 +380,15 @@ def wjs(tab, browser, phone, dry_run=True):
         _wjs_dump(tab, '02_forgot')
         _wjs_snap(tab, '02_forgot')
 
-        ids = tab.run_js("""return Array.from(document.querySelectorAll('input')).filter(e=>e.getBoundingClientRect().width>0&&/手机|tel|phone/i.test((e.placeholder||'')+(e.id||'')+(e.name||''))).map(e=>e.id||e.name)""") or []
-        _wjs_log(f'visible phone inputs: {ids}')
-        tel = None
-        for vid in ids:
-            if not vid:
-                continue
-            tel = tab.ele(f'css=[id="{vid}"]', timeout=3)
-            if tel:
-                break
+        # 登录面板和找回面板都有 id=phone，必须用 name 精确定位可见的找回输入框
+        tel = tab.ele('css=input[name="forget_mobile"]', timeout=4)
         if not tel:
-            tel = tab.ele('css=#phone', timeout=3)
+            tab.run_js("""var es=Array.from(document.querySelectorAll('input')).filter(e=>e.getBoundingClientRect().width>0&&/手机|tel|phone/i.test((e.placeholder||'')+(e.id||'')+(e.name||''))); if(es[0]) es[0].setAttribute('data-wjs-phone','1');""")
+            tel = tab.ele('css=input[data-wjs-phone="1"]', timeout=3)
+        _wjs_log(f'forgot phone input found={bool(tel)}')
         if tel:
             tel.input(phone)
+            _wjs_log(f'forgot phone value={tel.value}')
             time.sleep(0.5)
             send = None
             for sel in ('text=找回密码', 'text=发送验证码', 'text=获取验证码'):
@@ -417,8 +413,8 @@ def wjs(tab, browser, phone, dry_run=True):
                 _wjs_snap(tab, '03_after_forgot')
                 for url, body in pkts:
                     low = url.lower()
-                    if any(k in low for k in ('sms', 'code', 'forgot', 'password', 'find', 'send')):
-                        if '已注册' in body or '失败' in body or '错误' in body:
+                    if any(k in low for k in ('sms', 'code', 'forgot', 'password', 'find', 'send', 'reg')):
+                        if any(x in body for x in ('已注册', '失败', '错误', '不存在', '未注册', '无效')):
                             continue
                         res = {'site': '网经社', 'path': '找回密码', 'url': url, 'body': body}
                         logger.info(f'----网经社{mask_phone(phone)}----：{res}')
