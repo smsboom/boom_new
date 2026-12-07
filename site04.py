@@ -128,17 +128,26 @@ def aihaoji(tab, browser, phone, dry_run=True):
     """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(4)
-    tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
-    time.sleep(3)
-    sms = tab.ele('text=验证码登录', timeout=6)
+
+    sms = None
+    for attempt in range(1, 4):
+        tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
+        for _ in range(16):
+            sms = tab.ele('text=验证码登录', timeout=1)
+            if sms:
+                break
+            time.sleep(0.6)
+        _diag(f'open attempt {attempt} sms={bool(sms)} url={tab.url}')
+        if sms:
+            break
     if not sms:
         logger.info('AI好记失败：未找到验证码登录'); return None
     try:
-        sms.click()
-    except Exception:
         sms.click(by_js=True)
+    except Exception:
+        sms.click()
     time.sleep(2)
-    tel = tab.ele('css=input[name="mobile"]', timeout=4)
+    tel = tab.ele('css=input[name="mobile"]', timeout=5)
     if not tel:
         logger.info('AI好记失败：未找到手机号输入框'); return None
     tel.input(phone)
@@ -165,7 +174,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
             _diag(f'attempt {attempt} handle_pt={handle_pt}')
             if handle_pt:
                 break
-        _snap(tab, 'ahj_r9_captcha')
+        _snap(tab, 'ahj_r10_captcha')
         if not handle_pt:
             logger.info('AI好记失败：滑块未弹出'); return None
 
@@ -188,14 +197,13 @@ def aihaoji(tab, browser, phone, dry_run=True):
             time.sleep(0.2)
             ac.release()
             time.sleep(3)
-            _snap(tab, f'ahj_r9_after{attempt}')
+            _snap(tab, f'ahj_r10_after{attempt}')
             still = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');return !!e&&e.getBoundingClientRect().width>0""")
             b2 = tab.ele('text=获取验证码', timeout=2)
             txt = b2.text if b2 else ''
             _diag(f'attempt {attempt} captcha_still={still} btn={txt}')
             if not still or any(ch.isdigit() for ch in txt):
                 break
-            # 失败后重新点一次获取验证码换图
             b3 = tab.ele('text=获取验证码', timeout=2)
             if b3:
                 b3.click(by_js=True)
