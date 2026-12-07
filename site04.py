@@ -152,19 +152,14 @@ def aihaoji(tab, browser, phone, dry_run=True):
     try:
         btn.click()
         time.sleep(3)
-        bg_el = tab.ele('css=#aliyunCaptcha-img', timeout=5)
-        bg = decode_img(bg_el.attr('src') or '') if bg_el else None
-        piece = _find_piece(tab)
-        _diag(f'bg={None if bg is None else bg.shape} piece={None if piece is None else piece.shape}')
-        if bg is not None and piece is not None:
-            gap_left, pmin = detect_gap(bg, piece)
-            _diag(f'gap_left={gap_left} piece_xmin={pmin} display_w=300 natural_w={bg.shape[1]} distance={(gap_left-pmin)*300/bg.shape[1]-4:.1f}')
-        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='.slider-move',
+        h = tab.ele('css=#aliyunCaptcha-sliding-slider', timeout=3)
+        _diag(f'handle found={bool(h)} rect={h.rect if h else None}')
+        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='#aliyunCaptcha-sliding-slider',
                           captcha_sel='.aliyun-captcha', display_w=300, attempts=5,
                           btn_text='获取验证码', bias=-4, jitter=4)
         _diag(f'solve_slider={ok}')
         time.sleep(4)
-        _snap(tab, 'ahj_r6_after_solve')
+        _snap(tab, 'ahj_r7_after_solve')
         for p in tab.listen.steps(timeout=8, gap=1):
             url = str(getattr(p, 'url', ''))
             if 'send_sms' in url or 'captcha-open.aliyuncs' in url:
