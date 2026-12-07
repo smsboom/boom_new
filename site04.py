@@ -52,66 +52,112 @@ def _read_body(pkt, site, phone):
 
 
 def aippt(tab, browser, phone, dry_run=True):
-    """AI PPT：首页右上角免费注册 -> 手机号注册 -> 获取验证码。"""
+    """AI PPT：首页右上角免费注册 -> 弹窗里切短信验证码登录 -> 获取验证码。"""
     tab.get('https://www.aippt.cn/?seller=xmp')
     time.sleep(3)
-    _dump(tab, 'aippt_home'); _snap(tab, 'aippt_home')
-
-    entries = tab.eles('text=免费注册', timeout=6)
-    _diag(f'免费注册 count={len(entries)}')
-    if not entries:
-        _dump(tab, 'aippt_no_entry'); _snap(tab, 'aippt_no_entry')
+    entry = tab.ele('css=button.btn-register', timeout=8)
+    if not entry:
+        entry = tab.ele('text=免费注册', timeout=5)
+    if not entry:
         logger.info('AI PPT失败：未找到免费注册入口'); return None
-    entry = entries[-1]
     try:
         entry.click()
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _dump(tab, 'aippt_after_free'); _snap(tab, 'aippt_after_free')
+    _snap(tab, 'aippt_r2_modal')
 
-    phone_tab = None
-    for e in tab.eles('text=手机号注册', timeout=6):
-        _diag(f'手机号注册 ele: {str(e.text)[:40]}')
-        phone_tab = e
-        break
-    if not phone_tab:
-        for e in tab.eles('text=手机号', timeout=4):
-            phone_tab = e
-            break
-    _diag(f'phone_tab found={bool(phone_tab)}')
-    if phone_tab:
+    frames = []
+    try:
+        frames = tab.get_frames()
+    except Exception as e:
+        _diag(f'get_frames failed: {e}')
+    _diag(f'frames count={len(frames)}')
+    for idx, f in enumerate(frames):
         try:
-            phone_tab.click()
-        except Exception:
-            phone_tab.click(by_js=True)
-        time.sleep(1.5)
-    _dump(tab, 'aippt_after_tab'); _snap(tab, 'aippt_after_tab')
+            _diag(f'FRAME {idx} url={f.url} title={f.title} html_len={len(f.html)}')
+            txt = f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")
+            _diag(f'FRAME {idx} TEXT={txt}')
+            _diag(f'FRAME {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
+        except Exception as e:
+            _diag(f'FRAME {idx} dump failed: {type(e).__name__}: {e}')
 
-    tel = None
-    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]', 'css=#custom-validation_account'):
-        tel = tab.ele(sel, timeout=3)
-        if tel:
+    target = None
+    candidates = ('手机号注册', '切换短信验证码登录', '短信验证码登录', '验证码登录')
+    for f in frames:
+        for txt in candidates:
+            e = f.ele('text=' + txt, timeout=2)
+            if e:
+                _diag(f'target found in frame: {txt}')
+                target = e
+                break
+        if target:
             break
-    if not tel:
-        _dump(tab, 'aippt_no_input'); _snap(tab, 'aippt_no_input')
-        logger.info('AI PPT失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('AI PPT dry-run 通过'); return None
+    if not target:
+        for txt in candidates:
+            e = tab.ele('text=' + txt, timeout=2)
+            if e:
+                _diag(f'target found in page: {txt}')
+                target = e
+                break
+    if not target:
+        _dump(tab, 'aippt_r2_no_target')
+        logger.info('AI PPT失败：未找到短信验证码登录入口'); return None
 
     tab.listen.start()
     try:
+        try:
+            target.click()
+        except Exception:
+            target.click(by_js=True)
+        time.sleep(2)
+        _snap(tab, 'aippt_r2_after_tab')
+        frames2 = tab.get_frames()
+        _diag(f'frames2 count={len(frames2)}')
+        for idx, f in enumerate(frames2):
+            try:
+                _diag(f'FRAME2 {idx} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")))
+                _diag(f'FRAME2 {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
+            except Exception as e:
+                _diag(f'FRAME2 {idx} dump failed: {e}')
+
+        tel = None
+        for f in frames2:
+            for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
+                e = f.ele(sel, timeout=2)
+                if e:
+                    tel = e
+                    break
+            if tel:
+                break
+        if not tel:
+            for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
+                tel = tab.ele(sel, timeout=2)
+                if tel:
+                    break
+        if not tel:
+            logger.info('AI PPT失败：未找到手机号输入框'); return None
+        tel.input(phone)
+        _snap(tab, 'aippt_r2_filled')
+
         btn = None
-        for sel in ('text=获取验证码', 'text=发送验证码'):
-            btn = tab.ele(sel, timeout=4)
+        for f in frames2:
+            for txt in ('获取验证码', '发送验证码'):
+                e = f.ele('text=' + txt, timeout=2)
+                if e:
+                    btn = e
+                    break
             if btn:
                 break
         if not btn:
-            _dump(tab, 'aippt_no_btn'); _snap(tab, 'aippt_no_btn')
+            for txt in ('获取验证码', '发送验证码'):
+                btn = tab.ele('text=' + txt, timeout=2)
+                if btn:
+                    break
+        if not btn:
             logger.info('AI PPT失败：未找到获取验证码按钮'); return None
         btn.click()
-        for p in tab.listen.steps(timeout=10, gap=1):
+        for p in tab.listen.steps(timeout=12, gap=1):
             url = str(getattr(p, 'url', ''))
             if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon')):
                 continue
@@ -120,11 +166,11 @@ def aippt(tab, browser, phone, dry_run=True):
             except Exception as ex:
                 body = f'(no body: {ex})'
             _diag(f'PKT {url[:220]} | {body}')
+        _snap(tab, 'aippt_r2_after_send')
     except Exception as e:
         logger.info(f'AI PPT失败：{type(e).__name__}: {e}')
     finally:
         tab.listen.stop()
-    _dump(tab, 'aippt_after_send'); _snap(tab, 'aippt_after_send')
     return None
 
 def aihaoji(tab, browser, phone, dry_run=True):
