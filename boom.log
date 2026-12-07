@@ -503,3 +503,20 @@
 2026-12-07 20:17:47,094 - INFO - yun88 失败: 未拿到响应或站点返回失败
 2026-12-07 20:17:48,107 - INFO - 结果文件：result.csv
 2026-12-07 20:17:48,330 - INFO - README 站点成功率已更新（30 个站点）
+
+========== RUN START 2026-12-07 20:19:50 ==========
+2026-12-07 20:19:52,478 - INFO - [DIAG] 云88：先访问首页
+2026-12-07 20:19:59,440 - INFO - [DIAG] 首页 title='yun88.com' url='https://www.yun88.com/'
+2026-12-07 20:20:07,452 - INFO - [DIAG] 免费试用链接 found=False
+2026-12-07 20:20:16,111 - INFO - [DIAG] 云88：title='yun88.com/aboutUs/trial' url='https://www.yun88.com/aboutUs/trial'
+2026-12-07 20:20:16,115 - INFO - [DIAG] WAF 拦截页=True
+2026-12-07 20:20:16,115 - INFO - [DIAG] 等 12 秒看 JS 挑战是否放行
+2026-12-07 20:20:28,118 - INFO - [DIAG] 等待后 WAF 拦截页=True title='yun88.com/aboutUs/trial'
+2026-12-07 20:20:28,293 - INFO - [DIAG] yun88_01_initial 快照已保存: site03_debug/yun88_01_initial.png
+2026-12-07 20:20:38,300 - INFO - [DIAG] #__nuxt input 数量=0
+2026-12-07 20:20:52,319 - INFO - [DIAG] 手机号输入框 found=False selector=placeholder*手机
+2026-12-07 20:20:52,319 - INFO - 云88失败：未找到手机号输入框
+2026-12-07 20:20:52,360 - INFO - [DIAG] yun88_02_no_tel 快照已保存: site03_debug/yun88_02_no_tel.png
+2026-12-07 20:20:52,360 - INFO - yun88 失败: 未拿到响应或站点返回失败
+2026-12-07 20:20:53,374 - INFO - 结果文件：result.csv
+2026-12-07 20:20:53,984 - INFO - README 站点成功率已更新（30 个站点）
