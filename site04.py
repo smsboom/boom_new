@@ -145,21 +145,35 @@ def aihaoji(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
 
-    btn = tab.ele('text=获取验证码', timeout=4)
-    if not btn:
-        logger.info('AI好记失败：未找到获取验证码按钮'); return None
     tab.listen.start()
     try:
-        btn.click()
-        time.sleep(3)
-        h = tab.ele('css=#aliyunCaptcha-sliding-slider', timeout=3)
-        _diag(f'handle found={bool(h)} rect={h.rect if h else None}')
+        handle = None
+        for attempt in range(1, 5):
+            btn = tab.ele('text=获取验证码', timeout=4)
+            if not btn:
+                logger.info('AI好记失败：未找到获取验证码按钮'); return None
+            try:
+                btn.click(by_js=True)
+            except Exception:
+                btn.click()
+            for _ in range(16):
+                h = tab.ele('css=#aliyunCaptcha-sliding-slider', timeout=1)
+                if h and h.states.is_displayed:
+                    handle = h
+                    break
+                time.sleep(0.5)
+            _diag(f'attempt {attempt} handle={bool(handle)}')
+            if handle:
+                break
+        _snap(tab, 'ahj_r8_captcha')
+        if not handle:
+            logger.info('AI好记失败：滑块未弹出'); return None
         ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='#aliyunCaptcha-sliding-slider',
                           captcha_sel='.aliyun-captcha', display_w=300, attempts=5,
                           btn_text='获取验证码', bias=-4, jitter=4)
         _diag(f'solve_slider={ok}')
         time.sleep(4)
-        _snap(tab, 'ahj_r7_after_solve')
+        _snap(tab, 'ahj_r8_after_solve')
         for p in tab.listen.steps(timeout=8, gap=1):
             url = str(getattr(p, 'url', ''))
             if 'send_sms' in url or 'captcha-open.aliyuncs' in url:
