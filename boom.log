@@ -1038,3 +1038,36 @@
 2026-12-07 22:00:10,300 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
 2026-12-07 22:00:11,334 - INFO - 结果文件：result.csv
 2026-12-07 22:00:11,569 - INFO - README 站点成功率已更新（40 个站点）
+
+========== RUN START 2026-12-07 22:01:19 ==========
+2026-12-07 22:01:56,457 - INFO - [DIAG][aihaoji] snap ahj_r5_captcha saved
+2026-12-07 22:01:56,460 - INFO - [DIAG][aihaoji] imgs=[{'w': 300, 'h': 200, 'vis': True, 'parent': 'puzzle'}]
+2026-12-07 22:01:56,463 - INFO - [DIAG][aihaoji] caps=[{'cls': 'aliyunCaptcha-top aliyun-captcha', 'vis': True, 'w': 300}]
+2026-12-07 22:01:56,463 - INFO - [DIAG][aihaoji] HAS_CV2=True
+2026-12-07 22:06:48,866 - INFO - [DIAG][aihaoji] solve_slider=False
+2026-12-07 22:06:53,012 - INFO - [DIAG][aihaoji] snap ahj_r5_after_solve saved
+2026-12-07 22:06:53,020 - INFO - [DIAG][aihaoji] btn after solve=获取验证码
+2026-12-07 22:06:53,080 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,111 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,171 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,201 - INFO - [DIAG][aihaoji] PKT https://cloudauth-device-dualstack.cn-shanghai.aliyuncs.com/ | {'ResultObject': True, 'RequestId': '01A250D0-F497-5D8A-BEBD-C5B995751784', 'Code': '200'}
+2026-12-07 22:06:53,232 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,262 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/user/mobile/send_sms | {'code': 10310, 'message': '验证码选择不正确，请重新选择', 'data': {}}
+2026-12-07 22:06:53,292 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,323 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,353 - INFO - [DIAG][aihaoji] PKT https://1fc3jo.captcha-open.aliyuncs.com/ | {'CertifyId': 'jBFDeOduAb', 'Message': 'success', 'RequestId': 'C71ED383-877B-4E6E-B29E-38164FCF0B2C', 'Image': 'qst/PUZZLE/online/940/569e46af-c694-482b-8ebe-77800c05e9f6/back.png', 'Code': 'Success', 'LimitFlow': False, 'Success': True, 'StaticPath': '3.29.0/pe.085.e719f9ea39bd8649', 'CaptchaType': 'PUZZLE', 'PuzzleImage': 'qst/PUZZLE/online/940/569e46af-c694-482b-8ebe-77800c05e9f6/shadow.png'}
+2026-12-07 22:06:53,534 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,564 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,595 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/user/mobile/send_sms | {'code': 10310, 'message': '验证码选择不正确，请重新选择', 'data': {}}
+2026-12-07 22:06:53,625 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,655 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,686 - INFO - [DIAG][aihaoji] PKT https://1fc3jo.captcha-open.aliyuncs.com/ | {'CertifyId': '1FvQ4hchOQ', 'Message': 'success', 'RequestId': 'D7ED4932-E3A0-4DC9-A361-E1445C6C02FD', 'Image': 'qst/PUZZLE/online/940/6d7241de-6cb0-46d9-bda7-238b6e6f2a3d/back.png', 'Code': 'Success', 'LimitFlow': False, 'Success': True, 'StaticPath': '3.29.0/pe.085.e719f9ea39bd8649', 'CaptchaType': 'PUZZLE', 'PuzzleImage': 'qst/PUZZLE/online/940/6d7241de-6cb0-46d9-bda7-238b6e6f2a3d/shadow.png'}
+2026-12-07 22:06:53,776 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,807 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,837 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/user/mobile/send_sms | {'code': 10310, 'message': '验证码选择不正确，请重新选择', 'data': {}}
+2026-12-07 22:06:53,867 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/auth/session | {}
+2026-12-07 22:06:53,898 - INFO - [DIAG][aihaoji] PKT https://aihaoji.com/api/v1/track/event_processed | {'code': 0, 'message': 'success', 'data': {'message': 'Event published successfully'}}
+2026-12-07 22:06:53,928 - INFO - [DIAG][aihaoji] PKT https://1fc3jo.captcha-open.aliyuncs.com/ | {'CertifyId': 'cJSJjrzfJw', 'Message': 'success', 'RequestId': '71544CCC-7359-45B5-B4D3-C36A4B28E7D1', 'Image': 'qst/PUZZLE/online/940/2808e052-acf7-4caa-9db1-5333f3801a56/back.png', 'Code': 'Success', 'LimitFlow': False, 'Success': True, 'StaticPath': '3.29.0/pe.085.e719f9ea39bd8649', 'CaptchaType': 'PUZZLE', 'PuzzleImage': 'qst/PUZZLE/online/940/2808e052-acf7-4caa-9db1-5333f3801a56/shadow.png'}
+2026-12-07 22:07:02,635 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
+2026-12-07 22:07:03,651 - INFO - 结果文件：result.csv
+2026-12-07 22:07:03,890 - INFO - README 站点成功率已更新（40 个站点）
