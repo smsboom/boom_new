@@ -387,13 +387,35 @@ def yun88(tab, browser, phone, dry_run=True):
     """云88：试用申请页填手机号 -> 获取验证码（诊断版）。
     排查重点：输入框/按钮是否命中、点击后发出哪些请求、响应是什么。"""
     url = 'https://www.yun88.com/aboutUs/trial'
-    logger.info('[DIAG] 云88：打开 %s', url)
-    tab.get(url)
+    # 绕过尝试：先访问首页，再点“免费试用”进入（带 Referer/cookie），避免直接访问被 WAF 拦
+    logger.info('[DIAG] 云88：先访问首页')
+    tab.get('https://www.yun88.com/')
     time.sleep(5)
+    logger.info('[DIAG] 首页 title=%r url=%r', tab.title, tab.url)
+    free = tab.ele('css=a[href*="/aboutUs/trial"]', timeout=5)
+    if not free:
+        free = tab.ele('text=免费试用', timeout=3)
+    logger.info('[DIAG] 免费试用链接 found=%s', bool(free))
+    if free:
+        try:
+            free.click()
+        except Exception:
+            free.click(by_js=True)
+        time.sleep(8)
+    else:
+        tab.get(url)
+        time.sleep(8)
     try:
         logger.info('[DIAG] 云88：title=%r url=%r', tab.title, tab.url)
     except Exception as e:
         logger.info('[DIAG] 云88：读取标题失败 %s', e)
+    waf = tab.ele('css=#slg-box', timeout=2)
+    logger.info('[DIAG] WAF 拦截页=%s', bool(waf))
+    if waf:
+        logger.info('[DIAG] 等 12 秒看 JS 挑战是否放行')
+        time.sleep(12)
+        waf = tab.ele('css=#slg-box', timeout=2)
+        logger.info('[DIAG] 等待后 WAF 拦截页=%s title=%r', bool(waf), tab.title)
     _diag_snap(tab, 'yun88_01_initial')
 
     # 1) 枚举所有 input
