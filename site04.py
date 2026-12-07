@@ -200,7 +200,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
         if not pt:
             logger.info('AI好记失败：滑块或图片未加载'); return None
 
-        biases = [0, 4, -4, 8, -8, 0, 4]
+        biases = [-10, -14, -6, -18, -2, -22]
         for attempt, bias in enumerate(biases, 1):
             info, pt = ready()
             if not pt:
