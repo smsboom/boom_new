@@ -3,40 +3,6 @@ import os
 import requests
 from common import logger, mask_phone
 
-# ===== 临时诊断：云端验证通过后删除 =====
-SITE04_DEBUG = True
-SITE04_DEBUG_DIR = 'site04_debug'
-
-
-def _diag(msg):
-    logger.info('[DIAG][site04] ' + str(msg))
-
-
-def _dump(tab, tag):
-    if not SITE04_DEBUG:
-        return
-    try:
-        _diag(f'{tag} url={tab.url} title={tab.title}')
-        _diag(f'{tag} TEXT=' + str(tab.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1800)")))
-        _diag(f'{tag} INPUTS=' + str(tab.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,val:e.value,vis:e.getBoundingClientRect().width>0}))""")))
-        _diag(f'{tag} CLICKABLE=' + str(tab.run_js("""return Array.from(document.querySelectorAll('a,button,span,div')).filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&e.children.length===0&&(e.textContent||'').trim()}).slice(0,60).map(e=>({tag:e.tagName,txt:(e.textContent||'').trim().slice(0,24),id:e.id,cls:String(e.className||'').slice(0,40)}))""")))
-    except Exception as e:
-        _diag(f'dump {tag} failed: {type(e).__name__}: {e}')
-
-
-def _snap(tab, tag):
-    if not SITE04_DEBUG:
-        return
-    try:
-        os.makedirs(SITE04_DEBUG_DIR, exist_ok=True)
-        tab.get_screenshot(path=SITE04_DEBUG_DIR, name=f'{tag}.png', full_page=False)
-        with open(os.path.join(SITE04_DEBUG_DIR, f'{tag}.html'), 'w', encoding='utf-8') as f:
-            f.write(tab.html)
-        _diag(f'snap {tag} saved')
-    except Exception as e:
-        _diag(f'snap {tag} failed: {type(e).__name__}: {e}')
-
-
 def _read_body(pkt, site, phone):
     """从监听包里安全读取响应体，并写日志。"""
     if not pkt:
@@ -65,7 +31,6 @@ def aippt(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _dump(tab, 'aippt_modal'); _snap(tab, 'aippt_modal')
     sms = tab.ele('text=验证码登录', timeout=3)
     if sms:
         try: sms.click()
@@ -112,7 +77,6 @@ def aihaoji(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _dump(tab, 'aihaoji_modal'); _snap(tab, 'aihaoji_modal')
     sms = tab.ele('text=验证码登录', timeout=4)
     if sms:
         sms.click()
@@ -154,7 +118,6 @@ def wanxing(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _dump(tab, 'wanxing_modal'); _snap(tab, 'wanxing_modal')
     for sel in ('text=注册', 'text=验证码登录', 'text=立即注册'):
         e = tab.ele(sel, timeout=2)
         if e:
@@ -235,7 +198,6 @@ def youtang(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _dump(tab, 'youtang_modal'); _snap(tab, 'youtang_modal')
     sms = tab.ele('text=验证码登录', timeout=4)
     if sms:
         sms.click()
@@ -272,7 +234,6 @@ def youtang(tab, browser, phone, dry_run=True):
         logger.info(f'右糖失败：{type(e).__name__}: {e}')
     finally:
         tab.listen.stop()
-    _dump(tab, 'youtang_after')
     logger.info('右糖失败：未拿到短信接口响应')
     return None
 
@@ -335,12 +296,14 @@ def sina(tab, browser, phone, dry_run=True):
                 except Exception:
                     continue
                 logger.info(f'----手机新浪{mask_phone(phone)}----：{body}')
+                if 'need mfa' in str(body).lower() or "'mfa_id'" in str(body):
+                    logger.info('手机新浪失败：需要 MFA 验证，未触发短信')
+                    return None
                 return body
     except Exception as e:
         logger.info(f'手机新浪失败：{type(e).__name__}: {e}')
     finally:
         tab.listen.stop()
-    _dump(tab, 'sina_after')
     logger.info('手机新浪失败：未拿到短信接口响应')
     return None
 
