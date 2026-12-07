@@ -108,7 +108,15 @@ def lmt(tab, browser, phone, dry_run=True):
     for attempt in (1, 2, 3):
         btn = tab.ele(btn_sel, timeout=5)
         if not btn:
-            logger.info('指南者失败：未找到发送按钮'); return None
+            # 弹窗可能已关闭/未就绪，重新打开一次再试
+            logger.info(f'指南者第{attempt}次未找到发送按钮，重新打开弹窗')
+            if not _open_and_fill():
+                time.sleep(3)
+                if not _open_and_fill():
+                    logger.info('指南者失败：弹窗无法重新打开'); return None
+            btn = tab.ele(btn_sel, timeout=5)
+            if not btn:
+                logger.info('指南者失败：重新打开后仍无发送按钮'); return None
         tab.listen.start(targets='/ajaxSend')
         try:
             try:
@@ -128,12 +136,14 @@ def lmt(tab, browser, phone, dry_run=True):
             logger.info(f'----指南者{mask_phone(phone)}----：{body}')
             return body
         if attempt < 3:
-            wait = 10 * attempt
+            wait = 12 * attempt
             logger.info(f'指南者第{attempt}次未成功，{wait}秒后重试')
             time.sleep(wait)
             tab.get(url)
-            time.sleep(2)
-            _open_and_fill()
+            time.sleep(4)              # 云端加载慢，给足时间
+            if not _open_and_fill():   # 刷新后重新打开并填号
+                time.sleep(3)
+                _open_and_fill()
 
     logger.info('指南者失败：三次尝试均未拿到 code==1')
     return None
