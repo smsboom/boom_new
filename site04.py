@@ -127,46 +127,21 @@ def aihaoji(tab, browser, phone, dry_run=True):
     """AI好记：右上角注册/登录 -> 验证码登录 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(3)
-    _snap(tab, 'ahj_r2_home')
-    _diag('buttons=' + str(tab.run_js("""return Array.from(document.querySelectorAll('button[data-home-login-button]')).map(e=>{const r=e.getBoundingClientRect();return {txt:e.textContent.trim(),x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),vis:r.width>0}})""")))
-
-    # 页面上有两个同名按钮（桌面导航 + 移动端菜单），点可见且靠右的桌面按钮
-    clicked = tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
-    _diag(f'desktop button clicked={clicked}')
+    tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
     time.sleep(3)
-    _diag(f'after click url={tab.url} title={tab.title}')
+    sms = tab.ele('text=验证码登录', timeout=5)
+    if not sms:
+        logger.info('AI好记失败：未找到验证码登录'); return None
     try:
-        _diag('tabs=' + str([(t.url, t.title) for t in browser.tabs]))
-    except Exception as e:
-        _diag(f'list tabs failed: {e}')
-    _dump(tab, 'ahj_r2_modal'); _snap(tab, 'ahj_r2_modal')
-    for idx, f in enumerate(tab.get_frames()):
-        try:
-            _diag(f'FRAME {idx} url={f.url} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")))
-            _diag(f'FRAME {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
-        except Exception as e:
-            _diag(f'FRAME {idx} failed: {e}')
-
-    sms = None
-    for txt in ('验证码登录', '手机号登录', '短信验证码登录', '手机号注册'):
-        e = tab.ele('text=' + txt, timeout=3)
-        _diag(f'tab {txt} found={bool(e)}')
-        if e:
-            sms = e
-            break
-    if sms:
-        try:
-            sms.click()
-        except Exception:
-            sms.click(by_js=True)
-        time.sleep(2)
-    _dump(tab, 'ahj_r2_after_sms'); _snap(tab, 'ahj_r2_after_sms')
+        sms.click()
+    except Exception:
+        sms.click(by_js=True)
+    time.sleep(2)
 
     tel = None
-    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]', 'css=input[name*="mobile"]'):
-        e = tab.ele(sel, timeout=3)
-        if e:
-            tel = e
+    for sel in ('css=input[name="mobile"]', 'css=input[placeholder*="手机"]'):
+        tel = tab.ele(sel, timeout=4)
+        if tel:
             break
     if not tel:
         logger.info('AI好记失败：未找到手机号输入框'); return None
@@ -174,28 +149,44 @@ def aihaoji(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
 
-    btn = None
-    for txt in ('获取验证码', '发送验证码'):
-        e = tab.ele('text=' + txt, timeout=4)
-        if e:
-            btn = e
-            break
+    btn = tab.ele('text=获取验证码', timeout=4)
     if not btn:
         logger.info('AI好记失败：未找到获取验证码按钮'); return None
+    _diag(f'btn tag={btn.tag} txt={btn.text!r} html={str(btn.html)[:400]}')
+    try:
+        _diag(f'btn rect={btn.rect}')
+    except Exception as e:
+        _diag(f'btn rect failed: {e}')
+    _diag(f'parent html={str(btn.parent().html)[:600]}')
 
     tab.listen.start()
     try:
+        _diag('click 1: ele.click()')
         btn.click()
-        for p in tab.listen.steps(timeout=12, gap=1):
+        time.sleep(2)
+        _diag('after click1 btn=' + str(tab.ele('text=获取验证码', timeout=1).text if tab.ele('text=获取验证码', timeout=1) else '(gone)'))
+        _snap(tab, 'ahj_r3_click1')
+
+        _diag('click 2: parent.click(by_js)')
+        btn.parent().click(by_js=True)
+        time.sleep(2)
+        _snap(tab, 'ahj_r3_click2')
+
+        _diag('click 3: js dispatch')
+        tab.run_js("""const es=Array.from(document.querySelectorAll('*')).filter(e=>e.children.length===0&&(e.textContent||'').trim()==='获取验证码');if(es.length){es[0].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));return true}return false""")
+        time.sleep(2)
+        _snap(tab, 'ahj_r3_click3')
+        _dump(tab, 'ahj_r3_after_all')
+
+        for p in tab.listen.steps(timeout=10, gap=1):
             url = str(getattr(p, 'url', ''))
-            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64')):
+            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64','google-analytics')):
                 continue
             try:
                 body = str(p.response.body)[:1200]
             except Exception as ex:
                 body = f'(no body: {ex})'
             _diag(f'PKT {url[:220]} | {body}')
-        _snap(tab, 'ahj_r2_after_send')
     except Exception as e:
         logger.info(f'AI好记失败：{type(e).__name__}: {e}')
     finally:
