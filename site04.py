@@ -3,40 +3,6 @@ import os
 import requests
 from common import logger, mask_phone
 
-# ===== 临时诊断：云端验证通过后删除 =====
-SITE04_DEBUG = True
-SITE04_DEBUG_DIR = 'site04_debug'
-
-
-def _diag(msg):
-    logger.info('[DIAG][aippt] ' + str(msg))
-
-
-def _dump(tab, tag):
-    if not SITE04_DEBUG:
-        return
-    try:
-        _diag(f'{tag} url={tab.url} title={tab.title}')
-        _diag(f'{tag} TEXT=' + str(tab.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,2000)")))
-        _diag(f'{tag} INPUTS=' + str(tab.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,val:e.value,vis:e.getBoundingClientRect().width>0}))""")))
-        _diag(f'{tag} CLICKABLE=' + str(tab.run_js("""return Array.from(document.querySelectorAll('a,button,span,div')).filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&e.children.length===0&&(e.textContent||'').trim()}).slice(0,80).map(e=>({tag:e.tagName,txt:(e.textContent||'').trim().slice(0,24),id:e.id,cls:String(e.className||'').slice(0,40),x:Math.round(e.getBoundingClientRect().x),y:Math.round(e.getBoundingClientRect().y)}))""")))
-    except Exception as e:
-        _diag(f'dump {tag} failed: {type(e).__name__}: {e}')
-
-
-def _snap(tab, tag):
-    if not SITE04_DEBUG:
-        return
-    try:
-        os.makedirs(SITE04_DEBUG_DIR, exist_ok=True)
-        tab.get_screenshot(path=SITE04_DEBUG_DIR, name=f'{tag}.png', full_page=False)
-        with open(os.path.join(SITE04_DEBUG_DIR, f'{tag}.html'), 'w', encoding='utf-8') as f:
-            f.write(tab.html)
-        _diag(f'snap {tag} saved')
-    except Exception as e:
-        _diag(f'snap {tag} failed: {type(e).__name__}: {e}')
-
-
 def _read_body(pkt, site, phone):
     """从监听包里安全读取响应体，并写日志。"""
     if not pkt:
@@ -52,7 +18,7 @@ def _read_body(pkt, site, phone):
 
 
 def aippt(tab, browser, phone, dry_run=True):
-    """AI PPT：首页右上角免费注册 -> 弹窗里切短信验证码登录 -> 获取验证码。"""
+    """AI PPT：首页右上角「免费注册」->「切换短信验证码登录」-> 获取验证码。"""
     tab.get('https://www.aippt.cn/?seller=xmp')
     time.sleep(3)
     entry = tab.ele('css=button.btn-register', timeout=8)
@@ -65,113 +31,65 @@ def aippt(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    _snap(tab, 'aippt_r2_modal')
 
-    frames = []
-    try:
-        frames = tab.get_frames()
-    except Exception as e:
-        _diag(f'get_frames failed: {e}')
-    _diag(f'frames count={len(frames)}')
-    for idx, f in enumerate(frames):
-        try:
-            _diag(f'FRAME {idx} url={f.url} title={f.title} html_len={len(f.html)}')
-            txt = f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")
-            _diag(f'FRAME {idx} TEXT={txt}')
-            _diag(f'FRAME {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
-        except Exception as e:
-            _diag(f'FRAME {idx} dump failed: {type(e).__name__}: {e}')
-
-    target = None
-    candidates = ('手机号注册', '切换短信验证码登录', '短信验证码登录', '验证码登录')
-    for f in frames:
-        for txt in candidates:
-            e = f.ele('text=' + txt, timeout=2)
-            if e:
-                _diag(f'target found in frame: {txt}')
-                target = e
-                break
-        if target:
+    sms_tab = None
+    for txt in ('切换短信验证码登录', '短信验证码登录', '验证码登录', '手机号注册'):
+        e = tab.ele('text=' + txt, timeout=3)
+        if e:
+            sms_tab = e
             break
-    if not target:
-        for txt in candidates:
-            e = tab.ele('text=' + txt, timeout=2)
-            if e:
-                _diag(f'target found in page: {txt}')
-                target = e
-                break
-    if not target:
-        _dump(tab, 'aippt_r2_no_target')
+    if not sms_tab:
         logger.info('AI PPT失败：未找到短信验证码登录入口'); return None
-
-    tab.listen.start()
     try:
-        try:
-            target.click()
-        except Exception:
-            target.click(by_js=True)
-        time.sleep(2)
-        _snap(tab, 'aippt_r2_after_tab')
-        frames2 = tab.get_frames()
-        _diag(f'frames2 count={len(frames2)}')
-        for idx, f in enumerate(frames2):
-            try:
-                _diag(f'FRAME2 {idx} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")))
-                _diag(f'FRAME2 {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
-            except Exception as e:
-                _diag(f'FRAME2 {idx} dump failed: {e}')
+        sms_tab.click()
+    except Exception:
+        sms_tab.click(by_js=True)
+    time.sleep(1.5)
 
-        tel = None
-        for f in frames2:
-            for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
-                e = f.ele(sel, timeout=2)
-                if e:
-                    tel = e
-                    break
-            if tel:
-                break
-        if not tel:
-            for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
-                tel = tab.ele(sel, timeout=2)
-                if tel:
-                    break
-        if not tel:
-            logger.info('AI PPT失败：未找到手机号输入框'); return None
-        tel.input(phone)
-        _snap(tab, 'aippt_r2_filled')
+    tel = None
+    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]', 'css=#custom-validation_account'):
+        e = tab.ele(sel, timeout=3)
+        if e:
+            tel = e
+            break
+    if not tel:
+        logger.info('AI PPT失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('AI PPT dry-run 通过'); return None
 
-        btn = None
-        for f in frames2:
-            for txt in ('获取验证码', '发送验证码'):
-                e = f.ele('text=' + txt, timeout=2)
-                if e:
-                    btn = e
-                    break
-            if btn:
-                break
-        if not btn:
-            for txt in ('获取验证码', '发送验证码'):
-                btn = tab.ele('text=' + txt, timeout=2)
-                if btn:
-                    break
-        if not btn:
-            logger.info('AI PPT失败：未找到获取验证码按钮'); return None
+    btn = None
+    for txt in ('获取验证码', '发送验证码'):
+        e = tab.ele('text=' + txt, timeout=4)
+        if e:
+            btn = e
+            break
+    if not btn:
+        logger.info('AI PPT失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start(targets='users/sms/send')
+    try:
         btn.click()
-        for p in tab.listen.steps(timeout=12, gap=1):
-            url = str(getattr(p, 'url', ''))
-            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon')):
-                continue
-            try:
-                body = str(p.response.body)[:1200]
-            except Exception as ex:
-                body = f'(no body: {ex})'
-            _diag(f'PKT {url[:220]} | {body}')
-        _snap(tab, 'aippt_r2_after_send')
+        pkt = tab.listen.wait(timeout=12)
     except Exception as e:
         logger.info(f'AI PPT失败：{type(e).__name__}: {e}')
+        pkt = None
     finally:
         tab.listen.stop()
-    return None
+    if not pkt:
+        logger.info('AI PPT失败：未拿到响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception as e:
+        logger.info(f'AI PPT失败：响应体读取失败 {e}'); return None
+    if isinstance(body, bytes):
+        body = body.decode('utf-8', 'replace')
+    body = str(body)
+    logger.info(f'----AI PPT{mask_phone(phone)}----：{body[:200]}')
+    if '发送成功' not in body and "'code': 0" not in body and '"code":0' not in body:
+        logger.info('AI PPT失败：站点返回失败')
+        return None
+    return body
 
 def aihaoji(tab, browser, phone, dry_run=True):
     """AI好记：注册/登录 -> 验证码登录 -> api/v1/user/mobile/send_sms"""
