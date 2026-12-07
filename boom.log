@@ -1170,3 +1170,14 @@
 2026-12-07 22:40:18,717 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
 2026-12-07 22:40:19,735 - INFO - 结果文件：result.csv
 2026-12-07 22:40:19,970 - INFO - README 站点成功率已更新（40 个站点）
+
+========== RUN START 2026-12-07 22:41:39 ==========
+2026-12-07 22:42:23,309 - INFO - [DIAG][aihaoji] open 1 sms=False
+2026-12-07 22:42:23,653 - INFO - [DIAG][aihaoji] open 2 sms=True
+2026-12-07 22:42:27,575 - INFO - [DIAG][aihaoji] phone value=19909655585
+2026-12-07 22:42:27,868 - INFO - [DIAG][aihaoji] click 1 ready=True
+2026-12-07 22:43:39,212 - INFO - [DIAG][aihaoji] bg=(200, 296, 4) piece=(200, 52, 4)
+2026-12-07 22:43:39,404 - INFO - [DIAG][aihaoji] snap ahj_r15_screen saved
+2026-12-07 22:43:39,404 - INFO - aihaoji 失败: 未拿到响应或站点返回失败
+2026-12-07 22:43:40,417 - INFO - 结果文件：result.csv
+2026-12-07 22:43:40,600 - INFO - README 站点成功率已更新（40 个站点）
