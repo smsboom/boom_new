@@ -491,3 +491,15 @@
 2026-12-07 20:12:44,712 - INFO - wyyyx 成功
 2026-12-07 20:12:45,725 - INFO - 结果文件：result.csv
 2026-12-07 20:12:45,923 - INFO - README 站点成功率已更新（30 个站点）
+
+========== RUN START 2026-12-07 20:17:13 ==========
+2026-12-07 20:17:14,595 - INFO - [DIAG] 云88：打开 https://www.yun88.com/aboutUs/trial
+2026-12-07 20:17:22,968 - INFO - [DIAG] 云88：title='yun88.com/aboutUs/trial' url='https://www.yun88.com/aboutUs/trial'
+2026-12-07 20:17:23,030 - INFO - [DIAG] yun88_01_initial 快照已保存: site03_debug/yun88_01_initial.png
+2026-12-07 20:17:33,033 - INFO - [DIAG] #__nuxt input 数量=0
+2026-12-07 20:17:47,053 - INFO - [DIAG] 手机号输入框 found=False selector=placeholder*手机
+2026-12-07 20:17:47,053 - INFO - 云88失败：未找到手机号输入框
+2026-12-07 20:17:47,094 - INFO - [DIAG] yun88_02_no_tel 快照已保存: site03_debug/yun88_02_no_tel.png
+2026-12-07 20:17:47,094 - INFO - yun88 失败: 未拿到响应或站点返回失败
+2026-12-07 20:17:48,107 - INFO - 结果文件：result.csv
+2026-12-07 20:17:48,330 - INFO - README 站点成功率已更新（30 个站点）
