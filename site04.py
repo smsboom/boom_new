@@ -176,6 +176,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
                 logger.info('AI好记失败：验证码图片识别失败'); return None
             gap_left, pmin = detect_gap(bg, piece)
             distance = (gap_left - pmin) * 300 / bg.shape[1] + bias
+            logger.info(f'[TMP] AI好记 bias={bias} gap={gap_left} pmin={pmin} bgW={bg.shape[1]} distance={distance:.1f}')
             old_src = info['src'][:80]
             drag(pt, distance)
             time.sleep(2)
