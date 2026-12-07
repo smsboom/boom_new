@@ -1,7 +1,7 @@
 import time
 import requests
 from common import logger, mask_phone
-from captcha import decode_img, detect_gap, _find_piece, gen_trajectory
+from captcha import solve_slider, HAS_CV2
 
 def _read_body(pkt, site, phone):
     """从监听包里安全读取响应体，并写日志。"""
@@ -92,7 +92,10 @@ def aippt(tab, browser, phone, dry_run=True):
     return body
 
 def aihaoji(tab, browser, phone, dry_run=True):
-    """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块 -> 获取验证码。"""
+    """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块(通用 solve_slider) -> 发短信。"""
+    if not HAS_CV2:
+        logger.info('AI好记失败：缺少 cv2/numpy 依赖')
+        return None
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(4)
 
@@ -120,86 +123,32 @@ def aihaoji(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
 
-    def img_info():
-        return tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');if(!e)return null;const r=e.getBoundingClientRect();return {src:e.src||'',nw:e.naturalWidth||0,complete:!!e.complete,w:Math.round(r.width)}""")
-
-    def handle_pt():
-        return tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
-
-    def ready():
-        info = img_info()
-        pt = handle_pt()
-        if info and info['complete'] and info['nw'] > 0 and str(info['src']).startswith('data:image') and pt:
-            return info, pt
-        return None, None
-
-    def drag(pt, distance):
-        ac = tab.actions
-        ac.move_to((pt[0], pt[1]))
-        time.sleep(0.3)
-        ac.hold()
-        for dx, dy, dur in gen_trajectory(distance):
-            ac.move(dx, dy, duration=dur)
-        time.sleep(0.2)
-        ac.release()
-
-    tab.listen.start()
+    tab.listen.start(targets='send_sms')
     try:
-        info, pt = None, None
-        for _ in range(6):
-            btn = tab.ele('text=获取验证码', timeout=4)
-            if not btn:
-                logger.info('AI好记失败：未找到获取验证码按钮'); return None
-            try:
-                btn.click()
-            except Exception:
-                btn.click(by_js=True)
-            for _ in range(16):
-                info, pt = ready()
-                if pt:
-                    break
-                time.sleep(0.5)
-            if pt:
-                break
-        if not pt:
-            logger.info('AI好记失败：滑块或验证码图片未加载'); return None
-
-        for bias in (0, -4, 4, -8, -12, 8):
-            info, pt = ready()
-            if not pt:
-                break
-            bg = decode_img(info['src'])
-            piece = _find_piece(tab)
-            if bg is None or piece is None:
-                logger.info('AI好记失败：验证码图片识别失败'); return None
-            gap_left, pmin = detect_gap(bg, piece)
-            distance = (gap_left - pmin) * info['w'] / bg.shape[1] + bias
-            logger.info(f'[TMP] AI好记 bias={bias} gap={gap_left} pmin={pmin} bgW={bg.shape[1]} imgW={info["w"]} distance={distance:.1f}')
-            old_src = info['src'][:80]
-            drag(pt, distance)
-            time.sleep(2)
-            body = ''
-            for p in tab.listen.steps(timeout=5, gap=1):
-                url = str(getattr(p, 'url', ''))
-                if 'send_sms' in url:
-                    try:
-                        body = str(p.response.body)
-                    except Exception:
-                        body = ''
-                    logger.info(f'----AI好记{mask_phone(phone)}----：{body[:200]}')
-            if '发送成功' in body or "'code': 0" in body:
-                return body
-            new_src = None
-            for _ in range(20):
-                info2 = img_info()
-                if info2 and info2['src'] and info2['src'][:80] != old_src and info2['complete'] and info2['nw'] > 0:
-                    new_src = info2['src']
-                    break
-                time.sleep(0.5)
-            if not new_src:
-                tab.run_js("""const e=document.querySelector('#aliyunCaptcha-btn-refresh');if(e)e.click()""")
-                time.sleep(2)
-        logger.info('AI好记失败：滑块验证未通过')
+        btn = tab.ele('text=获取验证码', timeout=4)
+        if not btn:
+            logger.info('AI好记失败：未找到获取验证码按钮'); return None
+        btn.click()
+        time.sleep(2)
+        ok = solve_slider(tab,
+                          bg_sel='#aliyunCaptcha-img',
+                          handle_sel='.slider-move',
+                          captcha_sel='.aliyun-captcha',
+                          display_w=300, attempts=6, bias=-4)
+        logger.info(f'[TMP] AI好记 solve_slider={ok}')
+        if not ok:
+            logger.info('AI好记失败：滑块验证未通过'); return None
+        for p in tab.listen.steps(timeout=8, gap=1):
+            u = str(getattr(p, 'url', ''))
+            if 'send_sms' in u:
+                try:
+                    body = str(p.response.body)
+                except Exception:
+                    body = ''
+                logger.info(f'----AI好记{mask_phone(phone)}----：{body[:200]}')
+                if '发送成功' in body or "'code': 0" in body:
+                    return body
+        logger.info('AI好记失败：未拿到短信成功响应')
     except Exception as e:
         logger.info(f'AI好记失败：{type(e).__name__}: {e}')
     finally:
