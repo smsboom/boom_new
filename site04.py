@@ -2,6 +2,7 @@ import time
 import os
 import requests
 from common import logger, mask_phone
+from captcha import solve_slider, HAS_CV2
 
 # ===== 临时诊断：云端验证通过后删除 =====
 SITE04_DEBUG = True
@@ -124,7 +125,7 @@ def aippt(tab, browser, phone, dry_run=True):
     return body
 
 def aihaoji(tab, browser, phone, dry_run=True):
-    """AI好记：右上角注册/登录 -> 验证码登录 -> 获取验证码。"""
+    """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(3)
     tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
@@ -147,15 +148,36 @@ def aihaoji(tab, browser, phone, dry_run=True):
     btn = tab.ele('text=获取验证码', timeout=4)
     if not btn:
         logger.info('AI好记失败：未找到获取验证码按钮'); return None
-    btn.click()
-    time.sleep(3)
-    _snap(tab, 'ahj_r4_captcha')
 
-    _diag('captcha-button=' + str(tab.run_js("""const e=document.querySelector('#captcha-button');return e?e.outerHTML.slice(0,1500):'(none)'""")))
-    _diag('captcha=' + str(tab.run_js("""const e=document.querySelector('#captcha');return e?e.outerHTML.slice(0,1500):'(none)'""")))
-    _diag('overlay=' + str(tab.run_js("""const es=Array.from(document.querySelectorAll('div')).filter(e=>(e.textContent||'').includes('请完成安全验证')&&e.children.length<8);return es.slice(0,4).map(e=>({cls:String(e.className||''),id:e.id,html:e.outerHTML.slice(0,500)}))""")))
-    _diag('sliders=' + str(tab.run_js("""const es=Array.from(document.querySelectorAll('*')).filter(e=>(e.textContent||'').trim()==='拖动滑块完成拼图'||/slider|handle|drag/i.test(String(e.className||'')));return es.slice(0,25).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className||'').slice(0,80),txt:(e.textContent||'').trim().slice(0,30),html:e.outerHTML.slice(0,200)}))""")))
-    _diag('imgs=' + str(tab.run_js("""return Array.from(document.querySelectorAll('img')).filter(e=>e.getBoundingClientRect().width>100).map(e=>({id:e.id,cls:String(e.className||''),src:(e.src||'').slice(0,120),w:Math.round(e.getBoundingClientRect().width),h:Math.round(e.getBoundingClientRect().height)}))""")))
+    tab.listen.start()
+    try:
+        btn.click()
+        time.sleep(3)
+        _snap(tab, 'ahj_r5_captcha')
+        _diag('imgs=' + str(tab.run_js("""return Array.from(document.querySelectorAll('#aliyunCaptcha-img')).map(e=>{const r=e.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),vis:r.width>0,parent:String(e.parentElement.className||'')}})""")))
+        _diag('caps=' + str(tab.run_js("""return Array.from(document.querySelectorAll('.aliyun-captcha')).map(e=>{const r=e.getBoundingClientRect();return {cls:String(e.className||''),vis:r.width>0,w:Math.round(r.width)}})""")))
+        _diag(f'HAS_CV2={HAS_CV2}')
+        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='.slider-move',
+                          captcha_sel='.aliyun-captcha', display_w=300, attempts=3,
+                          btn_text='获取验证码')
+        _diag(f'solve_slider={ok}')
+        time.sleep(4)
+        _snap(tab, 'ahj_r5_after_solve')
+        b2 = tab.ele('text=获取验证码', timeout=2)
+        _diag(f'btn after solve={b2.text if b2 else "(gone)"}')
+        for p in tab.listen.steps(timeout=8, gap=1):
+            url = str(getattr(p, 'url', ''))
+            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64','google-analytics')):
+                continue
+            try:
+                body = str(p.response.body)[:1200]
+            except Exception as ex:
+                body = f'(no body: {ex})'
+            _diag(f'PKT {url[:220]} | {body}')
+    except Exception as e:
+        logger.info(f'AI好记失败：{type(e).__name__}: {e}')
+    finally:
+        tab.listen.stop()
     return None
 
 def wanxing(tab, browser, phone, dry_run=True):
