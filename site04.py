@@ -1,6 +1,47 @@
 import time
+import os
 import requests
 from common import logger, mask_phone
+
+# ===== 临时诊断：云端验证通过后删除 =====
+SITE04_DEBUG = True
+SITE04_DEBUG_DIR = 'site04_debug'
+
+
+def _diag(msg):
+    logger.info('[DIAG][site04] ' + str(msg))
+
+
+def _dump(tab, tag):
+    if not SITE04_DEBUG:
+        return
+    try:
+        _diag(f'{tag} url={tab.url} title={tab.title}')
+        _diag(f'{tag} TEXT=' + str(tab.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1800)")))
+        _diag(f'{tag} INPUTS=' + str(tab.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,val:e.value,vis:e.getBoundingClientRect().width>0}))""")))
+        _diag(f'{tag} CLICKABLE=' + str(tab.run_js("""return Array.from(document.querySelectorAll('a,button,span,div')).filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&e.children.length===0&&(e.textContent||'').trim()}).slice(0,60).map(e=>({tag:e.tagName,txt:(e.textContent||'').trim().slice(0,24),id:e.id,cls:String(e.className||'').slice(0,40)}))""")))
+    except Exception as e:
+        _diag(f'dump {tag} failed: {type(e).__name__}: {e}')
+
+
+def _snap(tab, tag):
+    if not SITE04_DEBUG:
+        return
+    try:
+        os.makedirs(SITE04_DEBUG_DIR, exist_ok=True)
+        tab.get_screenshot(path=SITE04_DEBUG_DIR, name=f'{tag}.png', full_page=True)
+        with open(os.path.join(SITE04_DEBUG_DIR, f'{tag}.html'), 'w', encoding='utf-8') as f:
+            f.write(tab.html)
+        _diag(f'snap {tag} saved')
+    except Exception as e:
+        _diag(f'snap {tag} failed: {type(e).__name__}: {e}')
+
+
+def _fail(tab, msg, tag):
+    logger.info(msg)
+    _dump(tab, tag)
+    _snap(tab, tag)
+    return None
 
 
 def _read_body(pkt, site, phone):
@@ -23,7 +64,7 @@ def aippt(tab, browser, phone, dry_run=True):
     time.sleep(2)
     entry = tab.ele('css=#__nuxt > header > div > div.buttons > button.register-button', timeout=8)
     if not entry:
-        logger.info('AI PPT失败：未找到注册入口'); return None
+        _fail(tab, 'AI PPT失败：未找到注册入口', 'f01'); return None
     entry.click()
     switch = tab.ele(
         'css=body > div:nth-child(12) > div > div.ant-modal-wrap.dialog-login-home.ant-modal-centered > div > div.ant-modal-content > div > div > div.dialog-login-content > div.dialog-login-change-group > div:nth-child(1)',
@@ -33,7 +74,7 @@ def aippt(tab, browser, phone, dry_run=True):
     time.sleep(1)
     tel = tab.ele('css=#custom-validation_account', timeout=8)
     if not tel:
-        logger.info('AI PPT失败：未找到手机号输入框'); return None
+        _fail(tab, 'AI PPT失败：未找到手机号输入框', 'f02'); return None
     tel.input(phone)
     if dry_run:
         logger.info('AI PPT dry-run 通过'); return None
@@ -44,7 +85,7 @@ def aippt(tab, browser, phone, dry_run=True):
             'css=body > div:nth-child(12) > div > div.ant-modal-wrap.dialog-login-home.ant-modal-centered > div > div.ant-modal-content > div > div > div.dialog-login-content > div.dialog-login-content-inner > form > div:nth-child(2) > div > div > div > button > span',
             timeout=6)
         if not btn:
-            logger.info('AI PPT失败：未找到获取验证码按钮'); return None
+            _fail(tab, 'AI PPT失败：未找到获取验证码按钮', 'f03'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -63,19 +104,19 @@ def aihaoji(tab, browser, phone, dry_run=True):
         r'css=body > div > div > header.fixed.top-0.z-40.w-full.bg-background > div.flex.h-16.items-center.w-full.px-\[130px\] > div > div > button.Header_buttonStyle__WagzW',
         timeout=8)
     if not entry:
-        logger.info('AI好记失败：未找到登录入口'); return None
+        _fail(tab, 'AI好记失败：未找到登录入口', 'f04'); return None
     entry.click(by_js=True)
     sms_login = tab.ele('text=验证码登录', timeout=6)
     if not sms_login:
-        logger.info('AI好记失败：未找到验证码登录'); return None
+        _fail(tab, 'AI好记失败：未找到验证码登录', 'f05'); return None
     sms_login.click()
 
     send_ele = tab.ele('text=获取验证码', timeout=6)
     if not send_ele:
-        logger.info('AI好记失败：未找到获取验证码按钮'); return None
+        _fail(tab, 'AI好记失败：未找到获取验证码按钮', 'f06'); return None
     tel = send_ele.parent().parent().prev().child()
     if not tel:
-        logger.info('AI好记失败：未找到手机号输入框'); return None
+        _fail(tab, 'AI好记失败：未找到手机号输入框', 'f07'); return None
     tel.input(phone)
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
@@ -98,7 +139,7 @@ def wanxing(tab, browser, phone, dry_run=True):
     time.sleep(2)
     entry = tab.ele('css=#getRegisterUrl', timeout=8)
     if not entry:
-        logger.info('万兴失败：未找到注册入口'); return None
+        _fail(tab, '万兴失败：未找到注册入口', 'f08'); return None
     entry.click(by_js=True)
     time.sleep(1)
     try:
@@ -108,7 +149,7 @@ def wanxing(tab, browser, phone, dry_run=True):
     time.sleep(1)
     tel = tab.ele('css=#pane-verify-code > div > form > div:nth-child(1) > div > div > input', timeout=8)
     if not tel:
-        logger.info('万兴失败：未找到手机号输入框'); return None
+        _fail(tab, '万兴失败：未找到手机号输入框', 'f09'); return None
     tel.input(phone)
     slider = tab.ele(
         'css=body > div:nth-child(3) > div.pages > div > div > div.pages_main > div > form > div > div > div > div > div > svg > use',
@@ -122,7 +163,7 @@ def wanxing(tab, browser, phone, dry_run=True):
     try:
         btn = tab.ele('css=#pane-verify-code > div > form > div:nth-child(2) > div > div > span > span > div > span', timeout=6)
         if not btn:
-            logger.info('万兴失败：未找到获取验证码按钮'); return None
+            _fail(tab, '万兴失败：未找到获取验证码按钮', 'f10'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -141,7 +182,7 @@ def jiuyou(tab, browser, phone, dry_run=True):
         'css=#root > div > div > div > div.PCLogin--tabContent--OPAtdA0 > div > div.mt-input.mt-input--small.mt-input--normal.components--phoneInput--neZeX9j > div.mt-input-textinput-wrapper > input',
         timeout=8)
     if not tel:
-        logger.info('九游失败：未找到手机号输入框'); return None
+        _fail(tab, '九游失败：未找到手机号输入框', 'f11'); return None
     tel.input(phone)
     if dry_run:
         logger.info('九游 dry-run 通过'); return None
@@ -150,7 +191,7 @@ def jiuyou(tab, browser, phone, dry_run=True):
         'css=#root > div > div > div > div.PCLogin--tabContent--OPAtdA0 > div > div.mt-input.mt-input--small.mt-input--normal.components--passwordInput--uDpxs0v > div.mt-input-items.mt-input-items--small > div > div',
         timeout=6)
     if not countdown:
-        logger.info('九游失败：未找到倒计时元素'); return None
+        _fail(tab, '九游失败：未找到倒计时元素', 'f12'); return None
     countdown.click()
     confirm = tab.ele(
         'css=#root > div.rax-view-v2.Dialog--container--B0AyOJy > div.rax-view-v2.Dialog--dialog--Cb2PY8K > div.rax-view-v2.Dialog--dialog-footer--q6z0Z26 > div.rax-view-v2.Dialog--dialog-right-btn--iakKbwy',
@@ -169,19 +210,19 @@ def youtang(tab, browser, phone, dry_run=True):
     time.sleep(2)
     entry = tab.ele('css=body > div.lightmv-layout > header > div > div.lightmv-header__menu > button > span', timeout=8)
     if not entry:
-        logger.info('右糖失败：未找到登录入口'); return None
+        _fail(tab, '右糖失败：未找到登录入口', 'f13'); return None
     entry.click()
     switch = tab.ele(
         'css=#modals-container > div > div > div.v--modal-box.v--modal > div.lightmv-account > div.lightmv-account__login-switch.is-qrcode-login',
         timeout=6)
     if not switch:
-        logger.info('右糖失败：未找到短信登录切换'); return None
+        _fail(tab, '右糖失败：未找到短信登录切换', 'f14'); return None
     switch.click()
     tel = tab.ele(
         'css=#modals-container > div > div > div.v--modal-box.v--modal > div.lightmv-account > div.lightmv-account__password-less-login-form > div.lightmv-password-less-login-form > form > div:nth-child(1) > div > div > input',
         timeout=8)
     if not tel:
-        logger.info('右糖失败：未找到手机号输入框'); return None
+        _fail(tab, '右糖失败：未找到手机号输入框', 'f15'); return None
     tel.input(phone)
     if dry_run:
         logger.info('右糖 dry-run 通过'); return None
@@ -192,7 +233,7 @@ def youtang(tab, browser, phone, dry_run=True):
             'css=#modals-container > div > div > div.v--modal-box.v--modal > div.lightmv-account > div.lightmv-account__password-less-login-form > div.lightmv-password-less-login-form > form > div.el-form-item.el-form-item--feedback.is-required > div > div > div > button > span > span',
             timeout=6)
         if not btn:
-            logger.info('右糖失败：未找到获取验证码按钮'); return None
+            _fail(tab, '右糖失败：未找到获取验证码按钮', 'f16'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -234,7 +275,7 @@ def sina(tab, browser, phone, dry_run=True):
     time.sleep(2)
     tel = tab.ele('css=#phone-form > div:nth-child(3) > div.ipt > input', timeout=8)
     if not tel:
-        logger.info('手机新浪失败：未找到手机号输入框'); return None
+        _fail(tab, '手机新浪失败：未找到手机号输入框', 'f17'); return None
     tel.input(phone)
     pwd = tab.ele('css=#phone-form > div:nth-child(4) > div.ipt > input', timeout=6)
     if pwd:
@@ -249,7 +290,7 @@ def sina(tab, browser, phone, dry_run=True):
     try:
         btn = tab.ele('css=#phone-form > div:nth-child(6) > div.ipt.active > a > span', timeout=6)
         if not btn:
-            logger.info('手机新浪失败：未找到注册按钮'); return None
+            _fail(tab, '手机新浪失败：未找到注册按钮', 'f18'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -266,7 +307,7 @@ def hikvision(tab, browser, phone, dry_run=True):
     time.sleep(2)
     tel = tab.ele('css=#txtContactPhone', timeout=8)
     if not tel:
-        logger.info('海康威视失败：未找到手机号输入框'); return None
+        _fail(tab, '海康威视失败：未找到手机号输入框', 'f19'); return None
     tel.input(phone)
     if dry_run:
         logger.info('海康威视 dry-run 通过'); return None
@@ -275,7 +316,7 @@ def hikvision(tab, browser, phone, dry_run=True):
     try:
         btn = tab.ele('css=#enquiry-form > article > article > div:nth-child(4) > div > a', timeout=6)
         if not btn:
-            logger.info('海康威视失败：未找到提交按钮'); return None
+            _fail(tab, '海康威视失败：未找到提交按钮', 'f20'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -292,7 +333,7 @@ def wysz(tab, browser, phone, dry_run=True):
     time.sleep(2)
     tel = tab.ele('css=#phone', timeout=8)
     if not tel:
-        logger.info('网易数字失败：未找到手机号输入框'); return None
+        _fail(tab, '网易数字失败：未找到手机号输入框', 'f21'); return None
     tel.input(phone)
     if dry_run:
         logger.info('网易数字 dry-run 通过'); return None
@@ -303,7 +344,7 @@ def wysz(tab, browser, phone, dry_run=True):
             'css=#app-react-container > div > div > div > div > div.right-content > form > div:nth-child(4) > div > div > span > div > div.fishd-col-8 > button',
             timeout=6)
         if not btn:
-            logger.info('网易数字失败：未找到获取验证码按钮'); return None
+            _fail(tab, '网易数字失败：未找到获取验证码按钮', 'f22'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
@@ -320,7 +361,7 @@ def amishow(tab, browser, phone, dry_run=True):
     time.sleep(2)
     tel = tab.ele('css=body > div.content.clearfix > div > div > div > form > div:nth-child(3) > input', timeout=8)
     if not tel:
-        logger.info('跨境失败：未找到手机号输入框'); return None
+        _fail(tab, '跨境失败：未找到手机号输入框', 'f23'); return None
     tel.input(phone)
     if dry_run:
         logger.info('跨境 dry-run 通过'); return None
@@ -329,7 +370,7 @@ def amishow(tab, browser, phone, dry_run=True):
     try:
         btn = tab.ele('css=body > div.content.clearfix > div > div > div > form > div:nth-child(4) > button:nth-child(3)', timeout=6)
         if not btn:
-            logger.info('跨境失败：未找到获取验证码按钮'); return None
+            _fail(tab, '跨境失败：未找到获取验证码按钮', 'f24'); return None
         btn.click()
         pkt = tab.listen.wait(timeout=12)
     except Exception as e:
