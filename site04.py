@@ -127,23 +127,25 @@ def aihaoji(tab, browser, phone, dry_run=True):
     """AI好记：右上角注册/登录 -> 验证码登录 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(3)
-    _dump(tab, 'ahj_home'); _snap(tab, 'ahj_home')
+    _snap(tab, 'ahj_r2_home')
+    _diag('buttons=' + str(tab.run_js("""return Array.from(document.querySelectorAll('button[data-home-login-button]')).map(e=>{const r=e.getBoundingClientRect();return {txt:e.textContent.trim(),x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),vis:r.width>0}})""")))
 
-    entry = None
-    for txt in ('注册/登录', '登录/注册', '免费注册', '注册', '登录'):
-        es = tab.eles('text=' + txt, timeout=4)
-        _diag(f'entry {txt} count={len(es)}')
-        if es:
-            entry = es[-1]
-            break
-    if not entry:
-        logger.info('AI好记失败：未找到注册/登录入口'); return None
+    # 页面上有两个同名按钮（桌面导航 + 移动端菜单），点可见且靠右的桌面按钮
+    clicked = tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
+    _diag(f'desktop button clicked={clicked}')
+    time.sleep(3)
+    _diag(f'after click url={tab.url} title={tab.title}')
     try:
-        entry.click()
-    except Exception:
-        entry.click(by_js=True)
-    time.sleep(2)
-    _dump(tab, 'ahj_after_entry'); _snap(tab, 'ahj_after_entry')
+        _diag('tabs=' + str([(t.url, t.title) for t in browser.tabs]))
+    except Exception as e:
+        _diag(f'list tabs failed: {e}')
+    _dump(tab, 'ahj_r2_modal'); _snap(tab, 'ahj_r2_modal')
+    for idx, f in enumerate(tab.get_frames()):
+        try:
+            _diag(f'FRAME {idx} url={f.url} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1200)")))
+            _diag(f'FRAME {idx} INPUTS=' + str(f.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,vis:e.getBoundingClientRect().width>0}))""")))
+        except Exception as e:
+            _diag(f'FRAME {idx} failed: {e}')
 
     sms = None
     for txt in ('验证码登录', '手机号登录', '短信验证码登录', '手机号注册'):
@@ -157,16 +159,11 @@ def aihaoji(tab, browser, phone, dry_run=True):
             sms.click()
         except Exception:
             sms.click(by_js=True)
-        time.sleep(1.5)
-    _dump(tab, 'ahj_after_sms'); _snap(tab, 'ahj_after_sms')
-    for idx, f in enumerate(tab.get_frames()):
-        try:
-            _diag(f'FRAME {idx} url={f.url} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,800)")))
-        except Exception as e:
-            _diag(f'FRAME {idx} failed: {e}')
+        time.sleep(2)
+    _dump(tab, 'ahj_r2_after_sms'); _snap(tab, 'ahj_r2_after_sms')
 
     tel = None
-    for sel in ('css=input[placeholder="手机号"]', 'css=input[placeholder*="手机"]', 'css=input[type=tel]'):
+    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]', 'css=input[name*="mobile"]'):
         e = tab.ele(sel, timeout=3)
         if e:
             tel = e
@@ -176,7 +173,6 @@ def aihaoji(tab, browser, phone, dry_run=True):
     tel.input(phone)
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
-    _snap(tab, 'ahj_filled')
 
     btn = None
     for txt in ('获取验证码', '发送验证码'):
@@ -199,7 +195,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
             except Exception as ex:
                 body = f'(no body: {ex})'
             _diag(f'PKT {url[:220]} | {body}')
-        _snap(tab, 'ahj_after_send')
+        _snap(tab, 'ahj_r2_after_send')
     except Exception as e:
         logger.info(f'AI好记失败：{type(e).__name__}: {e}')
     finally:
