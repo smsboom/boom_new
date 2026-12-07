@@ -137,12 +137,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
     except Exception:
         sms.click(by_js=True)
     time.sleep(2)
-
-    tel = None
-    for sel in ('css=input[name="mobile"]', 'css=input[placeholder*="手机"]'):
-        tel = tab.ele(sel, timeout=4)
-        if tel:
-            break
+    tel = tab.ele('css=input[name="mobile"]', timeout=4)
     if not tel:
         logger.info('AI好记失败：未找到手机号输入框'); return None
     tel.input(phone)
@@ -152,45 +147,15 @@ def aihaoji(tab, browser, phone, dry_run=True):
     btn = tab.ele('text=获取验证码', timeout=4)
     if not btn:
         logger.info('AI好记失败：未找到获取验证码按钮'); return None
-    _diag(f'btn tag={btn.tag} txt={btn.text!r} html={str(btn.html)[:400]}')
-    try:
-        _diag(f'btn rect={btn.rect}')
-    except Exception as e:
-        _diag(f'btn rect failed: {e}')
-    _diag(f'parent html={str(btn.parent().html)[:600]}')
+    btn.click()
+    time.sleep(3)
+    _snap(tab, 'ahj_r4_captcha')
 
-    tab.listen.start()
-    try:
-        _diag('click 1: ele.click()')
-        btn.click()
-        time.sleep(2)
-        _diag('after click1 btn=' + str(tab.ele('text=获取验证码', timeout=1).text if tab.ele('text=获取验证码', timeout=1) else '(gone)'))
-        _snap(tab, 'ahj_r3_click1')
-
-        _diag('click 2: parent.click(by_js)')
-        btn.parent().click(by_js=True)
-        time.sleep(2)
-        _snap(tab, 'ahj_r3_click2')
-
-        _diag('click 3: js dispatch')
-        tab.run_js("""const es=Array.from(document.querySelectorAll('*')).filter(e=>e.children.length===0&&(e.textContent||'').trim()==='获取验证码');if(es.length){es[0].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));return true}return false""")
-        time.sleep(2)
-        _snap(tab, 'ahj_r3_click3')
-        _dump(tab, 'ahj_r3_after_all')
-
-        for p in tab.listen.steps(timeout=10, gap=1):
-            url = str(getattr(p, 'url', ''))
-            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64','google-analytics')):
-                continue
-            try:
-                body = str(p.response.body)[:1200]
-            except Exception as ex:
-                body = f'(no body: {ex})'
-            _diag(f'PKT {url[:220]} | {body}')
-    except Exception as e:
-        logger.info(f'AI好记失败：{type(e).__name__}: {e}')
-    finally:
-        tab.listen.stop()
+    _diag('captcha-button=' + str(tab.run_js("""const e=document.querySelector('#captcha-button');return e?e.outerHTML.slice(0,1500):'(none)'""")))
+    _diag('captcha=' + str(tab.run_js("""const e=document.querySelector('#captcha');return e?e.outerHTML.slice(0,1500):'(none)'""")))
+    _diag('overlay=' + str(tab.run_js("""const es=Array.from(document.querySelectorAll('div')).filter(e=>(e.textContent||'').includes('请完成安全验证')&&e.children.length<8);return es.slice(0,4).map(e=>({cls:String(e.className||''),id:e.id,html:e.outerHTML.slice(0,500)}))""")))
+    _diag('sliders=' + str(tab.run_js("""const es=Array.from(document.querySelectorAll('*')).filter(e=>(e.textContent||'').trim()==='拖动滑块完成拼图'||/slider|handle|drag/i.test(String(e.className||'')));return es.slice(0,25).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className||'').slice(0,80),txt:(e.textContent||'').trim().slice(0,30),html:e.outerHTML.slice(0,200)}))""")))
+    _diag('imgs=' + str(tab.run_js("""return Array.from(document.querySelectorAll('img')).filter(e=>e.getBoundingClientRect().width>100).map(e=>({id:e.id,cls:String(e.className||''),src:(e.src||'').slice(0,120),w:Math.round(e.getBoundingClientRect().width),h:Math.round(e.getBoundingClientRect().height)}))""")))
     return None
 
 def wanxing(tab, browser, phone, dry_run=True):
