@@ -3,6 +3,38 @@ import os
 import requests
 from common import logger, mask_phone
 
+# ===== 临时诊断：云端验证通过后删除 =====
+SITE04_DEBUG = True
+SITE04_DEBUG_DIR = 'site04_debug'
+
+
+def _diag(msg):
+    logger.info('[DIAG][aihaoji] ' + str(msg))
+
+
+def _dump(tab, tag):
+    if not SITE04_DEBUG:
+        return
+    try:
+        _diag(f'{tag} url={tab.url} title={tab.title}')
+        _diag(f'{tag} TEXT=' + str(tab.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,1600)")))
+        _diag(f'{tag} INPUTS=' + str(tab.run_js("""return Array.from(document.querySelectorAll('input')).map(e=>({id:e.id,name:e.name,ph:e.placeholder,type:e.type,val:e.value,vis:e.getBoundingClientRect().width>0}))""")))
+        _diag(f'{tag} CLICKABLE=' + str(tab.run_js("""return Array.from(document.querySelectorAll('a,button,span,div')).filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&e.children.length===0&&(e.textContent||'').trim()}).slice(0,70).map(e=>({tag:e.tagName,txt:(e.textContent||'').trim().slice(0,24),id:e.id,cls:String(e.className||'').slice(0,40),x:Math.round(e.getBoundingClientRect().x),y:Math.round(e.getBoundingClientRect().y)}))""")))
+    except Exception as e:
+        _diag(f'dump {tag} failed: {type(e).__name__}: {e}')
+
+
+def _snap(tab, tag):
+    if not SITE04_DEBUG:
+        return
+    try:
+        os.makedirs(SITE04_DEBUG_DIR, exist_ok=True)
+        tab.get_screenshot(path=SITE04_DEBUG_DIR, name=f'{tag}.png', full_page=False)
+        _diag(f'snap {tag} saved')
+    except Exception as e:
+        _diag(f'snap {tag} failed: {type(e).__name__}: {e}')
+
+
 def _read_body(pkt, site, phone):
     """从监听包里安全读取响应体，并写日志。"""
     if not pkt:
@@ -92,10 +124,18 @@ def aippt(tab, browser, phone, dry_run=True):
     return body
 
 def aihaoji(tab, browser, phone, dry_run=True):
-    """AI好记：注册/登录 -> 验证码登录 -> api/v1/user/mobile/send_sms"""
+    """AI好记：右上角注册/登录 -> 验证码登录 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(3)
-    entry = tab.ele('text=注册/登录', timeout=8)
+    _dump(tab, 'ahj_home'); _snap(tab, 'ahj_home')
+
+    entry = None
+    for txt in ('注册/登录', '登录/注册', '免费注册', '注册', '登录'):
+        es = tab.eles('text=' + txt, timeout=4)
+        _diag(f'entry {txt} count={len(es)}')
+        if es:
+            entry = es[-1]
+            break
     if not entry:
         logger.info('AI好记失败：未找到注册/登录入口'); return None
     try:
@@ -103,34 +143,68 @@ def aihaoji(tab, browser, phone, dry_run=True):
     except Exception:
         entry.click(by_js=True)
     time.sleep(2)
-    sms = tab.ele('text=验证码登录', timeout=4)
+    _dump(tab, 'ahj_after_entry'); _snap(tab, 'ahj_after_entry')
+
+    sms = None
+    for txt in ('验证码登录', '手机号登录', '短信验证码登录', '手机号注册'):
+        e = tab.ele('text=' + txt, timeout=3)
+        _diag(f'tab {txt} found={bool(e)}')
+        if e:
+            sms = e
+            break
     if sms:
-        sms.click()
-        time.sleep(1)
+        try:
+            sms.click()
+        except Exception:
+            sms.click(by_js=True)
+        time.sleep(1.5)
+    _dump(tab, 'ahj_after_sms'); _snap(tab, 'ahj_after_sms')
+    for idx, f in enumerate(tab.get_frames()):
+        try:
+            _diag(f'FRAME {idx} url={f.url} TEXT=' + str(f.run_js("return document.body.innerText.replace(/\\n+/g,' | ').slice(0,800)")))
+        except Exception as e:
+            _diag(f'FRAME {idx} failed: {e}')
+
     tel = None
-    for sel in ('css=input[placeholder="手机号"]', 'css=input[placeholder*="手机"]'):
-        tel = tab.ele(sel, timeout=4)
-        if tel:
+    for sel in ('css=input[placeholder="手机号"]', 'css=input[placeholder*="手机"]', 'css=input[type=tel]'):
+        e = tab.ele(sel, timeout=3)
+        if e:
+            tel = e
             break
     if not tel:
         logger.info('AI好记失败：未找到手机号输入框'); return None
     tel.input(phone)
     if dry_run:
         logger.info('AI好记 dry-run 通过'); return None
+    _snap(tab, 'ahj_filled')
 
-    tab.listen.start(targets='https://aihaoji.com/api/v1/user/mobile/send_sms')
+    btn = None
+    for txt in ('获取验证码', '发送验证码'):
+        e = tab.ele('text=' + txt, timeout=4)
+        if e:
+            btn = e
+            break
+    if not btn:
+        logger.info('AI好记失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start()
     try:
-        btn = tab.ele('text=获取验证码', timeout=5)
-        if not btn:
-            logger.info('AI好记失败：未找到获取验证码按钮'); return None
         btn.click()
-        pkt = tab.listen.wait(timeout=12)
+        for p in tab.listen.steps(timeout=12, gap=1):
+            url = str(getattr(p, 'url', ''))
+            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64')):
+                continue
+            try:
+                body = str(p.response.body)[:1200]
+            except Exception as ex:
+                body = f'(no body: {ex})'
+            _diag(f'PKT {url[:220]} | {body}')
+        _snap(tab, 'ahj_after_send')
     except Exception as e:
         logger.info(f'AI好记失败：{type(e).__name__}: {e}')
-        pkt = None
     finally:
         tab.listen.stop()
-    return _read_body(pkt, 'AI好记', phone)
+    return None
 
 def wanxing(tab, browser, phone, dry_run=True):
     """万兴喵影：登录后找验证码入口 -> accounts.wondershare.cn/api/v3/mobile/captcha"""
