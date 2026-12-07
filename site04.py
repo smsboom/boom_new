@@ -130,37 +130,43 @@ def aihaoji(tab, browser, phone, dry_run=True):
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
     time.sleep(4)
     sms = None
-    for attempt in range(1, 4):
+    for attempt in range(1, 5):
         tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
-        for _ in range(16):
+        for _ in range(18):
             sms = tab.ele('text=验证码登录', timeout=1)
             if sms:
                 break
             time.sleep(0.6)
+        _diag(f'open {attempt} sms={bool(sms)}')
         if sms:
             break
     if not sms:
         logger.info('AI好记失败：未找到验证码登录'); return None
     sms.click(by_js=True)
     time.sleep(2)
-    tel = tab.ele('css=input[name="mobile"]', timeout=5)
-    if not tel:
+    if not tab.ele('css=input[name="mobile"]', timeout=5):
         logger.info('AI好记失败：未找到手机号输入框'); return None
-    tel.input(phone)
+    tab.run_js(f"""const e=document.querySelector('input[name="mobile"]');const st=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;st.call(e,'{phone}');e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))""")
+    time.sleep(1.5)
+    _diag('phone value=' + str(tab.run_js("const e=document.querySelector('input[name=mobile]');return e?e.value:'(none)'")))
+
     btn = tab.ele('text=获取验证码', timeout=4)
     if not btn:
         logger.info('AI好记失败：未找到获取验证码按钮'); return None
-    for attempt in range(1, 6):
-        btn.click()
+    info = None
+    for attempt in range(1, 7):
+        try:
+            btn.click()
+        except Exception:
+            btn.click(by_js=True)
         for _ in range(16):
             info = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-img');if(!e)return null;const r=e.getBoundingClientRect();return {src:e.src||'',nw:e.naturalWidth||0,complete:!!e.complete,vis:r.width>0}""")
-            pt = tab.run_js("""const e=document.querySelector('#aliyunCaptcha-sliding-slider');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<=0)return null;return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]""")
-            if info and info['complete'] and info['nw'] > 0 and str(info['src']).startswith('data:image') and pt:
+            if info and info['complete'] and info['nw'] > 0 and str(info['src']).startswith('data:image'):
                 break
             time.sleep(0.5)
-        else:
-            continue
-        break
+        _diag(f'click {attempt} ready={bool(info and info["src"].startswith("data:image"))}')
+        if info and info['src'].startswith('data:image'):
+            break
     if not info or not info['src'].startswith('data:image'):
         logger.info('AI好记失败：验证码图片未加载'); return None
     bg = decode_img(info['src'])
@@ -171,7 +177,7 @@ def aihaoji(tab, browser, phone, dry_run=True):
         cv2.imwrite('site04_debug/ahj_bg.png', bg)
     if piece is not None:
         cv2.imwrite('site04_debug/ahj_piece.png', piece)
-    _snap(tab, 'ahj_r14_screen')
+    _snap(tab, 'ahj_r15_screen')
     return None
 
 def wanxing(tab, browser, phone, dry_run=True):
