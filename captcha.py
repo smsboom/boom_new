@@ -43,7 +43,12 @@ def decode_img(s):
 
 
 def detect_gap(bg_img, piece_img):
-    """边缘形状匹配, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素"""
+    """缺口定位, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素.
+
+    缺口是被"挖掉"的拼图块, 颜色和拼图块几乎一致, 所以优先用带 alpha mask 的
+    模板匹配在整张背景上找最相似区域 —— 对复杂纹理背景(树林/渐变)远稳于 Canny
+    边缘匹配(Canny 会误匹配到轮廓线). Canny 只做兜底.
+    """
     bgr = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.shape[2] == 4 else bg_img
     alpha = piece_img[:, :, 3]
     x0, y0, x1, y1 = 0, 0, piece_img.shape[1] - 1, piece_img.shape[0] - 1
@@ -58,6 +63,17 @@ def detect_gap(bg_img, piece_img):
             x0, y0, x1, y1 = bx, by, bx + bw - 1, by + bh - 1
     tpl = cv2.cvtColor(piece_img[y0:y1 + 1, x0:x1 + 1], cv2.COLOR_BGRA2BGR)
     mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
+
+    # 主方法: 带 mask 的归一化互相关. 缺口区域颜色与拼图块最接近。
+    try:
+        res = cv2.matchTemplate(bgr, tpl, cv2.TM_CCORR_NORMED, mask=mask)
+        _, mx, _, ml = cv2.minMaxLoc(res)
+        if mx >= 0.6:  # 置信度足够, 直接采用
+            return int(ml[0]), int(x0)
+    except Exception:
+        pass
+
+    # 兜底: Canny 边缘形状匹配
     tpl_edge = cv2.bitwise_and(cv2.Canny(tpl, 100, 200), cv2.Canny(tpl, 100, 200), mask=mask)
     res = cv2.matchTemplate(cv2.Canny(bgr, 100, 200), tpl_edge, cv2.TM_CCOEFF_NORMED)
     _, _, _, ml = cv2.minMaxLoc(res)
