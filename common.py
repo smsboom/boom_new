@@ -76,7 +76,7 @@ def judge_success(res):
         'captcharequired', '需要验证码', '图形验证码', '验证码未输入',
         'risk_control', "'isrisk': 1", '"isrisk": 1', '请先进行验证',
         '安全限制', '安全验证', '请求异常', '被拦截',
-        '发送失败', '频次限制', '超过当天频次', "'rsp_code': '6006'",
+        '发送失败', '发送验证码失败', '验证码发送失败', '频次限制', '超过当天频次', "'rsp_code': '6006'",
         "'success': false", "'status': false",
     ]
     for m in fail_marks:
