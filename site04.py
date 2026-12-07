@@ -135,7 +135,6 @@ def aihaoji(tab, browser, phone, dry_run=True):
                           handle_sel='.slider-move',
                           captcha_sel='.aliyun-captcha',
                           display_w=300, attempts=6, bias=-4)
-        logger.info(f'[TMP] AI好记 solve_slider={ok}')
         if not ok:
             logger.info('AI好记失败：滑块验证未通过'); return None
         for p in tab.listen.steps(timeout=8, gap=1):
