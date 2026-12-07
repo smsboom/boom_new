@@ -2,7 +2,7 @@ import time
 import os
 import requests
 from common import logger, mask_phone
-from captcha import solve_slider, HAS_CV2
+from captcha import solve_slider, HAS_CV2, decode_img, detect_gap, _find_piece
 
 # ===== 临时诊断：云端验证通过后删除 =====
 SITE04_DEBUG = True
@@ -127,10 +127,10 @@ def aippt(tab, browser, phone, dry_run=True):
 def aihaoji(tab, browser, phone, dry_run=True):
     """AI好记：右上角注册/登录 -> 验证码登录 -> 阿里云滑块 -> 获取验证码。"""
     tab.get('https://aihaoji.com/?utm_source=pidoutv&utm_medium=referral')
-    time.sleep(3)
+    time.sleep(4)
     tab.run_js("""const es=Array.from(document.querySelectorAll('button[data-home-login-button]'));const e=es.find(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.x>300})||es.find(x=>x.getBoundingClientRect().width>0)||es[0];if(e){e.click();return true}return false""")
     time.sleep(3)
-    sms = tab.ele('text=验证码登录', timeout=5)
+    sms = tab.ele('text=验证码登录', timeout=6)
     if not sms:
         logger.info('AI好记失败：未找到验证码登录'); return None
     try:
@@ -148,32 +148,31 @@ def aihaoji(tab, browser, phone, dry_run=True):
     btn = tab.ele('text=获取验证码', timeout=4)
     if not btn:
         logger.info('AI好记失败：未找到获取验证码按钮'); return None
-
     tab.listen.start()
     try:
         btn.click()
         time.sleep(3)
-        _snap(tab, 'ahj_r5_captcha')
-        _diag('imgs=' + str(tab.run_js("""return Array.from(document.querySelectorAll('#aliyunCaptcha-img')).map(e=>{const r=e.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),vis:r.width>0,parent:String(e.parentElement.className||'')}})""")))
-        _diag('caps=' + str(tab.run_js("""return Array.from(document.querySelectorAll('.aliyun-captcha')).map(e=>{const r=e.getBoundingClientRect();return {cls:String(e.className||''),vis:r.width>0,w:Math.round(r.width)}})""")))
-        _diag(f'HAS_CV2={HAS_CV2}')
+        bg_el = tab.ele('css=#aliyunCaptcha-img', timeout=5)
+        bg = decode_img(bg_el.attr('src') or '') if bg_el else None
+        piece = _find_piece(tab)
+        _diag(f'bg={None if bg is None else bg.shape} piece={None if piece is None else piece.shape}')
+        if bg is not None and piece is not None:
+            gap_left, pmin = detect_gap(bg, piece)
+            _diag(f'gap_left={gap_left} piece_xmin={pmin} display_w=300 natural_w={bg.shape[1]} distance={(gap_left-pmin)*300/bg.shape[1]-4:.1f}')
         ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img', handle_sel='.slider-move',
-                          captcha_sel='.aliyun-captcha', display_w=300, attempts=3,
-                          btn_text='获取验证码')
+                          captcha_sel='.aliyun-captcha', display_w=300, attempts=5,
+                          btn_text='获取验证码', bias=-4, jitter=4)
         _diag(f'solve_slider={ok}')
         time.sleep(4)
-        _snap(tab, 'ahj_r5_after_solve')
-        b2 = tab.ele('text=获取验证码', timeout=2)
-        _diag(f'btn after solve={b2.text if b2 else "(gone)"}')
+        _snap(tab, 'ahj_r6_after_solve')
         for p in tab.listen.steps(timeout=8, gap=1):
             url = str(getattr(p, 'url', ''))
-            if any(x in url.lower() for x in ('.gif','.png','.jpg','.css','.js','.woff','favicon','base64','google-analytics')):
-                continue
-            try:
-                body = str(p.response.body)[:1200]
-            except Exception as ex:
-                body = f'(no body: {ex})'
-            _diag(f'PKT {url[:220]} | {body}')
+            if 'send_sms' in url or 'captcha-open.aliyuncs' in url:
+                try:
+                    body = str(p.response.body)[:800]
+                except Exception as ex:
+                    body = f'(no body: {ex})'
+                _diag(f'PKT {url[:220]} | {body}')
     except Exception as e:
         logger.info(f'AI好记失败：{type(e).__name__}: {e}')
     finally:
