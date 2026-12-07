@@ -1,0 +1,384 @@
+import time
+from common import logger, capture, mask_phone
+
+
+def leyuan233(tab, browser, phone, dry_run=True):
+    """233乐园：注册页填手机号 -> 获取验证码，用按钮倒计时判断成功"""
+    tab.get('https://dev.233leyuan.com/#/login?type=code')
+    time.sleep(3)
+    tel = tab.ele('css=input[placeholder="请输入手机号或邮箱"]', timeout=8)
+    if not tel:
+        logger.info('233乐园失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    time.sleep(0.3)
+    if dry_run:
+        logger.info('233乐园 dry-run 通过'); return None
+    btn = tab.ele('text=发送验证码', timeout=5)
+    if not btn:
+        logger.info('233乐园失败：未找到获取验证码按钮'); return None
+    tab.listen.start(targets='getVerifyCode')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'233乐园失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('233乐园失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'233乐园失败：响应体读取失败 {e}'); return None
+    logger.info(f'----233乐园{mask_phone(phone)}----：{res}')
+    return res
+
+
+def qyiliao(tab, browser, phone, dry_run=True):
+    """q医疗：短信登录页填手机号 -> /sendMobile"""
+    tab.get('https://ucenter.cn-healthcare.com/rlogin/tologin?redirectUrl=https://www.cn-healthcare.com/articlewm/20221130/content-1475807.html')
+    time.sleep(2)
+    tel = tab.ele('css=#memUserIdSms', timeout=8)
+    if not tel:
+        logger.info('q医疗失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('q医疗 dry-run 通过'); return None
+    agree = tab.ele('css=#mvalCode', timeout=3)
+    if agree:
+        agree.click()
+    btn = tab.ele('css=#getvcode', timeout=5)
+    if not btn:
+        logger.info('q医疗失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='/sendMobile')
+    try:
+        btn.click()
+        time.sleep(1)
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'q医疗失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('q医疗失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'q医疗失败：响应体读取失败 {e}'); return None
+    logger.info(f'----q医疗{mask_phone(phone)}----：{res}')
+    return res
+
+
+def lmt(tab, browser, phone, dry_run=True):
+    """指南者(lmtw)：登录弹窗填手机号 -> /ajaxSend"""
+    tab.get('https://lmtw.com/mzw/content/detail/id/175656')
+    time.sleep(2)
+    entry = tab.ele('css=body > div.container-fluid > div.container-right > header > div > span > a:nth-child(2)', timeout=8)
+    if not entry:
+        logger.info('指南者失败：未找到登录入口'); return None
+    entry.click()
+    time.sleep(1)
+    tel = tab.ele('css=#reg_mobile', timeout=8)
+    if not tel:
+        logger.info('指南者失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('指南者 dry-run 通过'); return None
+    btn = tab.ele('css=#mobile-register-form > div:nth-child(2) > span > a', timeout=5)
+    if not btn:
+        logger.info('指南者失败：未找到注册/发送按钮'); return None
+    tab.listen.start(targets='/ajaxSend')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'指南者失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('指南者失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'指南者失败：响应体读取失败 {e}'); return None
+    logger.info(f'----指南者{mask_phone(phone)}----：{res}')
+    return res
+
+
+def sd(tab, browser, phone, dry_run=True):
+    """闪德(0101ssd)：注册页填手机号 -> /user/sendmsg"""
+    tab.get('https://www.0101ssd.com/')
+    time.sleep(2)
+    e = tab.ele('css=body > div.headNewH > div.headNewTop > div > div > div.statusStyle > a', timeout=8)
+    if not e:
+        logger.info('闪德失败：未找到登录入口'); return None
+    e.click()
+    time.sleep(0.8)
+    e = tab.ele('css=body > div.headNewH > div.headNewTop > div > div > div.statusStyle > div > a:nth-child(2)', timeout=5)
+    if e:
+        e.click()
+        time.sleep(0.8)
+    tel = tab.ele('css=#mobileRiste', timeout=8)
+    if not tel:
+        logger.info('闪德失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('闪德 dry-run 通过'); return None
+    btn = tab.ele('css=#risteSend', timeout=5)
+    if not btn:
+        logger.info('闪德失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='https://www.0101ssd.com/user/sendmsg')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as ex:
+        logger.info(f'闪德失败：{type(ex).__name__}: {ex}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('闪德失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as ex:
+        logger.info(f'闪德失败：响应体读取失败 {ex}'); return None
+    logger.info(f'----闪德{mask_phone(phone)}----：{res}')
+    return res
+
+
+def sftc(tab, browser, phone, dry_run=True):
+    """顺丰同城：登录页切短信登录 -> /api/websms"""
+    tab.get('https://passtc.sf-express.com/ucenter/userlogin?platform=crm&redirect_url=https%3A%2F%2Fshopic.sf-express.com%2Fcrm%2Fcommon%2Frender%2Fproduct%2Fcrm%2Fpage%2Findex%3Fplatform%3D3000818&return_url=https%3A%2F%2Fshopic.sf-express.com%2Fcrm%2Fcommon%2Fsetstoken')
+    time.sleep(3)
+    sw = tab.ele('css=#main > div.login-box > div > div.crm-login-option > div > span', timeout=8)
+    if sw:
+        sw.click()
+        time.sleep(0.8)
+    tel = tab.ele('css=#main > div.login-box > div > form > div.login-userphone > div.input-item > input', timeout=8)
+    if not tel:
+        logger.info('顺丰同城失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('顺丰同城 dry-run 通过'); return None
+    btn = tab.ele('css=#main > div.login-box > div > form > div.login-num-vcode > div.num-vcode-switch > span', timeout=5)
+    if not btn:
+        logger.info('顺丰同城失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='https://passtc.sf-express.com/api/websms')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'顺丰同城失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('顺丰同城失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'顺丰同城失败：响应体读取失败 {e}'); return None
+    logger.info(f'----顺丰同城{mask_phone(phone)}----：{res}')
+    return res
+
+
+def wyyyx(tab, browser, phone, dry_run=True):
+    """网易云游戏：登录弹窗填手机号 -> /phone-captchas。
+    无头模式下登录弹窗无法激活，实测放弃；下方原逻辑保留备用。"""
+    logger.info('网易云游戏失败：无头模式下登录弹窗无法激活，已放弃'); return None
+    tab.get('https://cg.163.com/#/mobile')
+    time.sleep(3)
+    for sel in ('css=#app > div.slide.confirm-shade.popup.landscape > div > button',
+                'css=.confirm-shade button'):
+        e = tab.ele(sel, timeout=3)
+        if e:
+            e.click()
+            time.sleep(0.8)
+            break
+    entry = tab.ele('css=#app > header > div > div > div.nav-con > div.nav-userinfo > div.login-btn > div', timeout=8)
+    if not entry:
+        logger.info('网易云游戏失败：未找到登录入口'); return None
+    entry.click()
+    time.sleep(1)
+    tel = tab.ele('css=#app input[type=tel]', timeout=8)
+    if not tel:
+        logger.info('网易云游戏失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('网易云游戏 dry-run 通过'); return None
+    btn = None
+    for b in tab.eles('css=#app .g-Btn-green2'):
+        if '验证码' in (b.text or '') or '获取' in (b.text or ''):
+            btn = b
+            break
+    if not btn:
+        btn = tab.ele('css=#app > div.login-confirm.confirm-shade.fadein > div > div.cofirm-cont > div > div > div.login-box.login-phone > div.g-Btn.g-Btn-green2', timeout=3)
+    if not btn:
+        logger.info('网易云游戏失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='/phone-captchas')
+    try:
+        btn.click()
+        time.sleep(1)
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'网易云游戏失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('网易云游戏失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'网易云游戏失败：响应体读取失败 {e}'); return None
+    logger.info(f'----网易云游戏{mask_phone(phone)}----：{res}')
+    return res
+
+
+def wjs(tab, browser, phone, dry_run=True):
+    """网经社：注册页填手机号 -> 页面文案判断"""
+    tab.get('https://www.100ec.cn/Index/dsb-reg.html')
+    time.sleep(2)
+    tel = tab.ele('css=#phone', timeout=8)
+    if not tel:
+        logger.info('网经社失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    email = tab.ele('css=#email', timeout=5)
+    if email:
+        email.input('sasafda22@qq.com')
+    if dry_run:
+        logger.info('网经社 dry-run 通过'); return None
+    agree = tab.ele('css=#dsbReg > div:nth-child(7) > p > label > span', timeout=5)
+    if not agree:
+        logger.info('网经社失败：未找到协议勾选'); return None
+    agree.click()
+    reg = tab.ele('css=#register', timeout=5)
+    if not reg:
+        logger.info('网经社失败：未找到注册按钮'); return None
+    reg.click()
+    time.sleep(1)
+    chk = tab.ele('css=#checkInfo', timeout=5)
+    if not chk:
+        logger.info('网经社失败：未找到确认按钮'); return None
+    chk.click()
+    time.sleep(3)
+    txt = ''
+    e = tab.ele('css=#dsbLogin1 > div:nth-child(4) > div', timeout=3)
+    if e:
+        txt = e.text or ''
+    res = {'site': '网经社', 'text': txt}
+    logger.info(f'----网经社{mask_phone(phone)}----：{txt or "未找到状态文案"}')
+    return res if '登录' in txt else None
+
+
+def ycy(tab, browser, phone, dry_run=True):
+    """异次元(网易)：登录页填手机号 -> sms 接口"""
+    tab.get('https://wap.avg.163.com/login')
+    time.sleep(2)
+    tel = tab.ele('css=#avgMobileLoginForm > div.mobile-input.form-input > input', timeout=8)
+    if not tel:
+        logger.info('异次元失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('异次元 dry-run 通过'); return None
+    btn = tab.ele('css=#avgMobileLoginForm > div.code-input-line.form-input > button > span', timeout=5)
+    if not btn:
+        logger.info('异次元失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='sms')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'异次元失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('异次元失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'异次元失败：响应体读取失败 {e}'); return None
+    logger.info(f'----异次元{mask_phone(phone)}----：{res}')
+    return res
+
+
+def yun88(tab, browser, phone, dry_run=True):
+    """云88：试用申请页填手机号 -> /sendCodeForApplyJoin。
+    实测短信接口未捕获、按钮易失效，已放弃；下方原逻辑保留备用。"""
+    logger.info('云88失败：短信接口未捕获且按钮易失效，已放弃'); return None
+    tab.get('https://www.yun88.com/aboutUs/trial')
+    time.sleep(3)
+    tel = tab.ele('css=#__nuxt input[type=tel]', timeout=8)
+    if not tel:
+        tel = tab.ele('css=#__nuxt input[placeholder*=手机]', timeout=3)
+    if not tel:
+        logger.info('云88失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('云88 dry-run 通过'); return None
+    btn = tab.ele('css=#__nuxt > div.trial-container > div.mx-auto > div > div > div.right-section > form > div.t-form__item.t-form-item__code > div.t-form__controls > div > div > span > button > span', timeout=3)
+    if not btn:
+        for b in tab.eles('tag:button'):
+            if '验证码' in (b.text or ''):
+                btn = b
+                break
+    if not btn:
+        logger.info('云88失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='/sendCodeForApplyJoin')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'云88失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('云88失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'云88失败：响应体读取失败 {e}'); return None
+    logger.info(f'----云88{mask_phone(phone)}----：{res}')
+    return res
+
+
+def znz(tab, browser, phone, dry_run=True):
+    """指南者(znz)：与 lmt 同一页面/接口，保留独立入口"""
+    tab.get('https://lmtw.com/mzw/content/detail/id/175656')
+    time.sleep(2)
+    entry = tab.ele('css=body > div.container-fluid > div.container-right > header > div > span > a:nth-child(2)', timeout=8)
+    if not entry:
+        logger.info('指南者失败：未找到登录入口'); return None
+    entry.click()
+    time.sleep(1)
+    tel = tab.ele('css=#reg_mobile', timeout=8)
+    if not tel:
+        logger.info('指南者失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('指南者 dry-run 通过'); return None
+    btn = tab.ele('css=#mobile-register-form > div:nth-child(2) > span > a', timeout=5)
+    if not btn:
+        logger.info('指南者失败：未找到注册/发送按钮'); return None
+    tab.listen.start(targets='/ajaxSend')
+    try:
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
+    except Exception as e:
+        logger.info(f'指南者失败：{type(e).__name__}: {e}')
+        tab.listen.stop()
+        return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('指南者失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'指南者失败：响应体读取失败 {e}'); return None
+    logger.info(f'----指南者{mask_phone(phone)}----：{res}')
+    return res
