@@ -101,14 +101,18 @@ def gen_trajectory(distance):
             abs_track.append((x, t))
             _x = x
     pts, prev_x, prev_t = [], 0, 0
+    # DrissionPage move() 内部 num=int(duration*50), duration<0.02 会被压成 1 个
+    # 插值点(瞬间跳跃), 阿里云等滑块会识别为机器操作而判失败。每步 duration 至少
+    # 0.06(num>=3), 保证连续平滑的拟人轨迹。
     for x, tt in abs_track:
-        pts.append((x - prev_x, 0, max((tt - prev_t) / 1000.0, 0.005)))
+        dur = max((tt - prev_t) / 1000.0, 0.06)
+        pts.append((x - prev_x, 0, dur))
         prev_x, prev_t = x, tt
     for dx in (5, 2, 3):                        # 过冲
-        pts.append((dx, round(random.uniform(1, 3)), 0.1))
-    pts.append((0, 0, 0.1))                     # 停顿
+        pts.append((dx, round(random.uniform(1, 3)), 0.12))
+    pts.append((0, 0, 0.15))                    # 停顿
     for dx in (-3, -2, -5):                     # 回拉
-        pts.append((dx, round(random.uniform(1, 3)), 0.1))
+        pts.append((dx, round(random.uniform(1, 3)), 0.12))
     return pts
 
 
