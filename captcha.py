@@ -46,10 +46,18 @@ def detect_gap(bg_img, piece_img):
     """边缘形状匹配, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素"""
     bgr = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.shape[2] == 4 else bg_img
     alpha = piece_img[:, :, 3]
-    ys, xs = np.where(alpha > 10)
-    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+    x0, y0, x1, y1 = 0, 0, piece_img.shape[1] - 1, piece_img.shape[0] - 1
+    # 有些站点的拼图素材是长条 sprite，真正拼图块只占其中一小块；
+    # 取最大不透明轮廓的包围盒，避免把整条透明区域当模板。
+    solid = (alpha > 128).astype(np.uint8)
+    cnts = cv2.findContours(solid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+    if cnts:
+        c = max(cnts, key=cv2.contourArea)
+        if cv2.contourArea(c) > 100:
+            bx, by, bw, bh = cv2.boundingRect(c)
+            x0, y0, x1, y1 = bx, by, bx + bw - 1, by + bh - 1
     tpl = cv2.cvtColor(piece_img[y0:y1 + 1, x0:x1 + 1], cv2.COLOR_BGRA2BGR)
-    mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 10).astype(np.uint8) * 255
+    mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
     tpl_edge = cv2.bitwise_and(cv2.Canny(tpl, 100, 200), cv2.Canny(tpl, 100, 200), mask=mask)
     res = cv2.matchTemplate(cv2.Canny(bgr, 100, 200), tpl_edge, cv2.TM_CCOEFF_NORMED)
     _, _, _, ml = cv2.minMaxLoc(res)
