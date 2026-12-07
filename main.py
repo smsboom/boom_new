@@ -4,15 +4,17 @@ from datetime import datetime
 from common import safe_execute, save_results
 from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou
 from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
+from site03 import leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz
 
-# 按序号排列的完整清单：1-10 在 site01，11-20 在 site02
+# 按序号排列的完整清单：1-10 在 site01，11-20 在 site02，21-30 在 site03
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
-         doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche]
+         doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
+         leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz]
 
 
 def select_tasks(scope):
     """按序号/范围/站点名挑任务。
-    - 空 / all           → 全部 20 个
+    - 空 / all           → 全部 30 个
     - '7'                → 第 7 个
     - '11-20'            → 第 11 到 20 个（含两端）
     - 'tyyp'             → 按站点名
