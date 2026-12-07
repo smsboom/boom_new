@@ -43,12 +43,7 @@ def decode_img(s):
 
 
 def detect_gap(bg_img, piece_img):
-    """缺口定位, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素.
-
-    缺口是被"挖掉"的拼图块, 颜色和拼图块几乎一致, 所以优先用带 alpha mask 的
-    模板匹配在整张背景上找最相似区域 —— 对复杂纹理背景(树林/渐变)远稳于 Canny
-    边缘匹配(Canny 会误匹配到轮廓线). Canny 只做兜底.
-    """
+    """边缘形状匹配, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素"""
     bgr = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.shape[2] == 4 else bg_img
     alpha = piece_img[:, :, 3]
     x0, y0, x1, y1 = 0, 0, piece_img.shape[1] - 1, piece_img.shape[0] - 1
@@ -63,17 +58,6 @@ def detect_gap(bg_img, piece_img):
             x0, y0, x1, y1 = bx, by, bx + bw - 1, by + bh - 1
     tpl = cv2.cvtColor(piece_img[y0:y1 + 1, x0:x1 + 1], cv2.COLOR_BGRA2BGR)
     mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
-
-    # 主方法: 带 mask 的归一化互相关. 缺口区域颜色与拼图块最接近。
-    try:
-        res = cv2.matchTemplate(bgr, tpl, cv2.TM_CCORR_NORMED, mask=mask)
-        _, mx, _, ml = cv2.minMaxLoc(res)
-        if mx >= 0.6:  # 置信度足够, 直接采用
-            return int(ml[0]), int(x0)
-    except Exception:
-        pass
-
-    # 兜底: Canny 边缘形状匹配
     tpl_edge = cv2.bitwise_and(cv2.Canny(tpl, 100, 200), cv2.Canny(tpl, 100, 200), mask=mask)
     res = cv2.matchTemplate(cv2.Canny(bgr, 100, 200), tpl_edge, cv2.TM_CCOEFF_NORMED)
     _, _, _, ml = cv2.minMaxLoc(res)
@@ -101,18 +85,14 @@ def gen_trajectory(distance):
             abs_track.append((x, t))
             _x = x
     pts, prev_x, prev_t = [], 0, 0
-    # DrissionPage move() 内部 num=int(duration*50), duration<0.02 会被压成 1 个
-    # 插值点(瞬间跳跃), 阿里云等滑块会识别为机器操作而判失败。每步 duration 至少
-    # 0.06(num>=3), 保证连续平滑的拟人轨迹。
     for x, tt in abs_track:
-        dur = max((tt - prev_t) / 1000.0, 0.06)
-        pts.append((x - prev_x, 0, dur))
+        pts.append((x - prev_x, 0, max((tt - prev_t) / 1000.0, 0.005)))
         prev_x, prev_t = x, tt
     for dx in (5, 2, 3):                        # 过冲
-        pts.append((dx, round(random.uniform(1, 3)), 0.12))
-    pts.append((0, 0, 0.15))                    # 停顿
+        pts.append((dx, round(random.uniform(1, 3)), 0.1))
+    pts.append((0, 0, 0.1))                     # 停顿
     for dx in (-3, -2, -5):                     # 回拉
-        pts.append((dx, round(random.uniform(1, 3)), 0.12))
+        pts.append((dx, round(random.uniform(1, 3)), 0.1))
     return pts
 
 
@@ -151,24 +131,18 @@ def _find_piece(tab):
 
 
 def _find_handle(tab, handle_sel):
-    """找滑块按钮. 多个候选时只取可见的(宽>0), 再按宽约40优先.
-    站点常有隐藏的重复实例(如移动端 menu), 必须排除否则 NoRectError."""
-    cands = []
+    """找滑块按钮. 单个直接取; 多个候选按宽约40筛"""
+    el = tab.ele(f'css={handle_sel}', timeout=3)
+    if el:
+        return el
     for e in tab.eles(f'css={handle_sel}'):
         try:
-            r = e.rect
-            if r and r.width > 0:
-                cands.append(e)
-        except Exception:
-            continue
-    # 宽度接近滑块的优先
-    for e in cands:
-        try:
-            if 30 < e.rect.width < 60:
+            sz = e.rect.size
+            if sz and 30 < sz[0] < 50:
                 return e
         except Exception:
             continue
-    return cands[0] if cands else None
+    return None
 
 
 def _refresh(tab, captcha_sel):
