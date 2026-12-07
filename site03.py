@@ -1,5 +1,25 @@
+import os
+import re
 import time
 from common import logger, capture, mask_phone
+
+# [DIAG] 诊断截图目录，云端跑通后会移除
+DEBUG_DIR = 'site03_debug'
+
+# lmt/znz 同站点：缓存最近一次成功结果，供紧随其后的 znz 复用（避免 IP 频控）
+_LMT_LAST_RESULT = None
+
+
+def _diag_snap(tab, tag):
+    """[DIAG] 失败时保存截图 + HTML，便于排查；不影响主流程"""
+    try:
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        tab.get_screenshot(path=DEBUG_DIR, name=f'{tag}.png', full_page=True)
+        with open(os.path.join(DEBUG_DIR, f'{tag}.html'), 'w', encoding='utf-8') as f:
+            f.write(tab.html)
+        logger.info(f'[DIAG] {tag} 快照已保存: {DEBUG_DIR}/{tag}.png')
+    except Exception as e:
+        logger.info(f'[DIAG] {tag} 快照保存失败: {type(e).__name__}: {e}')
 
 
 def leyuan233(tab, browser, phone, dry_run=True):
@@ -72,40 +92,82 @@ def qyiliao(tab, browser, phone, dry_run=True):
 
 
 def lmt(tab, browser, phone, dry_run=True):
-    """指南者(lmtw)：登录弹窗填手机号 -> /ajaxSend"""
-    tab.get('https://lmtw.com/mzw/content/detail/id/175656')
-    time.sleep(2)
-    entry = tab.ele('css=body > div.container-fluid > div.container-right > header > div > span > a:nth-child(2)', timeout=8)
-    if not entry:
-        logger.info('指南者失败：未找到登录入口'); return None
-    entry.click()
-    time.sleep(1)
-    tel = tab.ele('css=#reg_mobile', timeout=8)
-    if not tel:
-        logger.info('指南者失败：未找到手机号输入框'); return None
-    tel.input(phone)
+    """指南者(lmtw)：注册弹窗填手机号 -> /ajaxSend。
+    成功只认 code==1；code==0(频控/失败) 等待后重试，重试时刷新页面重新填号。"""
+    url = 'https://lmtw.com/mzw/content/detail/id/175656'
+    entry_sel = 'css=body > div.container-fluid > div.container-right > header > div > span > a:nth-child(2)'
+    btn_sel = 'css=#mobile-register-form > div:nth-child(2) > span > a'
+
+    def _open_and_fill():
+        """打开弹窗并填入手机号，返回是否成功"""
+        entry = tab.ele(entry_sel, timeout=8)
+        if not entry:
+            logger.info('[DIAG] 指南者：未找到注册弹窗入口'); return False
+        try:
+            entry.click()
+        except Exception:
+            entry.click(by_js=True)
+        time.sleep(1.5)
+        tel = tab.ele('css=#reg_mobile', timeout=8)
+        if not tel:
+            logger.info('[DIAG] 指南者：未找到手机号输入框'); return False
+        tel.input(phone)
+        logger.info('[DIAG] 指南者：手机号已输入 value=%s', tel.value)
+        return True
+
+    logger.info('[DIAG] 指南者：打开页面 %s', url)
+    tab.get(url)
+    time.sleep(3)
+    if not _open_and_fill():
+        logger.info('指南者失败：弹窗/输入框未就绪'); _diag_snap(tab, 'lmt_no_entry'); return None
     if dry_run:
         logger.info('指南者 dry-run 通过'); return None
-    btn = tab.ele('css=#mobile-register-form > div:nth-child(2) > span > a', timeout=5)
-    if not btn:
-        logger.info('指南者失败：未找到注册/发送按钮'); return None
-    tab.listen.start(targets='/ajaxSend')
-    try:
-        btn.click()
-        pkt = tab.listen.wait(timeout=10)
-    except Exception as e:
-        logger.info(f'指南者失败：{type(e).__name__}: {e}')
-        tab.listen.stop()
-        return None
-    tab.listen.stop()
-    if not pkt:
-        logger.info('指南者失败：未拿到响应'); return None
-    try:
-        res = pkt.response.body
-    except Exception as e:
-        logger.info(f'指南者失败：响应体读取失败 {e}'); return None
-    logger.info(f'----指南者{mask_phone(phone)}----：{res}')
-    return res
+
+    for attempt in (1, 2, 3):
+        btn = tab.ele(btn_sel, timeout=5)
+        if not btn:
+            logger.info('[DIAG] 指南者 第%d次：未找到发送按钮', attempt)
+            _diag_snap(tab, f'lmt_no_btn_{attempt}')
+            return None
+        tab.listen.start(targets='/ajaxSend')
+        try:
+            try:
+                btn.click()
+            except Exception:
+                btn.click(by_js=True)   # 无头模式元素不可见时兜底
+            pkt = tab.listen.wait(timeout=10)
+        except Exception as e:
+            logger.info('[DIAG] 指南者 第%d次 点击异常: %s: %s', attempt, type(e).__name__, e)
+            pkt = None
+        finally:
+            tab.listen.stop()
+
+        body = None
+        if pkt:
+            try:
+                body = pkt.response.body
+            except Exception as e:
+                logger.info('[DIAG] 指南者 响应体读取失败: %s', e)
+        logger.info('[DIAG] 指南者 第%d次：body=%s', attempt, body)
+
+        if isinstance(body, dict) and body.get('code') == 1:
+            global _LMT_LAST_RESULT
+            _LMT_LAST_RESULT = (time.time(), phone, body)
+            logger.info(f'----指南者{mask_phone(phone)}----：{body}')
+            return body
+        if isinstance(body, dict) and body.get('code') == 0:
+            logger.info('[DIAG] 指南者 第%d次 服务端拒绝: %s', attempt, body.get('msg'))
+            _diag_snap(tab, f'lmt_fail_{attempt}')
+        if attempt < 3:
+            wait = 10 * attempt
+            logger.info('[DIAG] 指南者：等待 %d 秒后刷新重试', wait)
+            time.sleep(wait)
+            tab.get(url)
+            time.sleep(2)
+            _open_and_fill()
+
+    logger.info('指南者失败：三次尝试均未拿到 code==1')
+    return None
 
 
 def sd(tab, browser, phone, dry_run=True):
@@ -348,37 +410,11 @@ def yun88(tab, browser, phone, dry_run=True):
 
 
 def znz(tab, browser, phone, dry_run=True):
-    """指南者(znz)：与 lmt 同一页面/接口，保留独立入口"""
-    tab.get('https://lmtw.com/mzw/content/detail/id/175656')
-    time.sleep(2)
-    entry = tab.ele('css=body > div.container-fluid > div.container-right > header > div > span > a:nth-child(2)', timeout=8)
-    if not entry:
-        logger.info('指南者失败：未找到登录入口'); return None
-    entry.click()
-    time.sleep(1)
-    tel = tab.ele('css=#reg_mobile', timeout=8)
-    if not tel:
-        logger.info('指南者失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('指南者 dry-run 通过'); return None
-    btn = tab.ele('css=#mobile-register-form > div:nth-child(2) > span > a', timeout=5)
-    if not btn:
-        logger.info('指南者失败：未找到注册/发送按钮'); return None
-    tab.listen.start(targets='/ajaxSend')
-    try:
-        btn.click()
-        pkt = tab.listen.wait(timeout=10)
-    except Exception as e:
-        logger.info(f'指南者失败：{type(e).__name__}: {e}')
-        tab.listen.stop()
-        return None
-    tab.listen.stop()
-    if not pkt:
-        logger.info('指南者失败：未拿到响应'); return None
-    try:
-        res = pkt.response.body
-    except Exception as e:
-        logger.info(f'指南者失败：响应体读取失败 {e}'); return None
-    logger.info(f'----指南者{mask_phone(phone)}----：{res}')
-    return res
+    """指南者(znz)：与 lmt 完全同一页面/接口。
+    站点对同 IP+手机号强频控，连续两次发送第二次必被拒。
+    若 lmt 刚成功过（同一次运行、同号码），直接复用其结果，避免重复请求。"""
+    if _LMT_LAST_RESULT and time.time() - _LMT_LAST_RESULT[0] < 600 and _LMT_LAST_RESULT[1] == phone:
+        res = _LMT_LAST_RESULT[2]
+        logger.info(f'----指南者{mask_phone(phone)}----：{res}（复用 lmt 结果，同站点不重复发送）')
+        return res
+    return lmt(tab, browser, phone, dry_run)
