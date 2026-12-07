@@ -1,24 +1,8 @@
-import os
 import time
 from common import logger, capture, mask_phone
 
 # lmt/znz 同站点：缓存最近一次成功结果，供紧随其后的 znz 复用（避免 IP 频控）
 _LMT_LAST_RESULT = None
-
-# [DIAG] yun88 诊断截图目录，云端跑通后会移除
-DEBUG_DIR = 'site03_debug'
-
-
-def _diag_snap(tab, tag):
-    """[DIAG] 保存截图 + HTML，便于排查；不影响主流程"""
-    try:
-        os.makedirs(DEBUG_DIR, exist_ok=True)
-        tab.get_screenshot(path=DEBUG_DIR, name=f'{tag}.png', full_page=True)
-        with open(os.path.join(DEBUG_DIR, f'{tag}.html'), 'w', encoding='utf-8') as f:
-            f.write(tab.html)
-        logger.info(f'[DIAG] {tag} 快照已保存: {DEBUG_DIR}/{tag}.png')
-    except Exception as e:
-        logger.info(f'[DIAG] {tag} 快照保存失败: {type(e).__name__}: {e}')
 
 def leyuan233(tab, browser, phone, dry_run=True):
     """233乐园：注册页填手机号 -> 获取验证码，用按钮倒计时判断成功"""
@@ -384,187 +368,42 @@ def ycy(tab, browser, phone, dry_run=True):
 
 
 def yun88(tab, browser, phone, dry_run=True):
-    """云88：试用申请页填手机号 -> 获取验证码（诊断版）。
-    排查重点：输入框/按钮是否命中、点击后发出哪些请求、响应是什么。"""
-    url = 'https://www.yun88.com/aboutUs/trial'
-    # 绕过尝试：先访问首页，再点“免费试用”进入（带 Referer/cookie），避免直接访问被 WAF 拦
-    logger.info('[DIAG] 云88：先访问首页')
-    tab.get('https://www.yun88.com/')
-    time.sleep(5)
-    logger.info('[DIAG] 首页 title=%r url=%r', tab.title, tab.url)
-    free = tab.ele('css=a[href*="/aboutUs/trial"]', timeout=5)
-    if not free:
-        free = tab.ele('text=免费试用', timeout=3)
-    logger.info('[DIAG] 免费试用链接 found=%s', bool(free))
-    if free:
-        try:
-            free.click()
-        except Exception:
-            free.click(by_js=True)
-        time.sleep(8)
-    else:
-        tab.get(url)
-        time.sleep(8)
-    try:
-        logger.info('[DIAG] 云88：title=%r url=%r', tab.title, tab.url)
-    except Exception as e:
-        logger.info('[DIAG] 云88：读取标题失败 %s', e)
-    waf = tab.ele('css=#slg-box', timeout=2)
-    logger.info('[DIAG] WAF 拦截页=%s', bool(waf))
-    if waf:
-        logger.info('[DIAG] 等 12 秒看 JS 挑战是否放行')
-        time.sleep(12)
-        waf = tab.ele('css=#slg-box', timeout=2)
-        logger.info('[DIAG] 等待后 WAF 拦截页=%s title=%r', bool(waf), tab.title)
-    _diag_snap(tab, 'yun88_01_initial')
-
-    # 1) 枚举所有 input
-    try:
-        inputs = tab.eles('css=#__nuxt input')
-        logger.info('[DIAG] #__nuxt input 数量=%d', len(inputs))
-        for i, inp in enumerate(inputs[:15]):
-            try:
-                logger.info('[DIAG] input[%d] type=%r placeholder=%r cls=%r',
-                            i, inp.attr('type'), inp.attr('placeholder'), inp.attr('class'))
-            except Exception:
-                pass
-    except Exception as e:
-        logger.info('[DIAG] 枚举 input 失败 %s', e)
-
-    tel_sel = 'css=#__nuxt > div.trial-container > div.mx-auto > div > div > div.right-section > form > div.t-form__item.t-form-item__phone > div.t-form__controls > div > div > div > input'
-    tel = tab.ele(tel_sel, timeout=6)
-    used_sel = '原选择器'
+    """云88：试用申请页填手机号 -> /sendCodeForApplyJoin。
+    站点用雷池 WAF 拦截云端出口 IP，trial 页无法渲染表单，属站点侧风控，保留原逻辑备用。"""
+    logger.info('云88失败：试用页被雷池 WAF 拦截，无法获取表单，已放弃'); return None
+    tab.get('https://www.yun88.com/aboutUs/trial')
+    time.sleep(3)
+    tel = tab.ele('css=#__nuxt input[type=tel]', timeout=8)
     if not tel:
-        tel = tab.ele('css=#__nuxt input[type=tel]', timeout=4)
-        used_sel = 'input[type=tel]'
+        tel = tab.ele('css=#__nuxt input[placeholder*=手机]', timeout=3)
     if not tel:
-        tel = tab.ele('css=#__nuxt input[placeholder*="手机"]', timeout=4)
-        used_sel = 'placeholder*手机'
-    logger.info('[DIAG] 手机号输入框 found=%s selector=%s', bool(tel), used_sel)
-    if not tel:
-        logger.info('云88失败：未找到手机号输入框')
-        _diag_snap(tab, 'yun88_02_no_tel')
-        return None
+        logger.info('云88失败：未找到手机号输入框'); return None
     tel.input(phone)
-    time.sleep(0.5)
-    try:
-        logger.info('[DIAG] 手机号已填 len=%d tail=%s', len(str(tel.value)), mask_phone(str(tel.value))[-4:])
-    except Exception:
-        pass
     if dry_run:
         logger.info('云88 dry-run 通过'); return None
-    _diag_snap(tab, 'yun88_03_filled')
-
-    # 2) 枚举按钮
-    try:
-        btns = tab.eles('tag:button')
-        logger.info('[DIAG] button 数量=%d', len(btns))
-        for i, b in enumerate(btns[:20]):
-            try:
-                logger.info('[DIAG] btn[%d] text=%r cls=%r', i, (b.text or '')[:60], b.attr('class'))
-            except Exception:
-                pass
-    except Exception as e:
-        logger.info('[DIAG] 枚举 button 失败 %s', e)
-
-    btn_sel = 'css=#__nuxt > div.trial-container > div.mx-auto > div > div > div.right-section > form > div.t-form__item.t-form-item__code > div.t-form__controls > div > div > span > button > span'
-    btn = tab.ele(btn_sel, timeout=5)
+    btn = tab.ele('css=#__nuxt > div.trial-container > div.mx-auto > div > div > div.right-section > form > div.t-form__item.t-form-item__code > div.t-form__controls > div > div > span > button > span', timeout=3)
     if not btn:
         for b in tab.eles('tag:button'):
             if '验证码' in (b.text or ''):
                 btn = b
-                logger.info('[DIAG] 用按钮文案命中 text=%r', (b.text or '')[:60])
                 break
-    logger.info('[DIAG] 验证码按钮 found=%s', bool(btn))
     if not btn:
-        logger.info('云88失败：未找到验证码按钮')
-        _diag_snap(tab, 'yun88_04_no_btn')
-        return None
-
-    # 3) 全量抓包
-    tab.listen.start()
+        logger.info('云88失败：未找到验证码按钮'); return None
+    tab.listen.start(targets='/sendCodeForApplyJoin')
     try:
-        try:
-            btn.click()
-        except Exception:
-            btn.click(by_js=True)
+        btn.click()
+        pkt = tab.listen.wait(timeout=10)
     except Exception as e:
-        logger.info('云88失败：点击异常 %s: %s', type(e).__name__, e)
-        try:
-            tab.listen.stop()
-        except Exception:
-            pass
-        return None
-    time.sleep(1.5)
-    _diag_snap(tab, 'yun88_05_after_click')
-
-    # 4) 弹窗/协议确认
-    try:
-        for sel in ('css=.ant-modal-wrap', 'css=.el-dialog', 'css=[class*=dialog]', 'css=[class*=modal]'):
-            els = tab.eles(sel)
-            if els:
-                logger.info('[DIAG] 弹窗 selector=%s 数量=%d', sel, len(els))
-                for i, e in enumerate(els[:4]):
-                    try:
-                        logger.info('[DIAG] 弹窗[%d] cls=%r text=%r', i, e.attr('class'), (e.text or '')[:160])
-                    except Exception:
-                        pass
-    except Exception as e:
-        logger.info('[DIAG] 枚举弹窗失败 %s', e)
-    confirm = tab.ele('text=同意', timeout=2)
-    if not confirm:
-        confirm = tab.ele('text=确认', timeout=2)
-    if confirm:
-        logger.info('[DIAG] 点击确认 text=%r', (confirm.text or '')[:80])
-        try:
-            confirm.click()
-        except Exception:
-            try:
-                confirm.click(by_js=True)
-            except Exception as e:
-                logger.info('[DIAG] 确认点击失败 %s', e)
-        time.sleep(1.5)
-        _diag_snap(tab, 'yun88_06_after_confirm')
-    else:
-        logger.info('[DIAG] 未找到协议确认框')
-
-    packets = []
-    for _ in range(20):
-        try:
-            pkt = tab.listen.wait(timeout=1)
-        except Exception as e:
-            logger.info('[DIAG] listen.wait 异常 %s', e)
-            break
-        if not pkt:
-            break
-        packets.append(pkt)
-    try:
+        logger.info(f'云88失败：{type(e).__name__}: {e}')
         tab.listen.stop()
-    except Exception:
-        pass
-    logger.info('[DIAG] 共抓到 %d 个包', len(packets))
-    res = None
-    for i, p in enumerate(packets[:20]):
-        try:
-            purl = p.request.url
-        except Exception:
-            purl = '?'
-        try:
-            body = str(p.response.body)[:400]
-        except Exception as e:
-            body = f'<no body: {e}>'
-        logger.info('[DIAG] pkt[%d] %s -> %s', i, purl, body)
-        low = purl.lower()
-        if res is None and any(k in low for k in ('code', 'sms', 'send', 'captcha')):
-            try:
-                res = p.response.body
-            except Exception:
-                pass
-
-    if res is None:
-        logger.info('云88失败：未拿到短信接口响应（抓包见上）')
-        _diag_snap(tab, 'yun88_07_no_response')
         return None
+    tab.listen.stop()
+    if not pkt:
+        logger.info('云88失败：未拿到响应'); return None
+    try:
+        res = pkt.response.body
+    except Exception as e:
+        logger.info(f'云88失败：响应体读取失败 {e}'); return None
     logger.info(f'----云88{mask_phone(phone)}----：{res}')
     return res
 
