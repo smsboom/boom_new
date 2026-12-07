@@ -416,3 +416,72 @@
 2026-12-07 19:19:16,623 - INFO - wyyyx 失败: 未拿到响应或站点返回失败
 2026-12-07 19:19:17,588 - INFO - 结果文件：result.csv
 2026-12-07 19:19:17,735 - INFO - README 站点成功率已更新（30 个站点）
+
+========== RUN START 2026-12-07 20:09:28 ==========
+2026-12-07 20:09:29,947 - INFO - [DIAG] 网易云游戏：打开 https://cg.163.com/#/mobile
+2026-12-07 20:09:36,549 - INFO - [DIAG] 网易云游戏：title='网易云游戏_网易官方云游戏平台_云电脑_云手机_免下载畅玩_cg.163.com' url='https://cg.163.com/#/mobile'
+2026-12-07 20:09:36,874 - INFO - [DIAG] wyyyx_01_initial 快照已保存: site03_debug/wyyyx_01_initial.png
+2026-12-07 20:09:36,908 - INFO - [DIAG] 网易云游戏：初始 confirm-shade 数量=43
+2026-12-07 20:09:36,910 - INFO - [DIAG] shade[0] class='confirm-shade' text='游玩历史\n按最近游玩\n按游玩时长\n你暂时未玩任何游戏'
+2026-12-07 20:09:36,912 - INFO - [DIAG] shade[1] class='confirm-shade' text='个人资料\n头像\n昵称\n手机号码\n性别\n点击设置\n生日星座\n 点击设置\n地区\n点击设置\n游戏标签\n快去畅玩吧！\n实名认证\n未完成\n设置密码\n点击设置\n个性化推荐\n注销网易云游戏帐号'
+2026-12-07 20:09:36,913 - INFO - [DIAG] shade[2] class='confirm-shade' text='成长详情\n成长详情可扫描二维码查看更多内容！'
+2026-12-07 20:09:36,914 - INFO - [DIAG] shade[3] class='confirm-shade' text='注销其他设备\n+ \n请输入验证码\n获取验证码\n注销其他设备'
+2026-12-07 20:09:36,915 - INFO - [DIAG] shade[4] class='confirm-shade' text='注销账号\n 注销后，您的账号 将：\n 1. 账号将被彻底删除，删除后所有数据无法恢复。\n 2. 此账号中，未失效的会员、时长、数据盘、云币、优惠券等将被永久清空，且注销后不支持退款。\n 3. 成功注销后，30天内不可使用该手机号重新注册。 '
+2026-12-07 20:09:36,916 - INFO - [DIAG] shade[5] class='confirm-shade' text='兑换\n请输入您的兑换码\n兑换'
+2026-12-07 20:09:36,917 - INFO - [DIAG] shade[6] class='confirm-shade' text='重置云电脑C盘\n若您在云电脑使用过程中，出现如下问题：\n\n无法正常打开云电脑，云电脑打开进度卡98%，\n\n或者是系统部分功能、文件缺失，导致无法正常在云电脑中使用软件、游戏等。\n\n您都可以使用“重置云电脑C盘功能”尝试进行修复。\n\n请您在使'
+2026-12-07 20:09:36,918 - INFO - [DIAG] shade[7] class='confirm-shade' text='切换云电脑开机模式\n电脑开机模式\n快速启动（推荐）\n每次下线后C盘(包括桌面)不保留，启动速度可大幅度提升\n普通模式\n使用您的个性化C盘，每次下线后保留C盘数据，但云电脑启动速度将大幅变慢（预计3分钟）\n注意：云真机不支持普通模式'
+2026-12-07 20:09:36,920 - INFO - [DIAG] 关闭遮罩 selector=css=#app > div.slide.confirm-shade.popup.landscape > div > button text=''
+2026-12-07 20:09:38,135 - INFO - [DIAG] 登录入口 found=True
+2026-12-07 20:09:40,549 - INFO - [DIAG] wyyyx_03_after_login_click 快照已保存: site03_debug/wyyyx_03_after_login_click.png
+2026-12-07 20:09:40,562 - INFO - [DIAG] 弹窗后 #app input 数量=9
+2026-12-07 20:09:40,562 - INFO - [DIAG] input[0] type='file' placeholder=None cls='basefile'
+2026-12-07 20:09:40,563 - INFO - [DIAG] input[1] type='tel' placeholder='请输入验证码' cls=None
+2026-12-07 20:09:40,564 - INFO - [DIAG] input[2] type='input' placeholder='请输入兑换码' cls=None
+2026-12-07 20:09:40,564 - INFO - [DIAG] input[3] type=None placeholder='搜索游戏' cls=None
+2026-12-07 20:09:40,565 - INFO - [DIAG] input[4] type='text' placeholder='终末地「穿越甚大蘑境与你相逢」版本上线！' cls=None
+2026-12-07 20:09:40,566 - INFO - [DIAG] input[5] type='tel' placeholder='请输入手机号码' cls=None
+2026-12-07 20:09:40,566 - INFO - [DIAG] input[6] type='tel' placeholder='请输入验证码' cls=None
+2026-12-07 20:09:40,567 - INFO - [DIAG] input[7] type=None placeholder='请输入手机、邮箱、QQ或微信号' cls=None
+2026-12-07 20:09:40,568 - INFO - [DIAG] input[8] type=None placeholder='搜索游戏' cls=None
+2026-12-07 20:09:40,570 - INFO - [DIAG] 手机号输入框 selector=css=#app input[type=tel]
+2026-12-07 20:09:42,885 - INFO - [DIAG] 手机号已填 len=0 tail=
+2026-12-07 20:09:43,049 - INFO - [DIAG] wyyyx_05_filled 快照已保存: site03_debug/wyyyx_05_filled.png
+2026-12-07 20:09:43,097 - INFO - [DIAG] #app .g-Btn-green2 数量=50
+2026-12-07 20:09:43,098 - INFO - [DIAG] btn[0] text='登录' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,098 - INFO - [DIAG] btn[1] text='注销其他设备' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,099 - INFO - [DIAG] btn[2] text='我知道了' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,099 - INFO - [DIAG] btn[3] text='兑换' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,100 - INFO - [DIAG] btn[4] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,100 - INFO - [DIAG] btn[5] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,101 - INFO - [DIAG] btn[6] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,101 - INFO - [DIAG] btn[7] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,102 - INFO - [DIAG] btn[8] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,103 - INFO - [DIAG] btn[9] text='秒玩' cls='g-Btn g-Btn-green2'
+2026-12-07 20:09:43,157 - INFO - [DIAG] 用原选择器命中发送按钮
+2026-12-07 20:09:45,061 - INFO - [DIAG] wyyyx_07_after_send_click 快照已保存: site03_debug/wyyyx_07_after_send_click.png
+2026-12-07 20:09:45,087 - INFO - [DIAG] 点击后 confirm-shade 数量=44
+2026-12-07 20:09:45,089 - INFO - [DIAG] after shade[0] class='confirm-shade' text='游玩历史\n按最近游玩\n按游玩时长\n你暂时未玩任何游戏'
+2026-12-07 20:09:45,090 - INFO - [DIAG] after shade[1] class='confirm-shade' text='个人资料\n头像\n昵称\n手机号码\n性别\n点击设置\n生日星座\n 点击设置\n地区\n点击设置\n游戏标签\n快去畅玩吧！\n实名认证\n未完成\n设置密码\n点击设置\n个性化推荐\n注销网易云游戏帐号'
+2026-12-07 20:09:45,092 - INFO - [DIAG] after shade[2] class='confirm-shade' text='成长详情\n成长详情可扫描二维码查看更多内容！'
+2026-12-07 20:09:45,093 - INFO - [DIAG] after shade[3] class='confirm-shade' text='注销其他设备\n+ \n请输入验证码\n获取验证码\n注销其他设备'
+2026-12-07 20:09:45,094 - INFO - [DIAG] after shade[4] class='confirm-shade' text='注销账号\n 注销后，您的账号 将：\n 1. 账号将被彻底删除，删除后所有数据无法恢复。\n 2. 此账号中，未失效的会员、时长、数据盘、云币、优惠券等将被永久清空，且注销后不支持退款。\n 3. 成功注销后，30天内不可使用该手机号重新注册。 \n我知道了关闭'
+2026-12-07 20:09:45,094 - INFO - [DIAG] after shade[5] class='confirm-shade' text='兑换\n请输入您的兑换码\n兑换'
+2026-12-07 20:09:45,095 - INFO - [DIAG] after shade[6] class='confirm-shade' text='重置云电脑C盘\n若您在云电脑使用过程中，出现如下问题：\n\n无法正常打开云电脑，云电脑打开进度卡98%，\n\n或者是系统部分功能、文件缺失，导致无法正常在云电脑中使用软件、游戏等。\n\n您都可以使用“重置云电脑C盘功能”尝试进行修复。\n\n请您在使用本功能前，确定是否有重要文件等内容存放在桌面或C盘中。若有，请先尝试备份重要文'
+2026-12-07 20:09:45,096 - INFO - [DIAG] after shade[7] class='confirm-shade' text='切换云电脑开机模式\n电脑开机模式\n快速启动（推荐）\n每次下线后C盘(包括桌面)不保留，启动速度可大幅度提升\n普通模式\n使用您的个性化C盘，每次下线后保留C盘数据，但云电脑启动速度将大幅变慢（预计3分钟）\n注意：云真机不支持普通模式'
+2026-12-07 20:09:45,098 - INFO - [DIAG] 点击二次确认 text='同意'
+2026-12-07 20:09:47,012 - INFO - [DIAG] wyyyx_08_after_confirm 快照已保存: site03_debug/wyyyx_08_after_confirm.png
+2026-12-07 20:09:49,244 - INFO - [DIAG] 共抓到 10 个包
+2026-12-07 20:09:49,245 - INFO - [DIAG] pkt[0] https://g.fp.ps.netease.com/cg-image/file/6a8e4f896aef6f150c7fc116e12TXDP307?fop=imageView/2/w/1000/h/180 -> b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xdb\x00C\x00\x02\x01\x01\x01\x01\x01\x02\x01\x01\x01\x02\x02\x02\x02\x02\x04\x03\x02\x02\x02\x02\x05\x04\x04\x03\x04\x06\x05\x06\x06\x06\x05\x06\x06\x06\x07\t\x08\x06\x07\t\x07\x06\x06\x08\x0b\x08\t\n\n\n\n\n\x06\x08\x0b\x0c\x0b\n\x0c\t\n\n\n\xff\xdb\x00C\x01\x02\x02\x02\x02\x02\x02\x05\x03\x03\x05\n\x07\x06\x07\n\n\n\n\n\n
+2026-12-07 20:09:49,245 - INFO - [DIAG] pkt[1] https://ps.res.netease.com/cloudgame/app/img/check.591c9be4.png -> b'RIFF\x80\x04\x00\x00WEBPVP8X\n\x00\x00\x00\x10\x00\x00\x00/\x00\x00/\x00\x00ALPH\xc7\x02\x00\x00\x01\x195m\x1b\xb08]W#\xfa\x1f\xb7\x06\x8a\x92d\x9b\xb6\xad1\xaem\xdb\xb6m\xdb\xb6m\xdb\xb6m\xdb\xb6m\xdb\xb6\xf5\xde\x8c\xd8s\x8c\x9e\xf3\x13"&\x00\xa2$\xaba\x9b\x07Oz\x02$#\'i\xff\x813\x120]\x87N2\x88<\t\xd5\xa1\xae\x98C\xc0\xad\x06a\x8c\x11\xc2Dc\xa0)\x86\xb7b3\x18q\xdc\x02M\xa8\xd4I\x831\xc2\x18t\
+2026-12-07 20:09:49,245 - INFO - [DIAG] pkt[2] https://n.cg.163.com/api/v1/yidun/anti_spam_check?anti_spam_scene=0 -> {'need_anti_spam': True}
+2026-12-07 20:09:49,245 - INFO - [DIAG] pkt[3] https://ac.dun.163.com/v3/b -> __wmjsonp_5a09980([200,1796645385923,"WdpDzZlyhLVEFVFAVBfJGGJFfcG0TZvj"])
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[4] https://n.cg.163.com/api/v1/phones-registered/86-19909655585?yidun_login_ticket=9ca17ae2e6ffcda170e2e6ee97eb4bf5b99dacc46db68e8ea7d45f878f9b87cd4485879f83dc44f399acd0b12af0feaec3b92ab4bbafaae760fcabb6aae74f878a8aa6d15ba7938db5e24ba79699d8cc33b8bbee9e -> {'data': {}, 'errcode': 1104, 'errmsg': 'phone not exist', 'errmsgcn': '电话号码不存在'}
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[5] https://ps.res.netease.com/cloudgame/app/img/back.508cc8b5.png -> b'RIFF\xea\x00\x00\x00WEBPVP8X\n\x00\x00\x00\x10\x00\x00\x00/\x00\x00/\x00\x00ALPHY\x00\x00\x00\x01`Sk\xdb\x92\xef\xfc+\t\x18\xad\x014 \x0b]\\w\xcfB\r\x8d\xe0\xb0\xbd;\x0eSD\x10L\xd2l\xf9\x0c}\xeb\x0beo\xec\xab\x03\xa0\xec\r\xca\xde\xe2\xbd\x15\xecV\xe4\xcf\x88\xca\xbdQ\x0f`\x93i\xc7\xb9\x00\xd0\t;\x8e\xe5\xdf\xa2\x8a\xdb=\x8dvn\xe2i\xd7\xf4H\xa5\x9f\xe5\x04\x00VP8 j\x00\x00\x00p\x06\x00\x9d\x01*0
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[6] https://ps.res.netease.com/cloudgame/app/img/icon_defaultavatar.6a9c5e81.png -> b'RIFF8\x08\x00\x00WEBPVP8X\n\x00\x00\x00\x18\x00\x00\x00\x8f\x00\x00\x8f\x00\x00ALPH\xa8\x03\x00\x00\x01\xa0\xabl\xfb\x9c\xcc{\xd5\xc0,\xa9\xc4R\x10f\x13A\x04\xc1\xe9\xac\x84Y\xd2\xe4\x10\x04\x0f\xc2#\x90\xf5\x0c\xc42u\xbe\xf9\xaf\xb3\xe4k5\xdfw\x00\xb3i7[*\x15+Q\xcc\x8f\xf8\x16n\xc9\xef\xf7{\xdf:"&\x00\x946\x8av{\xeczw\x9f\x7f\xac\xf6\xfb\xd5\x8f\xcfw\x9e;n\xdbE\x03(6\xad\xfe?\xf3\x10c\x0e\xe7\x
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[7] https://ps.res.netease.com/cloudgame/app/img/icon_questions_16_grey.dc1ec9f1.png -> b'RIFFh\x02\x00\x00WEBPVP8X\n\x00\x00\x00\x10\x00\x00\x00/\x00\x00/\x00\x00ALPH\xd5\x01\x00\x00\x01\x90V\xdbz\xd0JW\xc2\xe7\xe0}\x0e\x06\x07\xc5\xc1\xab\x03p@\x1d\x04\x07\x8c\x03\xc6A%DB$D\xc2\'\xe1\xfc\xa0M\xc2(\x88\x88\tP\xbf\xad\xc7\xbb\x06P\xf3\xb1\xb8\xee\xb6=\xd3Y\x16\xbf\xc3\xf6`\xe4\xe9\xc3\xf6\x00\x88\xbc\xfd\xfe\x98d\xd3#\xe5\x0b\xecc\xbc\x00\xe4\xcd\xd4lk\x01\xa8>`\r ?4\xf0Q\x81xv\xed@l
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[8] https://sigma-prodbehavior-a29.proxima.nie.netease.com/ -> ok
+2026-12-07 20:09:49,246 - INFO - [DIAG] pkt[9] https://n.cg.163.com/api/v1/phone-captchas/86-19909655585 -> {}
+2026-12-07 20:09:49,246 - INFO - ----网易云游戏****5585----：{}
+2026-12-07 20:09:49,246 - INFO - wyyyx 成功
+2026-12-07 20:09:50,240 - INFO - 结果文件：result.csv
+2026-12-07 20:09:50,390 - INFO - README 站点成功率已更新（30 个站点）
