@@ -236,22 +236,41 @@ def eventwang(tab, browser, phone, dry_run=True):
     if (!btn) return false;
     btn.click(); return true;
     """
-    tab.listen.start(targets='getRegistMobileVerify')
+    tab.listen.start()
     pkt = None
     try:
-        if not tab.run_js(click_js):
+        clicked = tab.run_js(click_js)
+        logger.info(f'[DIAG] 活动汪点击按钮={clicked}')
+        if not clicked:
             logger.info('活动汪失败：未找到可用的获取验证码按钮'); return None
         time.sleep(2)
         # 本地/风控出口 IP 会弹阿里云滑块；云端出口通常不弹
-        if tab.ele('#aliyunCaptcha-img', timeout=2):
+        has_slider = bool(tab.ele('#aliyunCaptcha-img', timeout=2))
+        logger.info(f'[DIAG] 活动汪滑块={has_slider}')
+        if has_slider:
             if not (solve_slider and HAS_CV2):
                 logger.info('活动汪失败：弹出滑块但缺 cv2/numpy 依赖'); return None
-            if not solve_slider(tab, bg_sel='#aliyunCaptcha-img',
-                                handle_sel='.slider-move',
-                                captcha_sel='.aliyun-captcha',
-                                attempts=2):
+            ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img',
+                              handle_sel='.slider-move',
+                              captcha_sel='.aliyun-captcha',
+                              attempts=2)
+            logger.info(f'[DIAG] 活动汪滑块结果={ok}')
+            if not ok:
                 logger.info('活动汪失败：阿里云滑块未通过'); return None
-        pkt = tab.listen.wait(timeout=20)
+        deadline = time.time() + 25
+        while time.time() < deadline:
+            p = tab.listen.wait(timeout=2)
+            if not p:
+                continue
+            u = p.url or ''
+            try:
+                b = str(p.response.body)[:300] if p.response else ''
+            except Exception:
+                b = ''
+            logger.info(f'[DIAG] 活动汪包 {p.method} {u[:150]} {b[:200]}')
+            if 'getRegistMobileVerify' in u:
+                pkt = p
+                break
     except Exception as ex:
         logger.info(f'活动汪失败：{type(ex).__name__}: {ex}')
     finally:
