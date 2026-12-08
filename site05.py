@@ -3,6 +3,7 @@
 2026-12-08 本地无头浏览器逐站探查，按改版后的真实链路重写。
 不可达/风控站点保留结构并提前 return，日志说明原因。"""
 import time
+import json
 from common import logger, mask_phone
 
 
@@ -61,10 +62,85 @@ def acfun(tab, browser, phone, dry_run=True):
     return body
 
 
-def imathtool(tab, browser, phone, dry_run=True):
-    """42 iMathTool：站点已无法连接（ERR_CONNECTION_CLOSED），保留结构。"""
-    logger.info('iMathTool失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
-    return None
+def latexlive(tab, browser, phone, dry_run=True):
+    """42 LaTeX Live（原 iMathTool 替换）：注册链路 ->
+    https://www.latexlive.com/login 点「还没有账号？注册」-> 填用户名 aaaaa3423445、
+    密码 abcd456753（及确认密码）-> 手机号框填 phone -> 点「发送验证码」 ->
+    弹出阿里云滑动条（captcha-open.aliyuncs.com，拖到最右）-> 抓验证接口响应。
+    手机号或邮箱框既可填手机号也可填邮箱，这里用传入的 phone。
+    """
+    import random
+    tab.get('https://www.latexlive.com/login', timeout=25)
+    time.sleep(3)
+    reg = _find(tab, 'text=还没有账号？注册', 'text=注册', timeout=5)
+    if not reg:
+        logger.info('LaTeX Live失败：未找到注册入口'); return None
+    _click(reg); time.sleep(1.5)
+    user = _find(tab, '#login-register-username', timeout=4)
+    pwd = _find(tab, '#login-register-password', timeout=4)
+    if not (user and pwd):
+        logger.info('LaTeX Live失败：未找到注册表单'); return None
+    user.input('aaaaa3423445')
+    pwd.input('abcd456753')
+    pwd2 = _find(tab, '#login-register-password-again', timeout=2)
+    if pwd2:
+        pwd2.input('abcd456753')
+    contact = _find(tab, '#login-register-contact', timeout=4)
+    if contact:
+        contact.input(phone)
+    if dry_run:
+        logger.info('LaTeX Live dry-run 通过'); return None
+    # 点发送验证码：先触发 GetRemainTime，然后弹出阿里云滑动条
+    try:
+        send = _find(tab, 'text=发送验证码', timeout=4)
+        if not send:
+            logger.info('LaTeX Live失败：未找到发送验证码按钮'); return None
+        tab.listen.start(targets='captcha-open.aliyuncs.com')
+        _click(send)
+        time.sleep(3)
+        # 等滑动条出现
+        handle = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=4)
+        body_el = _find(tab, '#aliyunCaptcha-sliding-body', timeout=2)
+        if not (handle and body_el):
+            logger.info('LaTeX Live失败：未弹出滑块'); tab.listen.stop(); return None
+        bw = tab.run_js("const e=document.querySelector('#aliyunCaptcha-sliding-body');return e?e.getBoundingClientRect().width:0") or 360
+        # 拟人轨迹：拖到最后
+        dist = bw - 40
+        tab.actions.move_to(handle)
+        tab.actions.hold()
+        cur = 0.0
+        for i in range(1, 41):
+            t = i / 40
+            dx = (dist * t - cur) + random.uniform(-0.5, 0.5)
+            tab.actions.move(dx, random.uniform(-0.4, 0.4), duration=0.04)
+            cur += dx
+            time.sleep(0.02)
+        time.sleep(0.4)
+        tab.actions.release()
+        time.sleep(3)
+        pkt = tab.listen.wait(timeout=8)
+    except Exception as ex:
+        logger.info(f'LaTeX Live失败：{type(ex).__name__}: {ex}'); pkt = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not pkt:
+        logger.info('LaTeX Live失败：未抓到滑块验证响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        logger.info('LaTeX Live失败：响应体读取失败'); return None
+    logger.info(f'----LaTeX Live{mask_phone(phone)}----：{body}')
+    # 陷阱：响应里的 Success:true 只表示阿里云 API 调用通了，
+    # 真正验证结果在 Result.VerifyResult，必须为 True 才算滑块通过。
+    try:
+        b = body if isinstance(body, dict) else json.loads(body)
+        if b.get('Result', {}).get('VerifyResult') is False:
+            logger.info('LaTeX Live失败：滑块验证未通过(VerifyResult:False)')
+            return None
+    except Exception:
+        pass
+    return body
 
 
 def baoyueai(tab, browser, phone, dry_run=True):
