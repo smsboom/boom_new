@@ -136,7 +136,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 41 | acfun | AcFun | ✅ 注册页手机号+协议 | 100.0%（1/1） |
-| 42 | latexlive | LaTeX Live | ⏳ 注册+阿里云滑块，待验证 | 100.0%（1/1） |
+| 42 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（1/1） |
 | 43 | baoyueai | 包月AI | ❌ 站点连不上 | 0.0%（0/1） |
 | 44 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（1/1） |
 | 45 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（1/1） |
@@ -146,7 +146,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 49 | doudou | 逗逗游戏 | ❌ 站点迁移至 hakko.ai，仅邮箱验证码登录，手机号短信入口下线 | 0.0%（0/2） |
 | 50 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（1/1） |
 
-> 注：site05 来自 2026-12-08 本地无头浏览器逐站探查 + 云端验证（run `48014407351`，手机号尾号 5585），**6/10 成功**。`acfun` 注册页 `id.app.acfun.cn/rest/web/login/sms/send` 返回 `result:0`；`qingtu` 点「下一步」后 `api/verify-code/reg_code` 返回 `code:0`；`flowus` 验证码登录填手机号点「继续」，`api/phones/{phone}/captchas` 返回 `code:200`；`ibiling` 登录→手机号登录→获取验证码，`api.ibiling.cn/captcha/send-phone-code` 返回 `code:1`；`wenxiaobai` 手机号是 textarea，勾协议后 `api-bj.wenxiaobai.com/api/v1.0/user/codes` 返回 `code:0`（腾讯防水墙无感通过）；`cotticoffee` 本地触发图形验证码（busCode 10408），但云端 IP 正常返回 `busCode:1 success`。`imathtool`/`baoyueai` 站点已无法连接（ERR_CONNECTION_CLOSED）；`pic49` 改版为七彩学科网、原登录入口消失；`latexlive`（原 42 iMathTool，站点连不上已替换）改为 LaTeX Live 注册链路：`/login` 点「还没有账号？注册」→ 填用户名 `aaaaa3423445`、密码 `abcd456753` → 手机号框 → 点「发送验证码」→ 弹阿里云滑动条（captcha-open.aliyuncs.com），拖到最右；注意响应里 `Success:true` 只表示 API 调用通，必须 `Result.VerifyResult==True` 才算滑块通过（已加判定防误判），本地/云端 IP 常被判 `VerifyResult:False`。`doudou` 站点已迁移至 hakko.ai 账号体系，`account.hakko.ai/login` 登录只支持邮箱验证码 + Google，旧的 `/send_phone_verification_code` 接口返回 412/404 已下线，邮箱框填手机号被前端拦截、无发码请求，手机号短信链路已不存在。四个失败站点均保留函数结构与说明，日志打印原因，不阻塞其他站点。
+> 注：site05 来自 2026-12-08 本地无头浏览器逐站探查 + 云端验证（run `48014407351`，手机号尾号 5585），**6/10 成功**。`acfun` 注册页 `id.app.acfun.cn/rest/web/login/sms/send` 返回 `result:0`；`qingtu` 点「下一步」后 `api/verify-code/reg_code` 返回 `code:0`；`flowus` 验证码登录填手机号点「继续」，`api/phones/{phone}/captchas` 返回 `code:200`；`ibiling` 登录→手机号登录→获取验证码，`api.ibiling.cn/captcha/send-phone-code` 返回 `code:1`；`wenxiaobai` 手机号是 textarea，勾协议后 `api-bj.wenxiaobai.com/api/v1.0/user/codes` 返回 `code:0`（腾讯防水墙无感通过）；`cotticoffee` 本地触发图形验证码（busCode 10408），但云端 IP 正常返回 `busCode:1 success`。`imathtool`/`baoyueai` 站点已无法连接（ERR_CONNECTION_CLOSED）；`pic49` 改版为七彩学科网、原登录入口消失；`latexlive`（原 42 iMathTool，站点连不上已替换）改为 LaTeX Live 注册链路：`/login` 点「还没有账号？注册」→ 填用户名 `aaaaa3423445`、密码 `abcd456753` → 手机号框 → 点「发送验证码」→ 弹阿里云滑动条（captcha-open.aliyuncs.com），拖到最右；注意响应里 `Success:true` 只表示 API 调用通，必须 `Result.VerifyResult==True` 才算滑块通过（已加判定防误判），本地 IP 被判 `VerifyResult:False`，云端 run `48076865052` 1/1 成功（23.95s，`VerifyCode:T001`/`VerifyResult:True`，返回 `securityToken`）。`doudou` 站点已迁移至 hakko.ai 账号体系，`account.hakko.ai/login` 登录只支持邮箱验证码 + Google，旧的 `/send_phone_verification_code` 接口返回 412/404 已下线，邮箱框填手机号被前端拦截、无发码请求，手机号短信链路已不存在。四个失败站点均保留函数结构与说明，日志打印原因，不阻塞其他站点。
 
 
 ### `site06.py`（51-60）
