@@ -19,6 +19,7 @@ pip install -r requirements.txt
 | `site02.py` | 站点函数 11-20 |
 | `site03.py` | 站点函数 21-30 |
 | `site04.py` | 站点函数 31-40 |
+| `site05.py` | 站点函数 41-50 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -34,11 +35,12 @@ python main.py 19934565544 --scope 7            # 只跑第 7 个站点
 python main.py 19934565544 --scope 11-20        # 跑第 11 到 20 个
 python main.py 19934565544 --scope 21-30        # 跑第 21 到 30 个
 python main.py 19934565544 --scope 31-40        # 跑第 31 到 40 个
+python main.py 19934565544 --scope 41-50        # 跑第 41 到 50 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 40 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 50 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -63,7 +65,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 ## 站点清单
 
-状态来源：site01/site02 为 2026-12-06 20:37:58 云端运行结果，site03 为 2026-12-07 14:02 云端运行结果（本地无头已先验证），site04 为 2026-12-07 21:03 云端运行结果。**成功率为 `result.csv` 全部历史记录按站点统计**（成功次数 / 总次数），站点风控随时可能变化。
+状态来源：site01/site02 为 2026-12-06 20:37:58 云端运行结果，site03 为 2026-12-07 14:02 云端运行结果（本地无头已先验证），site04 为 2026-12-07 21:03 云端运行结果，site05 为 2026-12-08 15:52 云端运行结果（本地无头已先验证）。**成功率为 `result.csv` 全部历史记录按站点统计**（成功次数 / 总次数），站点风控随时可能变化。
 
 ### `site01.py`（1-10）
 
@@ -126,6 +128,23 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 38 | hikvision | 海康威视 | ❌ 云端空白页 | 0.0%（0/3） |
 | 39 | wysz | 网易数字 | ✅ | 100.0%（2/2） |
 | 40 | amishow | 跨境 | ❌ Cloudflare 1000 | 0.0%（0/3） |
+
+### `site05.py`（41-50）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 41 | acfun | AcFun | ✅ 注册页手机号+协议 | 100.0%（1/1） |
+| 42 | imathtool | iMathTool | ❌ 站点连不上 | 0.0%（0/1） |
+| 43 | baoyueai | 包月AI | ❌ 站点连不上 | 0.0%（0/1） |
+| 44 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（1/1） |
+| 45 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（1/1） |
+| 46 | flowus | FlowUs息流 | ✅ 验证码登录→继续 | 100.0%（1/1） |
+| 47 | pic49 | 演图网 | ❌ 改版为七彩学科网，登录入口消失 | 0.0%（0/1） |
+| 48 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（1/1） |
+| 49 | doudou | 逗逗游戏 | ❌ 首页改版无登录入口 | 0.0%（0/1） |
+| 50 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（1/1） |
+
+> 注：site05 来自 2026-12-08 本地无头浏览器逐站探查 + 云端验证（run `48014407351`，手机号尾号 5585），**6/10 成功**。`acfun` 注册页 `id.app.acfun.cn/rest/web/login/sms/send` 返回 `result:0`；`qingtu` 点「下一步」后 `api/verify-code/reg_code` 返回 `code:0`；`flowus` 验证码登录填手机号点「继续」，`api/phones/{phone}/captchas` 返回 `code:200`；`ibiling` 登录→手机号登录→获取验证码，`api.ibiling.cn/captcha/send-phone-code` 返回 `code:1`；`wenxiaobai` 手机号是 textarea，勾协议后 `api-bj.wenxiaobai.com/api/v1.0/user/codes` 返回 `code:0`（腾讯防水墙无感通过）；`cotticoffee` 本地触发图形验证码（busCode 10408），但云端 IP 正常返回 `busCode:1 success`。`imathtool`/`baoyueai` 站点已无法连接（ERR_CONNECTION_CLOSED）；`pic49` 改版为七彩学科网、原登录入口消失；`doudou` 首页改版后无登录入口。四个失败站点均保留函数结构与说明，日志打印原因，不阻塞其他站点。
 
 > 注：site04 状态来自 2026-12-07 云端运行（手机号尾号 5585），最终干净版 run `47825725143` 为 2/10 成功（`dmxm`、`wysz`）。`aippt` 已修复：首页右上角「免费注册」弹窗内点「切换短信验证码登录」，接口 `users/sms/send` 返回 `发送成功`，run `47833501762` 云端 1/1 成功；`aihaoji` 已改为「右上角注册/登录 → 验证码登录 → 阿里云滑块」，缺口定位、拟人拖动均正确，但云端出口 IP 反复被站点判 `10310 验证码选择不正确`，属滑块风控（与 yun88 的 WAF 同类），代码无法绕过，保留结构记录失败；`wanxing` 已修复：不再走首页改版后的登录弹窗，直接进账号中心 `accounts.wondershare.cn/web/login_cn`（默认「验证码登录」，未注册手机号自动创建账号），填手机号 → 勾协议 → 真实点击「发送验证码」，腾讯防水墙 TCaptcha 云端为无感验证通过，`api/v3/mobile/captcha` 返回 `{'code': 0}`，run `47995106441` 云端 1/1 成功；`youtang` 已修复：首页会弹「服务关停告知」（站点公告 2026-08-31 停服，但发码接口仍可用）和 Cookie 提示，必须先关掉才点得到登录；新版登录弹窗默认只有微信扫码，要再点「使用其他方式登录」才出现手机号表单，按钮文案也从「获取验证码」改成「获取」，发码接口 `aw.aoscdn.com/base/passport/v2/captchas` 返回 `{'status': 200, 'message': 'success'}`，run `48002100710` 云端 1/1 成功；`jiuyou` 已修复：不再是倒计时判定不可靠——点「获取验证码」会先弹「服务协议及隐私保护」，必须点「同意」才真正发码；改监听 `sendsmscode` 接口且**只认 `data.code == 'SUCCESS'`**（`ret` 里的 `SUCCESS::调用成功` 只是 API 通了，频控时 `data.code` 会是 `SEND_SMS_CODE_EXCEED_INTERVAL`），run `47995907592` 云端 1/1 成功；`sina` 接口返回 `need mfa`，属验证挑战，不算短信成功；`hikvision` 项目咨询页云端为空白页；`amishow` 返回 Cloudflare Error 1000（DNS 配置错误）。失败站点保留结构，等页面恢复后再调。
 
