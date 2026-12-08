@@ -3,6 +3,7 @@
 2026-12-08 本地无头浏览器逐站探查后重写。已确认接口的按真实链路发码，
 不可达/无入口的站点保留结构并提前 return，日志说明原因。"""
 import time
+import requests
 from common import logger, mask_phone
 
 
@@ -55,29 +56,20 @@ def _send(tab, site, phone, target, click_fn, timeout=12):
 
 
 def jiuma(tab, browser, phone, dry_run=True):
-    """51 九马AI：新首页 https://www.jiuma.com/，点「登录 / 注册」→
-    验证码登录弹窗 → 手机号 → 获取验证码，POST api-v2.jiuma.com/front/user/sendLoginSmsCode。
-    登录按钮在无头环境需 JS click 打开弹窗（物理点击被浮层遮挡）。"""
-    # 根路径 / 会被 CDN 缓存重定向到 /support 404，带随机参数绕过
-    url = 'https://www.jiuma.com/?t=%d' % int(time.time())
-    tab.get(url, timeout=25)
-    time.sleep(3)
-    if '/support' in tab.url or not tab.ele('.nano-login-btn', timeout=2):
-        tab.get('https://www.jiuma.com/?t=%d#/' % int(time.time()), timeout=25)
-        time.sleep(3)
-    try:
-        tab.run_js("const e=document.querySelector('.nano-login-btn');if(e)e.click()")
-    except Exception:
-        pass
-    time.sleep(2)
-    tel = _find(tab, 'css=input[type=tel][placeholder*="手机号"]', 'css=input[type=tel]', timeout=5)
-    if not tel:
-        logger.info('九马失败：未找到登录弹窗手机号输入框'); return None
-    tel.input(phone)
+    """51 九马AI：POST https://api-v2.jiuma.com/front/user/sendLoginSmsCode，
+    JSON body {"phone": 手机号} → {'code':200,'message':'发送成功','data':True}。
+    浏览器登录弹窗链路已验证可用，但云端跑会挂起（首页加载大量视频资源），
+    改为直接调接口更稳；form-data/GET 会被判 429 需要图形验证码，必须用 JSON。"""
     if dry_run:
         logger.info('九马 dry-run 通过'); return None
-    return _send(tab, '九马', phone, 'sendLoginSmsCode',
-                 lambda: _click(_find(tab, '.common-login-code-btn', 'text=获取验证码', timeout=4)), timeout=12)
+    try:
+        r = requests.post('https://api-v2.jiuma.com/front/user/sendLoginSmsCode',
+                          json={'phone': phone}, timeout=15)
+        body = r.json()
+    except Exception as ex:
+        logger.info(f'九马失败：{type(ex).__name__}: {ex}'); return None
+    logger.info(f'----九马{mask_phone(phone)}----：{body}')
+    return body
 
 
 def dcbbs(tab, browser, phone, dry_run=True):
