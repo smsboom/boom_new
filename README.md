@@ -141,7 +141,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 46 | flowus | FlowUs息流 | ✅ 验证码登录→继续 | 100.0%（1/1） |
 | 47 | pic49 | 演图网 | ❌ 改版为七彩学科网，登录入口消失 | 0.0%（0/1） |
 | 48 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（1/1） |
-| 49 | doudou | 逗逗游戏 | ❌ 站点迁移至 hakko.ai，仅邮箱验证码登录，手机号短信入口下线 | 0.0%（0/1） |
+| 49 | doudou | 逗逗游戏 | ❌ 站点迁移至 hakko.ai，仅邮箱验证码登录，手机号短信入口下线 | 0.0%（0/2） |
 | 50 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（1/1） |
 
 > 注：site05 来自 2026-12-08 本地无头浏览器逐站探查 + 云端验证（run `48014407351`，手机号尾号 5585），**6/10 成功**。`acfun` 注册页 `id.app.acfun.cn/rest/web/login/sms/send` 返回 `result:0`；`qingtu` 点「下一步」后 `api/verify-code/reg_code` 返回 `code:0`；`flowus` 验证码登录填手机号点「继续」，`api/phones/{phone}/captchas` 返回 `code:200`；`ibiling` 登录→手机号登录→获取验证码，`api.ibiling.cn/captcha/send-phone-code` 返回 `code:1`；`wenxiaobai` 手机号是 textarea，勾协议后 `api-bj.wenxiaobai.com/api/v1.0/user/codes` 返回 `code:0`（腾讯防水墙无感通过）；`cotticoffee` 本地触发图形验证码（busCode 10408），但云端 IP 正常返回 `busCode:1 success`。`imathtool`/`baoyueai` 站点已无法连接（ERR_CONNECTION_CLOSED）；`pic49` 改版为七彩学科网、原登录入口消失；`doudou` 站点已迁移至 hakko.ai 账号体系，`account.hakko.ai/login` 登录只支持邮箱验证码 + Google，旧的 `/send_phone_verification_code` 接口返回 412/404 已下线，邮箱框填手机号被前端拦截、无发码请求，手机号短信链路已不存在。四个失败站点均保留函数结构与说明，日志打印原因，不阻塞其他站点。
