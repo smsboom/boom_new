@@ -1315,3 +1315,9 @@
 2026-12-08 21:39:40,149 - INFO - sdoc 失败: 未拿到响应或站点返回失败
 2026-12-08 21:39:41,159 - INFO - 结果文件：result.csv
 2026-12-08 21:39:41,333 - INFO - README 站点成功率已更新（60 个站点）
+
+========== RUN START 2026-12-08 22:03:32 ==========
+2026-12-08 22:03:55,271 - INFO - ----LaTeX Live****5544----：{'RequestId': '6BDA17FE-8138-4BBE-92EF-B151775E9E7C', 'Message': 'success', 'HttpStatusCode': 200, 'Code': 'Success', 'Success': True, 'Result': {'securityToken': '6oOo7e72nA61uVLiZVKiLTyGwIvejUMrgm285V7xqPeVTU/hr4GKUQjZIWYiAaZefE7Aa2WBhwYXjrJJhFl+OxCOs1sHk/zNrg8o3Myxz30bhnqhIpC7SnRlIxGPsqvX', 'VerifyCode': 'T001', 'VerifyResult': True, 'certifyId': 'qXgbWPW0Ph'}}
+2026-12-08 22:03:55,271 - INFO - latexlive 成功
+2026-12-08 22:03:56,294 - INFO - 结果文件：result.csv
+2026-12-08 22:03:56,524 - INFO - README 站点成功率已更新（61 个站点）
