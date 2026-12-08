@@ -2,3 +2,4 @@ DrissionPage
 requests
 opencv-python
 numpy
+ddddocr
