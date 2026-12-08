@@ -6,7 +6,7 @@ from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, t
 from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
 from site03 import leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz
 from site04 import aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow
-from site05 import acfun, imathtool, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai
+from site05 import acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai
 from site06 import jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site06
@@ -14,7 +14,7 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
          leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz,
          aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow,
-         acfun, imathtool, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
+         acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
          jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc]
 
 
