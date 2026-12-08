@@ -156,7 +156,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 51 | jiuma | 九马AI | ✅ `POST /front/user/sendLoginSmsCode` → code:200 | 50.0%（1/2） |
 | 52 | dcbbs | 佰策地产文库 | ✅ `POST /Reg.aspx/GetUserSMSCode` → OK | 100.0%（1/1） |
 | 53 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 25.0%（1/4） |
-| 54 | eventwang | 活动汪 | ❌ 无可见发码按钮 | 0.0%（0/2） |
+| 54 | eventwang | 活动汪 | ❌ 无可见发码按钮 | 33.3%（1/3） |
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/1） |
 | 56 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 0.0%（0/1） |
 | 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 100.0%（1/1） |

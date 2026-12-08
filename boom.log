@@ -1356,3 +1356,24 @@
 2026-12-08 23:06:37,538 - INFO - eventwang 失败: 未拿到响应或站点返回失败
 2026-12-08 23:06:38,562 - INFO - 结果文件：result.csv
 2026-12-08 23:06:38,708 - INFO - README 站点成功率已更新（61 个站点）
+
+========== RUN START 2026-12-08 23:10:13 ==========
+2026-12-08 23:10:32,498 - INFO - [DIAG] 活动汪点击按钮=True
+2026-12-08 23:10:34,575 - INFO - [DIAG] 活动汪滑块=True
+2026-12-08 23:11:35,496 - INFO - [DIAG] 活动汪滑块结果=True
+2026-12-08 23:11:35,496 - INFO - [DIAG] 活动汪包 GET data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAADICAYAAACnKMKJAAAK5klEQVR42u2aW2xcVxWGK9HGGcdzsR3bY89MZsbj2GNXvmCnTdRYIU6dOMrFpoqr0kRNHbXEqR3XTtNK b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x004\x00\x00\x00\xc8\x08\x06\x00\x00\x00\xa7(\xc2\x89\x00\x00\n\xe6IDATx\xda\xed\x9a[l\\W\x15\x86+\xd1\xc6\x19\xc7s\xb1\x1d\xdbc\xcfLf\xc6\xe3\xd8cW\xbe`\
+2026-12-08 23:11:35,497 - INFO - [DIAG] 活动汪包 GET data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAADICAYAAABbNHwvAACAAElEQVR42ry9e9Bl6XXW11WxR9M9M9093dOamZ755P7czbSnqR55LimotkOCxThFKcYJpaokguISphKM b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01(\x00\x00\x00\xc8\x08\x06\x00\x00\x00[4|/\x00\x00\x80\x00IDATx\xda\xbc\xbd{\xd0e\xe9u\xd6\xd7U\xb1G\xd3=3\xdd=\xdd\xd3\x9a\x99\x9e\xf9\xe4\xfe\xdc\xcd\
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 GET data:font/woff2;base64,d09GMgABAAAAAAbkAAsAAAAADpAAAAaWAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHFQGYACESAqNOItkATYCJAM4Cx4ABCAFhGcHgWMb2wwjERaUZrJ/JmRzjvQUibV b'wOF2\x00\x01\x00\x00\x00\x00\x06\xe4\x00\x0b\x00\x00\x00\x00\x0e\x90\x00\x00\x06\x96\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1cT\x06`\x00\x84
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 GET data:application/font-woff2;base64,d09GMgABAAAAAALkAAsAAAAABsQAAAKWAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHFQGYACCcAqBPIFbATYCJAMICwYABCAFhGcHNBsbBsguIScbXkQ b'wOF2\x00\x01\x00\x00\x00\x00\x02\xe4\x00\x0b\x00\x00\x00\x00\x06\xc4\x00\x00\x02\x96\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1cT\x06`\x00\x82
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 POST https://upload.captcha-open.aliyuncs.com/ {'Code': 'Success', 'Success': True}
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 POST https://www.eventwang.cn/api/Common/captchaVerify {'captchaVerifyResult': True, 'verify': 'captcha_smskmecg13msbgfsp031tipqcmpk220.97.198.20941668'}
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 POST https://cloudauth-device-dualstack.cn-shanghai.aliyuncs.com/ {'ResultObject': True, 'RequestId': '01A25635-C73B-5962-B095-D66FE5B4EA8E', 'Code': '200'}
+2026-12-08 23:11:35,498 - INFO - [DIAG] 活动汪包 POST https://www.eventwang.cn/Api/User/authRegister {'status_code': 1, 'status_message': '鉴权成功'}
+2026-12-08 23:11:36,762 - INFO - [DIAG] 活动汪包 POST https://1u3jq7.captcha-open.aliyuncs.com/ {'CertifyId': '5PkB8bImkp', 'Message': 'success', 'RequestId': '2BC8D105-6A38-4900-BCA0-80B42CF90447', 'Image': 'qst/PUZZLE/online/940/8ada5907-9d66-4118-913c-37ebed19dcbb/back.png', 'Code': 'Success'
+2026-12-08 23:11:38,178 - INFO - [DIAG] 活动汪包 GET https://static-captcha.aliyuncs.com/qst/PUZZLE/online/940/8ada5907-9d66-4118-913c-37ebed19dcbb/shadow.png b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x004\x00\x00\x00\xc8\x08\x06\x00\x00\x00\xa7(\xc2\x89\x00\x00\x08EIDATx\xda\xed\x9a;o\x1cU\x14\xc7SPPPPR\xf0\x01\xf8\x00\x14\x14\x08\x81\x84@(\x82\xc4\x8a
+2026-12-08 23:11:38,244 - INFO - [DIAG] 活动汪包 GET https://static-captcha.aliyuncs.com/qst/PUZZLE/online/940/8ada5907-9d66-4118-913c-37ebed19dcbb/back.png b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01(\x00\x00\x00\xc8\x08\x06\x00\x00\x00[4|/\x00\x00\x80\x00IDATx\xda\xec\xbd\xf9\xfb%Uu\xf6\xfd\xfd\xb7\xde_\xde<\xef\xe5\x84\n\xb1;\xf1\xc1\x0c\xca\x145
+2026-12-08 23:11:39,057 - INFO - [DIAG] 活动汪包 POST https://www.eventwang.cn/User/getRegistMobileVerify {'status_code': 1, 'status_message': '验证码发送成功'}
+2026-12-08 23:11:40,055 - INFO - ----活动汪****5544----：{'status_code': 1, 'status_message': '验证码发送成功'}
+2026-12-08 23:11:40,056 - INFO - eventwang 成功
+2026-12-08 23:11:40,516 - INFO - 结果文件：result.csv
+2026-12-08 23:11:40,728 - INFO - README 站点成功率已更新（61 个站点）
