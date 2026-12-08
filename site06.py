@@ -55,9 +55,29 @@ def _send(tab, site, phone, target, click_fn, timeout=12):
 
 
 def jiuma(tab, browser, phone, dry_run=True):
-    """51 九马：原 /liverecording 已 404，全站跳 404，无法访问。"""
-    logger.info('九马失败：站点已下线(www.jiuma.com 全站 404)，跳过')
-    return None
+    """51 九马AI：新首页 https://www.jiuma.com/，点「登录 / 注册」→
+    验证码登录弹窗 → 手机号 → 获取验证码，POST api-v2.jiuma.com/front/user/sendLoginSmsCode。
+    登录按钮在无头环境需 JS click 打开弹窗（物理点击被浮层遮挡）。"""
+    # 根路径 / 会被 CDN 缓存重定向到 /support 404，带随机参数绕过
+    url = 'https://www.jiuma.com/?t=%d' % int(time.time())
+    tab.get(url, timeout=25)
+    time.sleep(3)
+    if '/support' in tab.url or not tab.ele('.nano-login-btn', timeout=2):
+        tab.get('https://www.jiuma.com/?t=%d#/' % int(time.time()), timeout=25)
+        time.sleep(3)
+    try:
+        tab.run_js("const e=document.querySelector('.nano-login-btn');if(e)e.click()")
+    except Exception:
+        pass
+    time.sleep(2)
+    tel = _find(tab, 'css=input[type=tel][placeholder*="手机号"]', 'css=input[type=tel]', timeout=5)
+    if not tel:
+        logger.info('九马失败：未找到登录弹窗手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('九马 dry-run 通过'); return None
+    return _send(tab, '九马', phone, 'sendLoginSmsCode',
+                 lambda: _click(_find(tab, '.common-login-code-btn', 'text=获取验证码', timeout=4)), timeout=12)
 
 
 def dcbbs(tab, browser, phone, dry_run=True):
