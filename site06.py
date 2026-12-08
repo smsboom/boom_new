@@ -127,7 +127,12 @@ if(e){e.style.display='block';e.style.width='1000px';e.style.height='800px'}""")
                 img.get_screenshot(path=shot)
                 with open(shot, 'rb') as f:
                     raw = ocr.classification(f.read(), probability=True)
-                code = ''.join(raw['charsets'][i.index(max(i))] for i in raw['probability'])
+                # 老版本 ddddocr 返回 {'probability':..., 'charsets':...}，
+                # 新版本（云端 pip 最新版）直接返回识别字符串，两种都兼容
+                if isinstance(raw, dict) and 'probability' in raw:
+                    code = ''.join(raw['charsets'][i.index(max(i))] for i in raw['probability'])
+                else:
+                    code = str(raw).strip()
             except Exception as ex:
                 logger.info(f'欢拓云 OCR 失败：{type(ex).__name__}: {ex}'); return None
             finally:
