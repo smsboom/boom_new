@@ -1,0 +1,254 @@
+# -*- coding: utf-8 -*-
+"""site06.py：站点 51-60（原 input.py 的 a6~j6）。
+2026-12-08 本地无头浏览器逐站探查后重写。已确认接口的按真实链路发码，
+不可达/无入口的站点保留结构并提前 return，日志说明原因。"""
+import time
+from common import logger, mask_phone
+
+
+def _find(tab, *sels, timeout=5):
+    for sel in sels:
+        try:
+            e = tab.ele(sel, timeout=timeout)
+            if e:
+                return e
+        except Exception:
+            continue
+    return None
+
+
+def _click(el):
+    try:
+        el.click()
+    except Exception:
+        try:
+            el.click(by_js=True)
+        except Exception:
+            pass
+
+
+def _send(tab, site, phone, target, click_fn, timeout=12):
+    """监听 target -> 点击 -> 读响应 body，统一日志。"""
+    tab.listen.start(targets=target)
+    try:
+        if callable(click_fn):
+            click_fn()
+        else:
+            e = _find(tab, click_fn, timeout=5)
+            if not e:
+                logger.info(f'{site}失败：未找到发送按钮'); tab.listen.stop(); return None
+            _click(e)
+        pkt = tab.listen.wait(timeout=timeout)
+    except Exception as ex:
+        logger.info(f'{site}失败：{type(ex).__name__}: {ex}'); pkt = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not pkt:
+        logger.info(f'{site}失败：未抓到响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        logger.info(f'{site}失败：响应体读取失败'); return None
+    logger.info(f'----{site}{mask_phone(phone)}----：{body}')
+    return body
+
+
+def jiuma(tab, browser, phone, dry_run=True):
+    """51 九马：原 /liverecording 已 404，全站跳 404，无法访问。"""
+    logger.info('九马失败：站点已下线(www.jiuma.com 全站 404)，跳过')
+    return None
+
+
+def dcbbs(tab, browser, phone, dry_run=True):
+    """52 佰策地产文库：注册页 #Content_txtMobile -> #spansend，
+    POST /Reg.aspx/GetUserSMSCode（本地测试号被天级流控，云端真实号有机会）。"""
+    tab.get('https://www.dcbbs.com/reg.aspx', timeout=25)
+    time.sleep(2)
+    tel = _find(tab, '#Content_txtMobile', timeout=6)
+    if not tel:
+        logger.info('佰策失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('佰策 dry-run 通过'); return None
+    return _send(tab, '佰策', phone, 'GetUserSMSCode', '#spansend', timeout=12)
+
+
+def talkfun(tab, browser, phone, dry_run=True):
+    """53 欢拓云：注册表单在 iframe console2.talk-fun.com/reg?viewEventId=36，
+    填 #phone + #captcha(图形验证码) -> 获取验证码 -> POST /sms/send。
+    图形验证码需人工识别，自动化在云端通常失败。"""
+    tab.get('https://www.talk-fun.com/', timeout=25)
+    time.sleep(3)
+    iframe = _find(tab, 'css=iframe[src*="reg?viewEventId"]', timeout=6)
+    if not iframe:
+        logger.info('欢拓云失败：未找到注册 iframe'); return None
+    try:
+        tel = iframe.ele('#phone', timeout=3)
+        if not tel:
+            logger.info('欢拓云失败：iframe 内未找到手机号框'); return None
+        tel.input(phone)
+        if dry_run:
+            logger.info('欢拓云 dry-run 通过'); return None
+        cap = iframe.ele('#captcha', timeout=2)
+        if cap:
+            cap.input('aaaa')  # 图形验证码，云端多半不通过
+        tab.listen.start(targets='/sms/send')
+        try:
+            send = iframe.ele('text=获取验证码', timeout=2) or iframe.ele('text=发送验证码', timeout=2)
+            if not send:
+                logger.info('欢拓云失败：未找到获取验证码按钮'); return None
+            send.click(by_js=True)
+            pkt = tab.listen.wait(timeout=12)
+        finally:
+            tab.listen.stop()
+        if not pkt:
+            logger.info('欢拓云失败：未抓到响应'); return None
+        try: body = pkt.response.body
+        except Exception: body = None
+        logger.info(f'----欢拓云{mask_phone(phone)}----：{body}')
+        return body
+    except Exception as ex:
+        logger.info(f'欢拓云失败：{type(ex).__name__}: {ex}'); return None
+
+
+def eventwang(tab, browser, phone, dry_run=True):
+    """54 活动汪：首页有「验证手机号」弹窗，input[id*=verify_mobile] -> 获取验证码。
+    需先点「未登录」头像弹出登录面板。"""
+    tab.get('https://www.eventwang.cn/', timeout=25)
+    time.sleep(3)
+    # 尝试点未登录头像展开面板
+    nav = _find(tab, 'text=未登录', timeout=3)
+    if nav:
+        _click(nav); time.sleep(1)
+    tel = _find(tab, 'css=input[id*="verify_mobile"]', timeout=4)
+    if not tel:
+        logger.info('活动汪失败：未找到验证手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('活动汪 dry-run 通过'); return None
+    # 找可见的获取验证码
+    try:
+        sends = tab.eles('text=获取验证码', timeout=2)
+        btn = None
+        for e in sends:
+            try:
+                if e.rect['width'] > 0:
+                    btn = e; break
+            except Exception:
+                continue
+        if not btn:
+            logger.info('活动汪失败：未找到可见的获取验证码按钮'); return None
+        tab.listen.start()
+        _click(btn)
+        pkt = tab.listen.wait(timeout=12)
+    except Exception as ex:
+        logger.info(f'活动汪失败：{type(ex).__name__}: {ex}'); pkt = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not pkt:
+        logger.info('活动汪失败：未抓到响应'); return None
+    try: body = pkt.response.body
+    except Exception: body = None
+    logger.info(f'----活动汪{mask_phone(phone)}----：{body}')
+    return body
+
+
+def paikev(tab, browser, phone, dry_run=True):
+    """55 派克配音：站点已无法连接（ERR_CONNECTION_CLOSED）。"""
+    logger.info('派克配音失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
+    return None
+
+
+def ppt001(tab, browser, phone, dry_run=True):
+    """56 灵感严选：首页登录浮层的按钮在无头浏览器里 rect 全 0（不可见），
+    必须用 JS click 触发弹窗；再点「验证码登录」，弹窗里手机号框有 3 个重复，
+    取第一个可见的。占位符是「请输入手机号码」（多了"号"字）。"""
+    tab.get('https://www.001ppt.com/', timeout=25)
+    time.sleep(3)
+    # JS 强制点击登录按钮（元素在浮层里 rect=0，物理点击无效）
+    tab.run_js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='登录');if(b)b.click()")
+    time.sleep(2)
+    tab.run_js("const b=[...document.querySelectorAll('*')].find(x=>x.textContent.trim()==='验证码登录'&&x.children.length===0);if(b)b.click()")
+    time.sleep(1)
+    tel = _find(tab, 'css=input[placeholder="请输入手机号码"]', timeout=4)
+    if not tel:
+        logger.info('灵感严选失败：弹窗未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('灵感严选 dry-run 通过'); return None
+    chk = tab.ele('css=.el-checkbox__original', timeout=2)
+    if chk:
+        try: chk.click(by_js=True)
+        except Exception: pass
+    return _send(tab, '灵感严选', phone, 'sendValidateCode',
+                 lambda: _click(_find(tab, 'text=获取验证码', timeout=4)), timeout=12)
+
+
+def pdfjm(tab, browser, phone, dry_run=True):
+    """57 笔熊分享：注册弹窗 -> input[placeholder=输入手机号] -> button.code-btn，
+    POST /api/tool/sendCodeOther（本地测试号返回 code:0，云端真实号可试）。"""
+    tab.get('https://pdfjm.com/?ref=pidoutv.com#/login/register', timeout=25)
+    time.sleep(3)
+    reg = _find(tab, 'css=span.my-btn-form', 'text=注册', timeout=4)
+    if reg:
+        _click(reg); time.sleep(1)
+    tel = _find(tab, 'css=input[placeholder="输入手机号"]', timeout=4)
+    if not tel:
+        logger.info('笔熊失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('笔熊 dry-run 通过'); return None
+    return _send(tab, '笔熊', phone, 'sendCodeOther', 'css=button.code-btn', timeout=12)
+
+
+def meike(tab, browser, phone, dry_run=True):
+    """58 美刻云直播：机构入驻页 #register_name/#register_phone -> .getCaptcha，
+    有滑块安全验证（CertifyId），云端可能被拦。"""
+    tab.get('https://uc.mk.metcom.com.cn/orga-register/meike', timeout=25)
+    time.sleep(2)
+    name = _find(tab, '#register_name', timeout=4)
+    tel = _find(tab, '#register_phone', timeout=4)
+    if not (name and tel):
+        logger.info('美刻云失败：未找到注册表单'); return None
+    name.input('测试用户')
+    tel.input(phone)
+    for sel in ['tag=radio', 'tag=checkbox']:
+        e = _find(tab, sel, timeout=2)
+        if e: _click(e)
+    if dry_run:
+        logger.info('美刻云 dry-run 通过'); return None
+    return _send(tab, '美刻云', phone, 'registration', 'text=获取验证码', timeout=14)
+
+
+def souyun(tab, browser, phone, dry_run=True):
+    """59 搜韵：登录页点「手机号登录」-> #phone -> 发送验证码，
+    POST infra.sou-yun.cn/api/sms/v2/sendCode 返回 {'status':'ok'}（本地已跑通）。"""
+    tab.get('https://sou-yun.cn/login.aspx', timeout=25)
+    time.sleep(2)
+    mtab = _find(tab, 'text=手机号登录', timeout=3)
+    if mtab:
+        _click(mtab); time.sleep(1)
+    tel = _find(tab, '#phone', timeout=4)
+    if not tel:
+        logger.info('搜韵失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('搜韵 dry-run 通过'); return None
+    return _send(tab, '搜韵', phone, 'sendCode', '#sendCode', timeout=12)
+
+
+def sdoc(tab, browser, phone, dry_run=True):
+    """60 超级文档：/sign 注册页 #phone -> 「继续」，
+    旧代码点两个按钮后只读文本未监听接口，链路待云端确认。"""
+    tab.get('https://sdocapp.com/sign', timeout=25)
+    time.sleep(2)
+    tel = _find(tab, '#phone', timeout=4)
+    if not tel:
+        logger.info('超级文档失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('超级文档 dry-run 通过'); return None
+    return _send(tab, '超级文档', phone, 'sms',
+                 lambda: _click(_find(tab, 'text=继续', timeout=4)), timeout=12)
