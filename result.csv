@@ -240,3 +240,4 @@
 2026-12-08 22:03:56,****5544,latexlive,✅ 成功,23.95,"{'RequestId': '6BDA17FE-8138-4BBE-92EF-B151775E9E7C', 'Message': 'success', 'HttpStatusCode': 200, 'Code': 'Success', 'Success': True, 'Result': {'securityToken': '6oOo7e72nA61uVLiZVKiLTyGwIvejUMrgm28"
 2026-12-08 22:29:15,****5544,jiuma,✅ 成功,18.72,"{'code': 200, 'message': '发送成功', 'data': True}"
 2026-12-08 22:36:48,****5544,talkfun,❌ 失败,25.13,未拿到响应或站点返回失败
+2026-12-08 22:43:23,****5544,talkfun,❌ 失败,320.02,未拿到响应或站点返回失败
