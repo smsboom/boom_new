@@ -232,13 +232,13 @@ def ibiling(tab, browser, phone, dry_run=True):
 
 
 def doudou(tab, browser, phone, dry_run=True):
-    """49 逗逗游戏：首页改版，无登录入口（header 只剩公告），保留结构。"""
-    tab.get('https://www.doudou.fun/?channel=web_aitool18&ref=pidoutv.com', timeout=20)
-    time.sleep(3)
-    if not _find(tab, 'text=登录', 'text=登录/注册', timeout=3):
-        logger.info('逗逗游戏失败：首页改版无登录入口，跳过')
-        return None
-    logger.info('逗逗游戏失败：未找到发码入口')
+    """49 逗逗游戏：站点已迁移到 hakko.ai 账号体系，登录只支持邮箱验证码 + Google，
+    旧的 /send_phone_verification_code 手机号短信接口已下线。
+    2026-12-08 本地复测：旧接口返回 412/404；新登录页邮箱框填手机号被前端直接拦截
+    ("請輸入有效的電子郵件地址")，不产生任何发码请求。手机号短信链路不存在，
+    无法再发码，保留结构并提前 return。"""
+    logger.info('逗逗游戏失败：doudou.fun 已迁移到 hakko.ai，登录仅支持邮箱验证码，'
+                '手机号短信入口与 /send_phone_verification_code 接口均已下线，跳过')
     return None
 
 
