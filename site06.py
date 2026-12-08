@@ -5,6 +5,10 @@
 import time
 import requests
 from common import logger, mask_phone
+try:
+    from captcha import solve_slider, HAS_CV2
+except Exception:  # 缺依赖时只影响本站点，不拖垮整个进程
+    solve_slider, HAS_CV2 = None, False
 
 
 def _find(tab, *sels, timeout=5):
@@ -184,44 +188,81 @@ if(e){e.style.display='block';e.style.width='1000px';e.style.height='800px'}""")
 
 
 def eventwang(tab, browser, phone, dry_run=True):
-    """54 活动汪：首页有「验证手机号」弹窗，input[id*=verify_mobile] -> 获取验证码。
-    需先点「未登录」头像弹出登录面板。"""
+    """54 活动汪：首页右上角「登录｜注册有礼」→「手机短信登录」→ 填手机号
+    →「获取验证码」→ 阿里云滑块（如弹出）→ POST /User/getRegistMobileVerify。
+    页面同时存在密码登录/短信登录/绑定手机号多套同名表单，必须按可见性定位。"""
     tab.get('https://www.eventwang.cn/', timeout=25)
     time.sleep(3)
-    # 尝试点未登录头像展开面板
-    nav = _find(tab, 'text=未登录', timeout=3)
-    if nav:
-        _click(nav); time.sleep(1)
-    tel = _find(tab, 'css=input[id*="verify_mobile"]', timeout=4)
-    if not tel:
-        logger.info('活动汪失败：未找到验证手机号输入框'); return None
-    tel.input(phone)
+    login = _find(tab, 'css=.is_login.menu_right_item', timeout=5)
+    if not login:
+        logger.info('活动汪失败：未找到右上角登录入口'); return None
+    _click(login)
+    time.sleep(2)
+    sms = _find(tab, 'text=手机短信登录', timeout=5)
+    if not sms:
+        logger.info('活动汪失败：未找到手机短信登录入口'); return None
+    _click(sms)
+    time.sleep(2)
+
+    # 只填当前可见的手机号输入框（.regist_cont 那组），readonly 需先移除
+    fill_js = r"""
+    const dlg = document.querySelector('.login_regist_dialog');
+    if (!dlg) return false;
+    const vis = e => { let q=e; while(q && q!==dlg){ const c=getComputedStyle(q),r=q.getBoundingClientRect(); if(c.display==='none'||c.visibility==='hidden'||r.width===0) return false; q=q.parentElement; } return true; };
+    const inp = [...dlg.querySelectorAll('input')].find(e => vis(e) && (e.getAttribute('placeholder')||'').indexOf('手机号')>=0);
+    if (!inp) return false;
+    inp.removeAttribute('readonly'); inp.focus();
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(inp, arguments[0]);
+    inp.dispatchEvent(new Event('input', {bubbles:true}));
+    inp.dispatchEvent(new Event('change', {bubbles:true}));
+    inp.blur();
+    return inp.value;
+    """
+    try:
+        filled = tab.run_js(fill_js, phone)
+    except Exception as ex:
+        logger.info(f'活动汪失败：填手机号异常 {type(ex).__name__}: {ex}'); return None
+    if not filled:
+        logger.info('活动汪失败：未找到可见的手机号输入框'); return None
     if dry_run:
         logger.info('活动汪 dry-run 通过'); return None
-    # 找可见的获取验证码
+
+    # 可见且已启用的「获取验证码」按钮；填号后按钮才会从 disabled 解锁
+    click_js = r"""
+    const dlg = document.querySelector('.login_regist_dialog');
+    if (!dlg) return false;
+    const vis = e => { let q=e; while(q && q!==dlg){ const c=getComputedStyle(q),r=q.getBoundingClientRect(); if(c.display==='none'||c.visibility==='hidden'||r.width===0) return false; q=q.parentElement; } return true; };
+    const btn = [...dlg.querySelectorAll('button.code_btns')].find(e => vis(e) && !e.disabled);
+    if (!btn) return false;
+    btn.click(); return true;
+    """
+    tab.listen.start(targets='getRegistMobileVerify')
+    pkt = None
     try:
-        sends = tab.eles('text=获取验证码', timeout=2)
-        btn = None
-        for e in sends:
-            try:
-                if e.rect['width'] > 0:
-                    btn = e; break
-            except Exception:
-                continue
-        if not btn:
-            logger.info('活动汪失败：未找到可见的获取验证码按钮'); return None
-        tab.listen.start()
-        _click(btn)
-        pkt = tab.listen.wait(timeout=12)
+        if not tab.run_js(click_js):
+            logger.info('活动汪失败：未找到可用的获取验证码按钮'); return None
+        time.sleep(2)
+        # 本地/风控出口 IP 会弹阿里云滑块；云端出口通常不弹
+        if tab.ele('#aliyunCaptcha-img', timeout=2):
+            if not (solve_slider and HAS_CV2):
+                logger.info('活动汪失败：弹出滑块但缺 cv2/numpy 依赖'); return None
+            if not solve_slider(tab, bg_sel='#aliyunCaptcha-img',
+                                handle_sel='.slider-move',
+                                captcha_sel='.aliyun-captcha',
+                                attempts=2):
+                logger.info('活动汪失败：阿里云滑块未通过'); return None
+        pkt = tab.listen.wait(timeout=20)
     except Exception as ex:
-        logger.info(f'活动汪失败：{type(ex).__name__}: {ex}'); pkt = None
+        logger.info(f'活动汪失败：{type(ex).__name__}: {ex}')
     finally:
         try: tab.listen.stop()
         except Exception: pass
     if not pkt:
-        logger.info('活动汪失败：未抓到响应'); return None
-    try: body = pkt.response.body
-    except Exception: body = None
+        logger.info('活动汪失败：未抓到发码响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        logger.info('活动汪失败：响应体读取失败'); return None
     logger.info(f'----活动汪{mask_phone(phone)}----：{body}')
     return body
 
