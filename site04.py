@@ -235,44 +235,48 @@ def aihaoji(tab, browser, phone, dry_run=True):
     return None
 
 def wanxing(tab, browser, phone, dry_run=True):
-    """万兴喵影：登录后找验证码入口 -> accounts.wondershare.cn/api/v3/mobile/captcha"""
-    tab.get('https://miao.wondershare.cn/?ref=pidoutv.com')
-    time.sleep(3)
-    entry = tab.ele('text=登录', timeout=8)
-    if not entry:
-        logger.info('万兴失败：未找到登录入口'); return None
-    try:
-        entry.click()
-    except Exception:
-        entry.click(by_js=True)
-    time.sleep(2)
-    for sel in ('text=注册', 'text=验证码登录', 'text=立即注册'):
-        e = tab.ele(sel, timeout=2)
-        if e:
-            try: e.click()
-            except Exception: pass
-            time.sleep(1)
-            break
-    tel = None
-    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
-        tel = tab.ele(sel, timeout=3)
-        if tel:
-            break
+    """万兴喵影：账号中心登录页 -> 验证码登录 -> 勾协议 -> 发送验证码。
+    登录页 accounts.wondershare.cn/web/login_cn 默认就是「验证码登录」。
+    发码前会过腾讯防水墙（appid 194252129），正常环境是无感验证自动通过；
+    云端出口 IP 若被判风险则会弹拼图，届时拿不到 mobile/captcha 响应。"""
+    tab.get('https://accounts.wondershare.cn/web/login_cn')
+    time.sleep(4)
+
+    tel = tab.ele('css=input[name="mobile"]', timeout=10)
+    if not tel:
+        tab.get('https://accounts.wondershare.cn/')
+        time.sleep(4)
+        tel = tab.ele('css=input[name="mobile"]', timeout=8)
     if not tel:
         logger.info('万兴失败：未找到手机号输入框'); return None
+    tel.click()
+    time.sleep(0.3)
     tel.input(phone)
+    time.sleep(0.6)
+
+    # 勾选「我已阅读并同意…」：图标容器是 .checkou-box-container（站点自身拼写）
+    box = tab.ele('css=.el-form-item.policy-select .checkou-box-container .icon-width', timeout=4)
+    if not box:
+        box = tab.ele('css=.el-form-item.policy-select .checkou-box-container', timeout=2)
+    if box:
+        try:
+            box.click()
+        except Exception:
+            box.click(by_js=True)
+        time.sleep(0.8)
+    if not tab.run_js("return !!document.querySelector('.icon-svg_checkout-on')"):
+        logger.info('万兴失败：用户协议未勾选'); return None
+
     if dry_run:
         logger.info('万兴 dry-run 通过'); return None
 
-    tab.listen.start(targets='https://accounts.wondershare.cn/api/v3/mobile/captcha')
+    tab.listen.start(targets='api/v3/mobile/captcha')
     try:
-        btn = tab.ele('text=获取验证码', timeout=4)
+        btn = tab.ele('xpath=//span[normalize-space(text())="发送验证码"]', timeout=5)
         if not btn:
-            btn = tab.ele('text=发送验证码', timeout=3)
-        if not btn:
-            logger.info('万兴失败：未找到获取验证码按钮'); return None
+            logger.info('万兴失败：未找到发送验证码按钮'); return None
         btn.click()
-        pkt = tab.listen.wait(timeout=12)
+        pkt = tab.listen.wait(timeout=18)
     except Exception as e:
         logger.info(f'万兴失败：{type(e).__name__}: {e}')
         pkt = None
