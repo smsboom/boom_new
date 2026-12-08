@@ -87,12 +87,25 @@ def dcbbs(tab, browser, phone, dry_run=True):
 
 
 def talkfun(tab, browser, phone, dry_run=True):
-    """53 欢拓云：注册表单在 iframe console2.talk-fun.com/reg?viewEventId=36，
-    填 #phone + #captcha(图形验证码) -> 获取验证码 -> POST /sms/send。
-    图形验证码需人工识别，自动化在云端通常失败。"""
+    """53 欢拓云：注册 iframe console2.talk-fun.com/reg?viewEventId=36 默认 display:none，
+    必须 JS 强制显示否则 img 截图 NoRectError。填写 #phone，用 ddddocr 识别
+    img[src*="/img/captcha/show"] 文字验证码填入 #captcha，点「获取验证码」，
+    监听 POST /sms/send/captcha -> {'code':0,'msg':'OK'}。
+    参考用户提供的海尔验证码 OCR 代码，失败自动点图片刷新，最多 5 次。"""
+    try:
+        import ddddocr
+    except ImportError:
+        logger.info('欢拓云失败：缺少 ddddocr 依赖'); return None
     tab.get('https://www.talk-fun.com/', timeout=25)
     time.sleep(3)
-    iframe = _find(tab, 'css=iframe[src*="reg?viewEventId"]', timeout=6)
+    # iframe 默认 display:none，JS 强制显示并给足尺寸
+    try:
+        tab.run_js("""const e=document.querySelector('#register')||document.querySelector('iframe[src*="reg?viewEventId"]');
+if(e){e.style.display='block';e.style.width='1000px';e.style.height='800px'}""")
+    except Exception:
+        pass
+    time.sleep(1)
+    iframe = _find(tab, '#register', 'css=iframe[src*="reg?viewEventId"]', timeout=5)
     if not iframe:
         logger.info('欢拓云失败：未找到注册 iframe'); return None
     try:
@@ -102,24 +115,65 @@ def talkfun(tab, browser, phone, dry_run=True):
         tel.input(phone)
         if dry_run:
             logger.info('欢拓云 dry-run 通过'); return None
-        cap = iframe.ele('#captcha', timeout=2)
-        if cap:
-            cap.input('aaaa')  # 图形验证码，云端多半不通过
-        tab.listen.start(targets='/sms/send')
-        try:
-            send = iframe.ele('text=获取验证码', timeout=2) or iframe.ele('text=发送验证码', timeout=2)
-            if not send:
-                logger.info('欢拓云失败：未找到获取验证码按钮'); return None
-            send.click(by_js=True)
-            pkt = tab.listen.wait(timeout=12)
-        finally:
-            tab.listen.stop()
-        if not pkt:
-            logger.info('欢拓云失败：未抓到响应'); return None
-        try: body = pkt.response.body
-        except Exception: body = None
-        logger.info(f'----欢拓云{mask_phone(phone)}----：{body}')
-        return body
+        ocr = ddddocr.DdddOcr(show_ad=False)
+        ocr.set_ranges(3)
+        shot = 'talkfun_cap.png'
+        last_body = None
+        for attempt in range(5):
+            img = iframe.ele('css=img[src*="/img/captcha/show"]', timeout=3)
+            if not img:
+                logger.info('欢拓云失败：未找到验证码图片'); return None
+            try:
+                img.get_screenshot(path=shot)
+                with open(shot, 'rb') as f:
+                    raw = ocr.classification(f.read(), probability=True)
+                code = ''.join(raw['charsets'][i.index(max(i))] for i in raw['probability'])
+            except Exception as ex:
+                logger.info(f'欢拓云 OCR 失败：{type(ex).__name__}: {ex}'); return None
+            finally:
+                try:
+                    import os
+                    if os.path.exists(shot): os.remove(shot)
+                except Exception:
+                    pass
+            cap = iframe.ele('#captcha', timeout=2)
+            if not cap:
+                logger.info('欢拓云失败：未找到验证码输入框'); return None
+            cap.clear(); cap.input(code)
+            tab.listen.start(targets='/sms/send')
+            try:
+                send = iframe.ele('text=获取验证码', timeout=2) or iframe.ele('text=发送验证码', timeout=2)
+                if not send:
+                    logger.info('欢拓云失败：未找到获取验证码按钮'); return None
+                send.click()
+                pkt = tab.listen.wait(timeout=10)
+            except Exception as ex:
+                logger.info(f'欢拓云点击失败：{type(ex).__name__}: {ex}'); pkt = None
+            finally:
+                try: tab.listen.stop()
+                except Exception: pass
+            if not pkt:
+                logger.info(f'欢拓云第{attempt+1}次未抓到响应'); continue
+            try:
+                last_body = pkt.response.body
+            except Exception:
+                continue
+            logger.info(f'----欢拓云{mask_phone(phone)}----：{last_body}')
+            # 成功标志：code:0/OK 或倒计时已启动
+            if isinstance(last_body, dict) and last_body.get('code') == 0:
+                return last_body
+            body_text = ''
+            try: body_text = iframe.ele('tag=body').text
+            except Exception: pass
+            if '验证码已发送' in body_text or 'S' in body_text and '未收到' in body_text:
+                return last_body
+            # 失败：点验证码图片刷新，重试
+            try:
+                img.click(); time.sleep(1)
+            except Exception:
+                pass
+        logger.info('欢拓云失败：5 次验证码均未通过')
+        return last_body
     except Exception as ex:
         logger.info(f'欢拓云失败：{type(ex).__name__}: {ex}'); return None
 
