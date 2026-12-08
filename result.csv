@@ -238,3 +238,4 @@
 2026-12-08 21:39:41,****5544,souyun,✅ 成功,11.79,{'status': 'ok'}
 2026-12-08 21:39:41,****5544,sdoc,❌ 失败,19.15,未拿到响应或站点返回失败
 2026-12-08 22:03:56,****5544,latexlive,✅ 成功,23.95,"{'RequestId': '6BDA17FE-8138-4BBE-92EF-B151775E9E7C', 'Message': 'success', 'HttpStatusCode': 200, 'Code': 'Success', 'Success': True, 'Result': {'securityToken': '6oOo7e72nA61uVLiZVKiLTyGwIvejUMrgm28"
+2026-12-08 22:29:15,****5544,jiuma,✅ 成功,18.72,"{'code': 200, 'message': '发送成功', 'data': True}"
