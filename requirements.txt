@@ -2,4 +2,4 @@ DrissionPage
 requests
 opencv-python
 numpy
-ddddocr
+ddddocr==1.5.5
