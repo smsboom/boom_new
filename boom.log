@@ -1249,3 +1249,9 @@
 2026-12-08 13:33:31,061 - INFO - wanxing 成功
 2026-12-08 13:33:32,085 - INFO - 结果文件：result.csv
 2026-12-08 13:33:32,302 - INFO - README 站点成功率已更新（40 个站点）
+
+========== RUN START 2026-12-08 13:39:33 ==========
+2026-12-08 13:40:56,629 - INFO - ----九游****5585----：{'api': 'mtop.ieu.member.passport.login.sendsmscode', 'data': {'code': 'SUCCESS', 'data': {'localIdRegister': False, 'passportIdRegister': False, 'recommendedFingerprint': False}, 'msg': 'success'}, 'ret': ['SUCCESS::调用成功'], 'traceId': '215048b017967084551515378e18be', 'v': '1.0'}
+2026-12-08 13:40:56,629 - INFO - jiuyou 成功
+2026-12-08 13:40:57,631 - INFO - 结果文件：result.csv
+2026-12-08 13:40:57,813 - INFO - README 站点成功率已更新（40 个站点）
