@@ -344,53 +344,69 @@ def jiuyou(tab, browser, phone, dry_run=True):
 
 
 def youtang(tab, browser, phone, dry_run=True):
-    """右糖：首页登录 -> 短信登录 -> aw.aoscdn.com/.../captcha"""
+    """右糖：首页登录 -> 关停告知弹窗/ Cookie -> 「使用其他方式登录」-> 手机号 -> 获取验证码。
+    新版默认弹窗只有微信扫码，必须先点「使用其他方式登录」才出现手机号表单。"""
     tab.get('https://lightmv.cn/')
-    time.sleep(3)
-    entry = tab.ele('text=登录', timeout=8)
+    time.sleep(4)
+
+    # 首页有「服务关停告知」弹窗和 Cookie 提示，不关掉会挡住登录按钮
+    tab.run_js("""
+    (() => {
+      const close = document.querySelector('.lightmv-shutdown-notice-dialog [class*=close]');
+      if (close) close.click();
+      const accept = Array.from(document.querySelectorAll('button')).find(x => {
+        const t = (x.innerText || '').trim();
+        const r = x.getBoundingClientRect();
+        return r.width > 0 && (t === '全部接受' || t === '同意');
+      });
+      if (accept) accept.click();
+    })()
+    """)
+    time.sleep(1)
+
+    entry = tab.ele('css=button.login-btn', timeout=8)
     if not entry:
-        logger.info('右糖失败：未找到登录入口'); return None
-    try:
-        entry.click()
-    except Exception:
-        entry.click(by_js=True)
+        logger.info('右糖失败：未找到登录按钮'); return None
+    entry.click()
     time.sleep(2)
-    sms = tab.ele('text=验证码登录', timeout=4)
-    if sms:
-        sms.click()
-        time.sleep(1)
-    tel = None
-    for sel in ('css=input[placeholder*="手机"]', 'css=input[type=tel]'):
-        tel = tab.ele(sel, timeout=4)
-        if tel:
-            break
+
+    # 微信扫码弹窗 -> 切到手机号/验证码
+    sw = tab.ele('css=.lightmv-account__login-switch', timeout=5)
+    if sw:
+        sw.click()
+        time.sleep(2)
+
+    tel = tab.ele('css=input[placeholder="手机号/邮箱"]', timeout=6)
     if not tel:
         logger.info('右糖失败：未找到手机号输入框'); return None
+    tel.click()
+    time.sleep(0.3)
     tel.input(phone)
+    time.sleep(0.5)
     if dry_run:
         logger.info('右糖 dry-run 通过'); return None
 
-    tab.listen.start()
+    tab.listen.start(targets='aw.aoscdn.com')
     try:
-        btn = tab.ele('text=获取验证码', timeout=5)
-        if not btn:
-            btn = tab.ele('text=发送验证码', timeout=3)
+        btn = tab.ele('css=button.send-btn', timeout=5)
         if not btn:
             logger.info('右糖失败：未找到获取验证码按钮'); return None
         btn.click()
-        for p in tab.listen.steps(timeout=8, gap=1):
-            url = str(getattr(p, 'url', ''))
-            if any(k in url.lower() for k in ('captcha', 'sms', 'code', 'send')):
-                try:
-                    body = p.response.body
-                except Exception:
-                    continue
-                logger.info(f'----右糖{mask_phone(phone)}----：{body}')
-                return body
+        pkt = tab.listen.wait(timeout=18)
     except Exception as e:
         logger.info(f'右糖失败：{type(e).__name__}: {e}')
+        pkt = None
     finally:
         tab.listen.stop()
+
+    body = _read_body(pkt, '右糖', phone)
+    if not body:
+        return None
+    if isinstance(body, dict):
+        if body.get('status') != 200 and 'success' not in str(body.get('message', '')).lower():
+            logger.info('右糖失败：发码接口未返回成功')
+            return None
+    return body
     logger.info('右糖失败：未拿到短信接口响应')
     return None
 
