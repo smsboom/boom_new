@@ -285,37 +285,62 @@ def wanxing(tab, browser, phone, dry_run=True):
     return _read_body(pkt, '万兴', phone)
 
 def jiuyou(tab, browser, phone, dry_run=True):
-    """九游：登录页填手机号 -> 点发送后用倒计时判断"""
+    """九游：登录页短信登录 -> 获取验证码 -> 弹协议点「同意」才真正发码。
+    成功判据看 sendsmscode 接口返回的 SUCCESS，不再靠倒计时文案（会误判）。"""
     tab.get('https://member.9game.cn/pages/login/pc?bizId=jiuyou&appCode=JIUYOU_PC')
-    time.sleep(2)
-    tel = tab.ele(
-        'css=#root > div > div > div > div.PCLogin--tabContent--OPAtdA0 > div > div.mt-input.mt-input--small.mt-input--normal.components--phoneInput--neZeX9j > div.mt-input-textinput-wrapper > input',
-        timeout=8)
+    time.sleep(3)
+
+    tel = tab.ele('css=input[placeholder="请输入手机号"]', timeout=8)
     if not tel:
         logger.info('九游失败：未找到手机号输入框'); return None
+    tel.click()
+    time.sleep(0.3)
     tel.input(phone)
+    time.sleep(0.5)
     if dry_run:
         logger.info('九游 dry-run 通过'); return None
 
-    countdown = tab.ele(
-        'css=#root > div > div > div > div.PCLogin--tabContent--OPAtdA0 > div > div.mt-input.mt-input--small.mt-input--normal.components--passwordInput--uDpxs0v > div.mt-input-items.mt-input-items--small > div > div',
-        timeout=6)
-    if not countdown:
-        logger.info('九游失败：未找到倒计时元素'); return None
-    countdown.click()
-    confirm = tab.ele(
-        'css=#root > div.rax-view-v2.Dialog--container--B0AyOJy > div.rax-view-v2.Dialog--dialog--Cb2PY8K > div.rax-view-v2.Dialog--dialog-footer--q6z0Z26 > div.rax-view-v2.Dialog--dialog-right-btn--iakKbwy',
-        timeout=6)
-    if confirm:
-        confirm.click()
-    time.sleep(3)
-    txt = countdown.text or ''
-    logger.info(f'----九游{mask_phone(phone)}----：验证码剩余时间{txt}')
-    valid = any(c.isdigit() for c in txt) or '重新发送' in txt or '秒' in txt
-    if not valid:
-        logger.info('九游失败：倒计时文案不是有效倒计时')
+    tab.listen.start(targets='sendsmscode')
+    try:
+        btn = tab.ele('xpath=//div[normalize-space(text())="获取验证码"]', timeout=6)
+        if not btn:
+            logger.info('九游失败：未找到获取验证码按钮'); return None
+        btn.click()
+        time.sleep(1)
+
+        # 第一次点会弹「服务协议及隐私保护」，必须点「同意」才发短信
+        agree = tab.ele('xpath=//div[normalize-space(text())="同意"]', timeout=4)
+        if agree:
+            try:
+                agree.click()
+            except Exception:
+                tab.run_js("""
+                const e=Array.from(document.querySelectorAll('div')).find(x=>(x.innerText||'').trim()==='同意');
+                if(e)e.click();
+                """)
+        else:
+            # 已经同意过则不会再弹窗，补点一次获取验证码
+            btn2 = tab.ele('xpath=//div[normalize-space(text())="获取验证码"]', timeout=3)
+            if btn2:
+                btn2.click()
+
+        pkt = tab.listen.wait(timeout=18)
+    except Exception as e:
+        logger.info(f'九游失败：{type(e).__name__}: {e}')
+        pkt = None
+    finally:
+        tab.listen.stop()
+
+    body = _read_body(pkt, '九游', phone)
+    if not body:
         return None
-    return {'site': '九游', 'countdown': txt}
+    # 注意 ret 里的 'SUCCESS::调用成功' 只表示 API 通了，真正结果在 data.code；
+    # 频控时 data.code 会是 SEND_SMS_CODE_EXCEED_INTERVAL，不能算成功。
+    code = body.get('data', {}).get('code') if isinstance(body, dict) else None
+    if code != 'SUCCESS':
+        logger.info(f'九游失败：发码接口返回 {code}')
+        return None
+    return body
 
 
 def youtang(tab, browser, phone, dry_run=True):
