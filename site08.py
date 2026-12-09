@@ -198,7 +198,6 @@ def _solve_math(tab, img, cap, btn, site, phone, target, *, timeout=12, attempts
         except Exception:
             raw = _img_bytes(tab, img)
         val = _ocr_math(raw)
-        logger.info(f'[DIAG] {site} math识别={val!r} rawlen={len(raw) if raw else 0}')
         if not val:
             continue
         try:
