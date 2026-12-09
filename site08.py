@@ -198,6 +198,7 @@ def _solve_math(tab, img, cap, btn, site, phone, target, *, timeout=12, attempts
         except Exception:
             raw = _img_bytes(tab, img)
         val = _ocr_math(raw)
+        logger.info(f'[DIAG] {site} math识别={val!r} rawlen={len(raw) if raw else 0}')
         if not val:
             continue
         try:
@@ -244,7 +245,7 @@ def renrendoc(tab, browser, phone, dry_run=True):
         logger.info('人人文库 dry-run 通过'); return None
     # 验证码是算术题（如 16+3=），ddddocr 默认 ranges 读算式后计算结果；失败点图刷新重试
     return _solve_math(tab, img, cap, btn, '人人文库', phone, 'sendCode.html',
-                       timeout=10, attempts=5,
+                       timeout=10, attempts=10,
                        ok=lambda b: 'code' in str(b).lower() and ('200' in str(b) or '成功' in str(b)))
 
 
@@ -312,8 +313,10 @@ def lifevc(tab, browser, phone, dry_run=True):
         logger.info('丽芙家居失败：未找到验证码/发送按钮'); return None
     if dry_run:
         logger.info('丽芙家居 dry-run 通过'); return None
+    # 站点封禁网页注册（恒 Status:2 请下载APP），快速尝试 2 次即可，不判定为成功
     return _solve_char(tab, img, cap, btn, '丽芙家居', phone, 'SendRegisterSmsVerifyCode',
-                       ranges=6, timeout=12, attempts=5)
+                       ranges=6, timeout=12, attempts=2,
+                       ok=lambda b: 'Status' not in str(b) and '服务器繁忙' not in str(b))
 
 
 def qyer(tab, browser, phone, dry_run=True):
