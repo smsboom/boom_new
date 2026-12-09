@@ -3,12 +3,17 @@
 2026-12-09 本地无头浏览器逐站探查后重写：能定位真实接口的按真实链路发码，
 验证码/滑块风控站点保留结构并做容错，日志说明原因。"""
 import time
+import re
 import requests
 from common import logger, mask_phone
 try:
     import ddddocr
 except Exception:
     ddddocr = None
+try:
+    from captcha import solve_slider, HAS_CV2
+except Exception:
+    solve_slider, HAS_CV2 = None, False
 
 
 def _find(tab, *sels, timeout=5):
@@ -122,6 +127,97 @@ def _img_bytes(tab, img_el):
         return None
 
 
+def _ocr_math(raw):
+    """识别算术式验证码（如 16+3 / 25-4），返回计算结果字符串；失败返回 ''。
+    renrendoc 用：ddddocr 默认 ranges 能读出 '+'/'-'，set_ranges(6) 反而读成 x/t。"""
+    if not raw or not ddddocr:
+        return ''
+    try:
+        o = ddddocr.DdddOcr(show_ad=False)
+        expr = o.classification(raw)
+        expr = str(expr).replace('x', '+').replace('X', '+').replace('t', '+').replace('T', '+').replace('×', '+').replace('－', '-')
+        expr = re.sub(r'[^0-9+\-*/]', '', expr)
+        if expr and re.match(r'^\d', expr) and re.search(r'\d$', expr):
+            return str(int(eval(expr)))
+    except Exception:
+        pass
+    return ''
+
+
+def _refresh_cap(img):
+    """a8 框架：点验证码图刷新换一张，等待加载。"""
+    if not img:
+        return
+    try:
+        img.click()
+    except Exception:
+        try:
+            img.click(by_js=True)
+        except Exception:
+            return
+    time.sleep(1)
+
+
+def _solve_char(tab, img, cap, btn, site, phone, target, *, ranges=6,
+                timeout=12, attempts=5, ok=None, img_bytes=None, btn_js=False):
+    """a8 通用字符验证码框架：点图刷新 -> 取图 -> OCR -> 填入 -> 点发送 -> 监听，
+    失败重试若干次。返回成功响应 body 或 None。"""
+    clicker = (lambda: btn.click(by_js=True)) if btn_js else (lambda: _click(btn))
+    for _ in range(attempts):
+        _refresh_cap(img)
+        raw = img_bytes() if img_bytes else (_img_bytes(tab, img) if img else None)
+        code = _ocr(raw, ranges) if raw else ''
+        if not code:
+            continue
+        try:
+            cap.clear()
+        except Exception:
+            pass
+        cap.input(code)
+        body = _send(tab, site, phone, target, clicker, timeout=timeout)
+        if body:
+            if ok is None:
+                return body
+            try:
+                if ok(body):
+                    return body
+            except Exception:
+                pass
+    return None
+
+
+def _solve_math(tab, img, cap, btn, site, phone, target, *, timeout=12, attempts=5, ok=None):
+    """a8 算术验证码框架（renrendoc）：点图刷新 -> 截图 -> 读算式算结果 -> 填入 -> 点发送 -> 监听。"""
+    for _ in range(attempts):
+        _refresh_cap(img)
+        # 重新取元素引用：点图刷新后验证码 DOM 可能重建
+        img = _find(tab, '#captcha', timeout=3) or img
+        try:
+            path = img.get_screenshot(name='_cap.png')
+            raw = open(path, 'rb').read() if isinstance(path, str) else open('_cap.png', 'rb').read()
+        except Exception:
+            raw = _img_bytes(tab, img)
+        val = _ocr_math(raw)
+        if not val:
+            continue
+        try:
+            cap.clear()
+        except Exception:
+            pass
+        cap.input(val)
+        # renrendoc 发送按钮 must by_js（普通点击被前端拦截）
+        body = _send(tab, site, phone, target, lambda: btn.click(by_js=True), timeout=timeout)
+        if body:
+            if ok is None:
+                return body
+            try:
+                if ok(body):
+                    return body
+            except Exception:
+                pass
+    return None
+
+
 def renrendoc(tab, browser, phone, dry_run=True):
     """71 人人文库：注册页 #Content_txtMobile -> 图形验证码 #captcha/#Content_PicCode
     -> 点 #spansend，接口 sendCode.html 返回 code:200 成功。图形验证码命中率低。"""
@@ -131,6 +227,14 @@ def renrendoc(tab, browser, phone, dry_run=True):
     if not tel:
         logger.info('人人文库失败：未找到手机号输入框'); return None
     tel.input(phone)
+    # 先点一次发送按钮激活验证码（用户 a8 参考代码的关键前置步骤）
+    try:
+        btn_first = _find(tab, '#spansend', timeout=3)
+        if btn_first:
+            btn_first.click()
+            time.sleep(1)
+    except Exception:
+        pass
     img = _find(tab, '#captcha', timeout=4)
     cap = _find(tab, '#Content_PicCode', timeout=4)
     btn = _find(tab, '#spansend', timeout=4)
@@ -138,30 +242,10 @@ def renrendoc(tab, browser, phone, dry_run=True):
         logger.info('人人文库失败：未找到验证码/发送按钮'); return None
     if dry_run:
         logger.info('人人文库 dry-run 通过'); return None
-    # 图形验证码命中率低，图文独立 URL 直取 + 最多 4 次重试
-    for attempt in range(4):
-        raw = _img_bytes(tab, img)
-        code = _ocr(raw, 6) if raw else ''
-        if not code:
-            logger.info(f'人人文库第{attempt+1}次验证码识别为空'); continue
-        cap.input(code)
-        body = _send(tab, '人人文库', phone, 'sendCode.html', lambda: _click(btn), timeout=10)
-        if body and ('code' in str(body).lower() or '成功' in str(body)):
-            try:
-                import json
-                d = json.loads(str(body).replace("'", '"')) if str(body).strip().startswith(('{', '[')) else {}
-                if d.get('code') == 200 or '成功' in str(body):
-                    return body
-            except Exception:
-                if '成功' in str(body):
-                    return body
-        # 刷新验证码图（点图片换一张）
-        try:
-            _click(img)
-            time.sleep(1)
-        except Exception:
-            pass
-    return None
+    # 验证码是算术题（如 16+3=），ddddocr 默认 ranges 读算式后计算结果；失败点图刷新重试
+    return _solve_math(tab, img, cap, btn, '人人文库', phone, 'sendCode.html',
+                       timeout=10, attempts=5,
+                       ok=lambda b: 'code' in str(b).lower() and ('200' in str(b) or '成功' in str(b)))
 
 
 def gapc(tab, browser, phone, dry_run=True):
@@ -228,11 +312,8 @@ def lifevc(tab, browser, phone, dry_run=True):
         logger.info('丽芙家居失败：未找到验证码/发送按钮'); return None
     if dry_run:
         logger.info('丽芙家居 dry-run 通过'); return None
-    code = _ocr(img, 6)
-    if not code:
-        logger.info('丽芙家居失败：验证码识别为空'); return None
-    cap.input(code)
-    return _send(tab, '丽芙家居', phone, 'SendRegisterSmsVerifyCode', lambda: _click(btn), timeout=12)
+    return _solve_char(tab, img, cap, btn, '丽芙家居', phone, 'SendRegisterSmsVerifyCode',
+                       ranges=6, timeout=12, attempts=5)
 
 
 def qyer(tab, browser, phone, dry_run=True):
@@ -270,20 +351,21 @@ def haier(tab, browser, phone, dry_run=True):
     btn = _find(tab, 'text=获取验证码', timeout=4)
     if dry_run:
         logger.info('海尔 dry-run 通过'); return None
-    if cap:
+    img = _find(tab, 'css=#code img', timeout=4)
+    if not cap or not img:
+        logger.info('海尔失败：未找到验证码/输入框'); return None
+    import base64
+    def haier_img_bytes():
         try:
-            import base64
-            img = _find(tab, 'css=#code img', timeout=3)
-            src = img.attr('src') if img else ''
-            raw = base64.b64decode(src.split(',', 1)[1]) if src.startswith('data:image') else (img.get_screenshot() if img else b'')
-            if isinstance(raw, str):
-                raw = open(raw, 'rb').read()
-            code = _ocr(raw, 3)
-            if code:
-                cap.input(code)
-        except Exception as ex:
-            logger.info(f'海尔验证码跳过：{type(ex).__name__}: {ex}')
-    return _send(tab, '海尔', phone, 'sendVerifyCode', lambda: _click(btn), timeout=12)
+            src = img.attr('src') or ''
+            if src.startswith('data:'):
+                return base64.b64decode(src.split(',', 1)[1])
+            raw = img.get_screenshot()
+            return open(raw, 'rb').read() if isinstance(raw, str) else raw
+        except Exception:
+            return None
+    return _solve_char(tab, img, cap, btn, '海尔', phone, 'sendVerifyCode',
+                       ranges=3, timeout=12, attempts=5, img_bytes=haier_img_bytes, btn_js=True)
 
 
 def abiz(tab, browser, phone, dry_run=True):
@@ -300,7 +382,36 @@ def abiz(tab, browser, phone, dry_run=True):
         logger.info('百卓 dry-run 通过'); return None
     if not btn:
         logger.info('百卓失败：未找到发送按钮'); return None
-    return _send(tab, '百卓', phone, 'sendMobileCodeV2', lambda: _click(btn), timeout=12)
+    tab.listen.start(targets='sendMobileCodeV2')
+    pkt = None
+    try:
+        _click(btn)
+        time.sleep(2)
+        # 百度拼图滑块：背景 fcaptcha-backImg + 竖条拼图 fcaptcha-bock-backImg + 滑块 fcaptcha-verify-move-block
+        if tab.ele('css=.fcaptcha-verify-move-block', timeout=3):
+            if not (solve_slider and HAS_CV2):
+                logger.info('百卓失败：滑块缺 cv2 依赖'); return None
+            ok = solve_slider(tab, bg_sel='img.fcaptcha-backImg',
+                              handle_sel='.fcaptcha-verify-move-block',
+                              captcha_sel='#fcaptchaDiv', display_w=298,
+                              attempts=3, success_text=('验证成功', '成功'),
+                              btn_text='获取验证码')
+            if not ok:
+                logger.info('百卓失败：百度滑块未通过')
+        pkt = tab.listen.wait(timeout=12)
+    except Exception as ex:
+        logger.info(f'百卓失败：{type(ex).__name__}: {ex}')
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not pkt:
+        logger.info('百卓失败：未抓到响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        return None
+    logger.info(f'----百卓{mask_phone(phone)}----：{body}')
+    return body
 
 
 def guhai(tab, browser, phone, dry_run=True):
@@ -366,19 +477,18 @@ def zol(tab, browser, phone, dry_run=True):
         logger.info('中关村 dry-run 通过'); return None
     if not btn:
         logger.info('中关村失败：未找到发送按钮'); return None
-    # 验证码图是隐藏元素，用页面内 fetch 直取 + 多次重试
-    for attempt in range(4):
-        if cap and img:
-            raw = _img_bytes(tab, img)
-            code = _ocr(raw, 6) if raw else ''
-            if code:
-                cap.input(code)
-        body = _send(tab, '中关村', phone, 'quickSendCodeV2', lambda: _click(btn), timeout=10)
-        if body and ('"info":"ok"' in str(body).replace(' ', '') or '成功' in str(body)):
-            return body
+    # 验证码图是隐藏元素：点图刷新用 JS，取图走页面内 fetch src 转 base64（元素截图会 NoRectError）
+    def zol_img_bytes():
+        src = img.attr('src') if img else ''
+        if not src:
+            return None
+        js = r"""const s=arguments[0];return new Promise(res=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);res(c.toDataURL('image/png').split(',')[1])}catch(e){res('')}};i.onerror=()=>res('');i.src=s;});"""
         try:
-            if img:
-                _click(img); time.sleep(1)
+            import base64
+            b64 = tab.run_js(js, src)
+            return base64.b64decode(b64) if b64 else None
         except Exception:
-            pass
-    return None
+            return None
+    return _solve_char(tab, img, cap, btn, '中关村', phone, 'quickSendCodeV2',
+                       ranges=6, timeout=10, attempts=5, img_bytes=zol_img_bytes, btn_js=True,
+                       ok=lambda b: '"info":"ok"' in str(b).replace(' ', '') or '成功' in str(b))
