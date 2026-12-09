@@ -89,6 +89,39 @@ def _ocr(raw, ranges=0):
         return ''
 
 
+def _img_bytes(tab, img_el):
+    """取验证码图片 bytes：优先页面内 fetch src 转 base64（对隐藏元素有效），
+    失败再退回元素截图。"""
+    if not img_el:
+        return None
+    src = ''
+    try:
+        src = img_el.attr('src') or ''
+    except Exception:
+        pass
+    if src.startswith('data:image'):
+        try:
+            import base64
+            return base64.b64decode(src.split(',', 1)[1])
+        except Exception:
+            pass
+    if src:
+        # 页面内 fetch（同源自动带 cookie），canvas 转 base64
+        js = r"""const s=arguments[0];return new Promise(res=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);res(c.toDataURL('image/png').split(',')[1]);}catch(e){res('')}};i.onerror=()=>res('');i.src=s;});"""
+        try:
+            b64 = tab.run_js(js, src)
+            if b64:
+                import base64
+                return base64.b64decode(b64)
+        except Exception:
+            pass
+    try:
+        raw = img_el.get_screenshot()
+        return open(raw, 'rb').read() if isinstance(raw, str) else raw
+    except Exception:
+        return None
+
+
 def renrendoc(tab, browser, phone, dry_run=True):
     """71 人人文库：注册页 #Content_txtMobile -> 图形验证码 #captcha/#Content_PicCode
     -> 点 #spansend，接口 sendCode.html 返回 code:200 成功。图形验证码命中率低。"""
@@ -105,11 +138,30 @@ def renrendoc(tab, browser, phone, dry_run=True):
         logger.info('人人文库失败：未找到验证码/发送按钮'); return None
     if dry_run:
         logger.info('人人文库 dry-run 通过'); return None
-    code = _ocr(img, 6)
-    if not code:
-        logger.info('人人文库失败：验证码识别为空'); return None
-    cap.input(code)
-    return _send(tab, '人人文库', phone, 'sendCode.html', lambda: _click(btn), timeout=12)
+    # 图形验证码命中率低，图文独立 URL 直取 + 最多 4 次重试
+    for attempt in range(4):
+        raw = _img_bytes(tab, img)
+        code = _ocr(raw, 6) if raw else ''
+        if not code:
+            logger.info(f'人人文库第{attempt+1}次验证码识别为空'); continue
+        cap.input(code)
+        body = _send(tab, '人人文库', phone, 'sendCode.html', lambda: _click(btn), timeout=10)
+        if body and ('code' in str(body).lower() or '成功' in str(body)):
+            try:
+                import json
+                d = json.loads(str(body).replace("'", '"')) if str(body).strip().startswith(('{', '[')) else {}
+                if d.get('code') == 200 or '成功' in str(body):
+                    return body
+            except Exception:
+                if '成功' in str(body):
+                    return body
+        # 刷新验证码图（点图片换一张）
+        try:
+            _click(img)
+            time.sleep(1)
+        except Exception:
+            pass
+    return None
 
 
 def gapc(tab, browser, phone, dry_run=True):
@@ -307,15 +359,26 @@ def zol(tab, browser, phone, dry_run=True):
     if not tel:
         logger.info('中关村失败：未找到手机号输入框'); return None
     tel.input(phone)
-    cap = _find(tab, '#phoneloginpicverifycode', timeout=4)
-    img = _find(tab, '#quickimgverifycode', timeout=4)
+    cap = _find(tab, '#J_verifyCode', '#phoneloginpicverifycode', timeout=4)
+    img = _find(tab, '#verifyCodeImg_reg', '#quickimgverifycode', timeout=4)
     btn = _find(tab, '#get-anicode', timeout=4)
     if dry_run:
         logger.info('中关村 dry-run 通过'); return None
-    if cap and img:
-        code = _ocr(img, 6)
-        if code:
-            cap.input(code)
     if not btn:
         logger.info('中关村失败：未找到发送按钮'); return None
-    return _send(tab, '中关村', phone, 'quickSendCodeV2', lambda: _click(btn), timeout=12)
+    # 验证码图是隐藏元素，用页面内 fetch 直取 + 多次重试
+    for attempt in range(4):
+        if cap and img:
+            raw = _img_bytes(tab, img)
+            code = _ocr(raw, 6) if raw else ''
+            if code:
+                cap.input(code)
+        body = _send(tab, '中关村', phone, 'quickSendCodeV2', lambda: _click(btn), timeout=10)
+        if body and ('"info":"ok"' in str(body).replace(' ', '') or '成功' in str(body)):
+            return body
+        try:
+            if img:
+                _click(img); time.sleep(1)
+        except Exception:
+            pass
+    return None
