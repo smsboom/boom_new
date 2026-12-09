@@ -8,14 +8,16 @@ from site03 import leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, zn
 from site04 import aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow
 from site05 import acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai
 from site06 import jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc
+from site07 import yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
 
-# 按序号排列的完整清单：每 10 个一个文件 site01~site06
+# 按序号排列的完整清单：每 10 个一个文件 site01~site07
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
          doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
          leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz,
          aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow,
          acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
-         jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc]
+         jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc,
+         yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc]
 
 
 def select_tasks(scope):
