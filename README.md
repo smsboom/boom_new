@@ -21,6 +21,7 @@ pip install -r requirements.txt
 | `site04.py` | 站点函数 31-40 |
 | `site05.py` | 站点函数 41-50 |
 | `site06.py` | 站点函数 51-60 |
+| `site07.py` | 站点函数 61-70 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -38,11 +39,12 @@ python main.py 19934565544 --scope 21-30        # 跑第 21 到 30 个
 python main.py 19934565544 --scope 31-40        # 跑第 31 到 40 个
 python main.py 19934565544 --scope 41-50        # 跑第 41 到 50 个
 python main.py 19934565544 --scope 51-60        # 跑第 51 到 60 个
+python main.py 19934565544 --scope 61-70        # 跑第 61 到 70 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 60 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 70 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -163,6 +165,23 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 58 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 0.0%（0/1） |
 | 59 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（1/1） |
 | 60 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 50.0%（1/2） |
+
+### `site07.py`（61-70）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 61 | yiihuu | 翼狐(翼虎) | ✅ iframe 手机号→阿里云滑动条→`POST passport.../js-api.php` | 66.7%（2/3） |
+| 62 | kaola | 考拉 | ❌ 站点 DNS 不通 | 0.0%（0/2） |
+| 63 | heimaohui | 黑猫会 | ✅ `POST /api/userv2/sendCaptcha` → code:0 发送成功 | 100.0%（2/2） |
+| 64 | c3yun | 3C云 | ❌ 干扰线图形验证码，ddddocr 识别不准 | 0.0%（0/3） |
+| 65 | jcloud | 交大云 | ✅ `POST /api/contrib/captcha/` → 脱敏手机号 | 100.0%（2/2） |
+| 66 | bemfa | 巴法云 | ✅ 注册即发码 `POST /v3/regisPhone` → code:0 | 100.0%（2/2） |
+| 67 | youyan3d | 有言 | ✅ 其他登录方式→勾协议→`POST /user/mobile/send_sms_code/` | 50.0%（2/4） |
+| 68 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 100.0%（2/2） |
+| 69 | zuiyouliao | 最有料 | ✅ `POST /sendCode` → 操作成功 | 100.0%（2/2） |
+| 70 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 100.0%（2/2） |
+
+> 注：site07 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48266769877`（手机号尾号 5544）**8/10 成功**。接口确认：`yiihuu` 登录弹窗在 iframe `#J_iframe`（passport.yiihuu.com），`#J_phone` 填号后拖 `#aliyunCaptcha-sliding-slider` 纯滑动条到最右（无拼图背景），点 `span.obtain` 触发 `POST passport.yiihuu.com/js-api.php` → `{'error':0,'msg':'写入成功'}`（用 `tab.actions` 拖动，本地/云端均通过）；`heimaohui` 注册页 `input[placeholder="请输入手机号"]` → `span.sendClass` → `POST api.heimaohui.com/api/userv2/sendCaptcha` → `{'code':0,'msg':'发送成功'}`；`jcloud` `#phone` → `div.btn.send` → `POST /api/contrib/captcha/` 返回脱敏手机号；`bemfa` 点「立即注册」→ 手机注册 tab 填 `#input-21` + 密码 → 点注册，`POST go.bemfa.com/v3/regisPhone` → `{'code':0,'message':'OK'}`（注册即发码）；`youyan3d` 登录页点「其他登录方式」→ 切 tab 后**必须重新勾协议**（Vue 重渲染会重置协议状态，否则点发码按钮无请求）→ 填手机号 → `button.captcha-input__button` → `POST apis.youyan.xyz/user/mobile/send_sms_code/` → `{'error_code':0}`；`qgyyzs` `#Mobile` → `#sendbutton` → JSONP `/SendSmsYzm` → `code:200 发送成功`；`zuiyouliao` `/main/Reg` 填号 → `POST /sendCode` → `{'code':200,'status':True}`（站点反复弹 alert，safe_execute 的 auto_handle_alert 已处理）；`cttamsc` `#register_form_telephone` → 勾协议 → JS 点 `span`「获取验证码」→ `POST /api/sms/sendMsg` → `{'code':100,'message':'成功','success':True}`。`kaola` 站点在本地与云端 DNS 均不通（chrome-error），提前 return；`c3yun` 注册页需图形验证码，图片干扰线极强、ddddocr 多次识别成 `8`/`uzj`/`enab` 均不稳定，`POST /register_phone_send` 恒返回 `{'status':400,'msg':'图形验证码有误'}`，属图形验证码风控，按项目约定不硬攻（截图走内存 bytes，不落盘污染仓库）。失败站点保留结构，日志说明原因。
 
 > 注：site06 来自 2026-12-08 本地无头浏览器逐站探查，接口确认：`dcbbs` `POST /Reg.aspx/GetUserSMSCode`（本地测试号被天级流控，云端真实号有机会）；`pdfjm` `POST /api/tool/sendCodeOther`（本地返回 code:0）；`souyun` `POST infra.sou-yun.cn/api/sms/v2/sendCode` 返回 `{'status':'ok'}` 本地已跑通；`ppt001` 登录按钮在无头环境 rect=0，需 JS click 弹窗；`talkfun` 注册表单在 iframe 且要图形验证码；`meike` 有滑块安全验证。`paikev` ERR_CONNECTION_CLOSED 已提前 return；`jiuma` 站点已恢复（新地址 `https://www.jiuma.com/`），浏览器登录弹窗链路已验证可用但云端跑会挂起（首页大量视频资源加载），改为直调 `POST api-v2.jiuma.com/front/user/sendLoginSmsCode`（JSON body `{"phone":...}`）返回 `{'code':200,'message':'发送成功'}`；form-data/GET 或短时间多次调用会触发 `429 需要图形验证码`，已按失败判定。云端 run `48081781577` **1/1 成功**（18.72s，尾号 5544，返回 `code:200/发送成功`）；此前浏览器链路在云端两次挂起（run 已取消），故改直调接口。云端验证 run `48071906773`（手机号尾号 5544）**3/10 成功**：`dcbbs` 返回 `{'d': 'OK'}`、`pdfjm` 返回 `{'code': 1, 'msg': 'success'}`、`souyun` 返回 `{'status': 'ok'}`。其余 7 个失败：`talkfun` 用 ddddocr OCR 识别验证码（注册 iframe `#register` 默认 `display:none`，必须 JS 强制显示否则截图 NoRectError；`ocr.classification(..., probability=True)` 按概率最大值取字符，失败点图片刷新重试 5 次），`POST console2.talk-fun.com/sms/send/captcha` 返回 `{'code':0,'msg':'OK'}`；**ddddocr 必须固定 1.5.5**（云端 1.6.1 的 `classification(..., probability=True)` 返回字符串且识别不准，5 次全失败），云端 run `48084912687` 1/1 成功（25.01s）；`eventwang` 已修：首页右上角 `span.is_login.menu_right_item` →「手机短信登录」→ 按可见性填 `.regist_cont` 里的手机号 → 点 `button.code_btns` → 弹阿里云滑块用通用 `solve_slider`（`#aliyunCaptcha-img`/`.slider-move`/`.aliyun-captcha`，2 次重试）→ `POST /User/getRegistMobileVerify` 返回 `status_code:1/验证码发送成功`；云端 run `48091044190` 1/1 成功。**注意云端 `listen.start(targets='getRegistMobileVerify')` 会漏包，必须全量监听后按 URL 筛**。ppt001 无头环境触发不了可见发码按钮（弹窗 rect=0、手机号写不进可见 input）；`meike` 滑块安全验证拦截；`sdoc` 已修：先填手机号点「继续」（未注册号码才展开验证码表单；已注册会切成密码登录），勾用户协议后点「发送验证码」；站点是 Meteor 走 DDP WebSocket，HTTP listen 抓不到，CDP 抓帧确认服务端返回 `{"msg":"result","id":"2"}` 无 error 后按钮变「N 秒后可重试」，故用倒计时作为发码成功信号；云端 run `48195608374` 1/1 成功；`paikev` 站点不可用。失败站点保留结构，日志说明原因。
 > 注：site04 状态来自 2026-12-07 云端运行（手机号尾号 5585），最终干净版 run `47825725143` 为 2/10 成功（`dmxm`、`wysz`）。`aippt` 已修复：首页右上角「免费注册」弹窗内点「切换短信验证码登录」，接口 `users/sms/send` 返回 `发送成功`，run `47833501762` 云端 1/1 成功；`aihaoji` 已改为「右上角注册/登录 → 验证码登录 → 阿里云滑块」，缺口定位、拟人拖动均正确，但云端出口 IP 反复被站点判 `10310 验证码选择不正确`，属滑块风控（与 yun88 的 WAF 同类），代码无法绕过，保留结构记录失败；`wanxing` 已修复：不再走首页改版后的登录弹窗，直接进账号中心 `accounts.wondershare.cn/web/login_cn`（默认「验证码登录」，未注册手机号自动创建账号），填手机号 → 勾协议 → 真实点击「发送验证码」，腾讯防水墙 TCaptcha 云端为无感验证通过，`api/v3/mobile/captcha` 返回 `{'code': 0}`，run `47995106441` 云端 1/1 成功；`youtang` 已修复：首页会弹「服务关停告知」（站点公告 2026-08-31 停服，但发码接口仍可用）和 Cookie 提示，必须先关掉才点得到登录；新版登录弹窗默认只有微信扫码，要再点「使用其他方式登录」才出现手机号表单，按钮文案也从「获取验证码」改成「获取」，发码接口 `aw.aoscdn.com/base/passport/v2/captchas` 返回 `{'status': 200, 'message': 'success'}`，run `48002100710` 云端 1/1 成功；`jiuyou` 已修复：不再是倒计时判定不可靠——点「获取验证码」会先弹「服务协议及隐私保护」，必须点「同意」才真正发码；改监听 `sendsmscode` 接口且**只认 `data.code == 'SUCCESS'`**（`ret` 里的 `SUCCESS::调用成功` 只是 API 通了，频控时 `data.code` 会是 `SEND_SMS_CODE_EXCEED_INTERVAL`），run `47995907592` 云端 1/1 成功；`sina` 接口返回 `need mfa`，属验证挑战，不算短信成功；`hikvision` 项目咨询页云端为空白页；`amishow` 返回 Cloudflare Error 1000（DNS 配置错误）。失败站点保留结构，等页面恢复后再调。
