@@ -253,17 +253,21 @@ def youyan3d(tab, browser, phone, dry_run=True):
     time.sleep(2)
     sw = _find(tab, 'css=button.login-form__switch-mode', timeout=5)
     if sw:
-        try:
-            sw.click(by_js=True)
-        except Exception:
-            _click(sw)
+        _click(sw)  # 先真实点击，失败回退 JS
         time.sleep(2)
+    # 切换后若仍无手机号框，用 JS 强点（云端 4.1.1.4 真实点击有时不切换）
+    if not _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=2):
+        tab.run_js("""const b=document.querySelector('button.login-form__switch-mode');if(b)b.click();""")
+        time.sleep(2)
+    # 点验证码登录 tab（默认可能停在密码登录）
+    tab.run_js("""const e=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='验证码登录');if(e)e.click();""")
+    time.sleep(1)
     # 切 tab 后重新勾协议（Vue 重渲染会重置）
     try:
         tab.run_js("""const e=document.querySelector('input.x-checkbox__input');if(e&&!e.checked)e.click();""")
     except Exception:
         pass
-    tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=5)
+    tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=6)
     if not tel:
         logger.info('有言失败：未找到手机号输入框'); return None
     tel.input(phone)
