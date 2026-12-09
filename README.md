@@ -22,6 +22,7 @@ pip install -r requirements.txt
 | `site05.py` | 站点函数 41-50 |
 | `site06.py` | 站点函数 51-60 |
 | `site07.py` | 站点函数 61-70 |
+| `site08.py` | 站点函数 71-80 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -40,11 +41,12 @@ python main.py 19934565544 --scope 31-40        # 跑第 31 到 40 个
 python main.py 19934565544 --scope 41-50        # 跑第 41 到 50 个
 python main.py 19934565544 --scope 51-60        # 跑第 51 到 60 个
 python main.py 19934565544 --scope 61-70        # 跑第 61 到 70 个
+python main.py 19934565544 --scope 71-80        # 跑第 71 到 80 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 70 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 80 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -180,6 +182,23 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 68 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 100.0%（2/2） |
 | 69 | zuiyouliao | 最有料 | ✅ `POST /sendCode` → 操作成功 | 100.0%（2/2） |
 | 70 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 100.0%（2/2） |
+
+### `site08.py`（71-80）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 71 | renrendoc | 人人文库 | ❌ 图形验证码识别命中率低 | 0.0%（0/3） |
+| 72 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（2/2） |
+| 73 | fanli | 返利网 | ✅ 图形验证码 OCR→JSONP `status:1` | 100.0%（2/2） |
+| 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 0.0%（0/2） |
+| 75 | qyer | 穷游网 | ❌ 网易易盾滑块 | 0.0%（0/2） |
+| 76 | haier | 海尔招聘 | ❌ 图形验证码/base64 图 | 0.0%（0/3） |
+| 77 | abiz | 百卓 ERP | ❌ 百度滑块 fcaptcha | 0.0%（0/2） |
+| 78 | guhai | 股海网 | ❌ 极验滑块 geetest | 0.0%（0/2） |
+| 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 0.0%（0/2） |
+| 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/3） |
+
+> 注：site08 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48312513797`（手机号尾号 5544）**2/10 成功**。这批是历史老站，多数挂验证码/滑块风控，按项目约定不硬攻。`gapc` 走纯接口：`GET /tools/submit_ajax.ashx?action=user_verify_token` 申请 token → `GET ...action=user_verify_smscode&token=...&mobile=...` 返回 `{'status':1,'msg':'手机验证码发送成功！'}`（本地+云端均通过，最稳）；`fanli` 注册页 `#J_reg_tel_number` 填号 → 图形验证码（`#J_reg_img_box img` → `#J_reg_img_code`，ranges=6 OCR）→ `#J_reg_get_ver`，JSONP `({...})` 里 `status:1` 成功，云端 run `48309144047` 命中成功（`{'info':'succes','data':'19934565544','status':1}`）。失败站点：`renrendoc`/`zol` 图形验证码图是隐藏元素，改用页面内 fetch src 转 base64 直取 + 最多 4 次重试，但 ddddocr 识别命中率仍过低（识别成 `186`/`68F5` 等），前端校验拦住不发包；`lifevc` 站点已封禁网页注册（`POST /account/SendRegisterSmsVerifyCode` 恒返回 `Status:2 服务器繁忙，请下载APP注册`）；`qyer` 新版注册页挂网易易盾滑块（`c.dun.163.com`/necaptcha），按钮变倒计时只是前端表现并非真发码；`haier` 图片验证码是 base64 data URI、`abiz` 百度滑块 fcaptcha、`guhai` 极验滑块 geetest、`todesk` 站点不可达需忽略证书且带 vue-slider 滑块——均为滑块风控。失败站点保留结构，日志说明原因。
 
 > 注：site07 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48266769877`（手机号尾号 5544）**8/10 成功**。接口确认：`yiihuu` 登录弹窗在 iframe `#J_iframe`（passport.yiihuu.com），`#J_phone` 填号后拖 `#aliyunCaptcha-sliding-slider` 纯滑动条到最右（无拼图背景），点 `span.obtain` 触发 `POST passport.yiihuu.com/js-api.php` → `{'error':0,'msg':'写入成功'}`（用 `tab.actions` 拖动，本地/云端均通过）；`heimaohui` 注册页 `input[placeholder="请输入手机号"]` → `span.sendClass` → `POST api.heimaohui.com/api/userv2/sendCaptcha` → `{'code':0,'msg':'发送成功'}`；`jcloud` `#phone` → `div.btn.send` → `POST /api/contrib/captcha/` 返回脱敏手机号；`bemfa` 点「立即注册」→ 手机注册 tab 填 `#input-21` + 密码 → 点注册，`POST go.bemfa.com/v3/regisPhone` → `{'code':0,'message':'OK'}`（注册即发码）；`youyan3d` 登录页点「其他登录方式」→ 切 tab 后**必须重新勾协议**（Vue 重渲染会重置协议状态，否则点发码按钮无请求）→ 填手机号 → `button.captcha-input__button` → `POST apis.youyan.xyz/user/mobile/send_sms_code/` → `{'error_code':0}`；`qgyyzs` `#Mobile` → `#sendbutton` → JSONP `/SendSmsYzm` → `code:200 发送成功`；`zuiyouliao` `/main/Reg` 填号 → `POST /sendCode` → `{'code':200,'status':True}`（站点反复弹 alert，safe_execute 的 auto_handle_alert 已处理）；`cttamsc` `#register_form_telephone` → 勾协议 → JS 点 `span`「获取验证码」→ `POST /api/sms/sendMsg` → `{'code':100,'message':'成功','success':True}`。`kaola` 站点在本地与云端 DNS 均不通（chrome-error），提前 return；`c3yun` 注册页需图形验证码，图片干扰线极强、ddddocr 多次识别成 `8`/`uzj`/`enab` 均不稳定，`POST /register_phone_send` 恒返回 `{'status':400,'msg':'图形验证码有误'}`，属图形验证码风控，按项目约定不硬攻（截图走内存 bytes，不落盘污染仓库）。失败站点保留结构，日志说明原因。
 
