@@ -96,17 +96,18 @@ def yiihuu(tab, browser, phone, dry_run=True):
     tel.input(phone)
     if dry_run:
         logger.info('翼狐 dry-run 通过'); return None
-    # 阿里云滑动条（拖动到最右，非拼图）
+    # 阿里云纯滑动条（无拼图背景）：用 CDP/坐标拖动 #aliyunCaptcha-sliding-slider 到最右
     try:
-        slider = frame.ele('css=#aliyunCaptcha-sliding-slider, css=.slider-move', timeout=2)
+        slider = frame.ele('css=#aliyunCaptcha-sliding-slider', timeout=2)
         if slider:
-            r = slider.rect
-            box = frame.ele('css=#aliyunCaptcha-sliding-wrapper', timeout=2)
-            width = box.rect['width'] if box else 260
-            slider.move_to()
-            slider.hold()
-            slider.move(width, 0, duration=0.8)
-            slider.release()
+            box = frame.ele('css=#aliyunCaptcha-sliding-body', timeout=2)
+            width = int(box.rect.size[0]) if box else 260
+            tab.actions.move_to(slider)
+            tab.actions.hold()
+            step = 8
+            for i in range(1, step + 1):
+                tab.actions.move(int(width * i / step), 0, duration=0.05)
+            tab.actions.release()
             time.sleep(2)
     except Exception as ex:
         logger.info(f'翼狐滑块跳过：{type(ex).__name__}: {ex}')
@@ -168,18 +169,20 @@ def c3yun(tab, browser, phone, dry_run=True):
     tel.input(phone)
     if dry_run:
         logger.info('3C云 dry-run 通过'); return None
-    # 图形验证码 OCR
+    # 图形验证码 OCR（截图走内存 bytes，不落盘污染仓库）
     if ddddocr:
         try:
             img = tab.ele('css=#allow_register_phone_captcha', timeout=3)
             if img:
-                img.get_screenshot(path='c3yun_captcha.png')
+                raw = img.get_screenshot()
+                if isinstance(raw, str):  # 老版本返回路径
+                    raw = open(raw, 'rb').read()
                 ocr = ddddocr.DdddOcr(show_ad=False)
                 ocr.set_ranges(3)
-                raw = open('c3yun_captcha.png', 'rb').read()
                 code = ocr.classification(raw)
                 if isinstance(code, dict):
                     code = ''.join(code['charsets'][i.index(max(i))] for i in code['probability'])
+                logger.info(f'3C云 OCR 识别：{code}')
                 cap = _find(tab, 'css=#captcha_allow_register_phone_captcha', timeout=3)
                 if cap:
                     cap.input(code)
@@ -243,19 +246,23 @@ def bemfa(tab, browser, phone, dry_run=True):
 
 
 def youyan3d(tab, browser, phone, dry_run=True):
-    """67 有言：登录页勾协议 -> 其他登录方式 -> 验证码登录 ->
-    填手机号 -> 获取验证码，接口 send_sms_code。"""
+    """67 有言：登录页点「其他登录方式」-> 验证码登录 ->
+    切 tab 后需重新勾协议（Vue 重渲染会重置协议状态）-> 填手机号 ->
+    点获取验证码，接口 POST apis.youyan.xyz/user/mobile/send_sms_code/ -> error_code:0。"""
     tab.get('https://www.youyan3d.com/login', timeout=25)
     time.sleep(2)
+    sw = _find(tab, 'css=button.login-form__switch-mode', timeout=5)
+    if sw:
+        try:
+            sw.click(by_js=True)
+        except Exception:
+            _click(sw)
+        time.sleep(2)
+    # 切 tab 后重新勾协议（Vue 重渲染会重置）
     try:
-        cb = tab.ele('css=input.x-checkbox__input', timeout=2)
-        if cb:
-            cb.click()
+        tab.run_js("""const e=document.querySelector('input.x-checkbox__input');if(e&&!e.checked)e.click();""")
     except Exception:
         pass
-    sw = _find(tab, 'css=button.login-form__switch-mode', 'text=其他登录方式', timeout=5)
-    if sw:
-        _click(sw); time.sleep(2)
     tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=5)
     if not tel:
         logger.info('有言失败：未找到手机号输入框'); return None
@@ -263,7 +270,7 @@ def youyan3d(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('有言 dry-run 通过'); return None
     return _send(tab, '有言', phone, 'send_sms_code',
-                 lambda: _click(_find(tab, 'css=.captcha-input button', 'css=.captcha-input [class*=btn]', 'text=获取验证码', timeout=4)),
+                 lambda: tab.run_js("""const b=document.querySelector('button.captcha-input__button');if(b){b.click();return true}return false"""),
                  timeout=14)
 
 
