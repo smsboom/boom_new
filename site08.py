@@ -288,11 +288,10 @@ def fanli(tab, browser, phone, dry_run=True):
         logger.info('返利网失败：未找到验证码/发送按钮'); return None
     if dry_run:
         logger.info('返利网 dry-run 通过'); return None
-    code = _ocr(img, 6)
-    if not code:
-        logger.info('返利网失败：验证码识别为空'); return None
-    cap.input(code)
-    return _send(tab, '返利网', phone, 'passport.fanli.com', lambda: _click(btn), timeout=20)
+    # 严格判定：JSONP 里 status:1 才是发码成功，status:20006 是验证码错误（不能算成功）
+    return _solve_char(tab, img, cap, btn, '返利网', phone, 'passport.fanli.com',
+                       ranges=6, timeout=20, attempts=5,
+                       ok=lambda b: '"status":1' in str(b).replace(' ', '') or '"info":"succes' in str(b))
 
 
 def lifevc(tab, browser, phone, dry_run=True):
