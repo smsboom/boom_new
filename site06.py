@@ -3,6 +3,7 @@
 2026-12-08 本地无头浏览器逐站探查后重写。已确认接口的按真实链路发码，
 不可达/无入口的站点保留结构并提前 return，日志说明原因。"""
 import time
+import re
 import requests
 from common import logger, mask_phone
 try:
@@ -360,15 +361,62 @@ def souyun(tab, browser, phone, dry_run=True):
 
 
 def sdoc(tab, browser, phone, dry_run=True):
-    """60 超级文档：/sign 注册页 #phone -> 「继续」，
-    旧代码点两个按钮后只读文本未监听接口，链路待云端确认。"""
+    """60 超级文档：/sign 注册页 #phone ->「继续」-> 未注册时展开验证码表单
+    -> 勾用户协议 ->「发送验证码」。
+    站点是 Meteor，发码走 DDP WebSocket，HTTP listen 抓不到；只有服务端确认后
+    按钮才会变成「N 秒后可重试」，以此作为发码成功信号（CDP 抓到 DDP result 无 error）。"""
     tab.get('https://sdocapp.com/sign', timeout=25)
-    time.sleep(2)
-    tel = _find(tab, '#phone', timeout=4)
+    time.sleep(3)
+    tel = _find(tab, '#phone', timeout=5)
     if not tel:
         logger.info('超级文档失败：未找到手机号输入框'); return None
     tel.input(phone)
     if dry_run:
         logger.info('超级文档 dry-run 通过'); return None
-    return _send(tab, '超级文档', phone, 'sms',
-                 lambda: _click(_find(tab, 'text=继续', timeout=4)), timeout=12)
+
+    # 第一步：点「继续」，未注册号码才会展开验证码表单并显示「发送验证码」
+    cont = _find(tab, 'text=继续', timeout=5)
+    if not cont:
+        logger.info('超级文档失败：未找到继续按钮'); return None
+    _click(cont)
+    send = None
+    for _ in range(8):
+        time.sleep(1)
+        send = _find(tab, 'text=发送验证码', timeout=1)
+        if send:
+            break
+    if not send:
+        logger.info('超级文档失败：点继续后未出现发送验证码按钮（号码可能已注册）'); return None
+
+    # 协议默认未勾选，勾上避免点击被前端拦住
+    try:
+        for c in tab.eles('css=input[type=checkbox]', timeout=2):
+            try:
+                if not c.attr('checked'):
+                    c.click(by_js=True)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    time.sleep(0.5)
+    _click(send)
+
+    # 第二步：等发送按钮进入倒计时——服务端 DDP 确认发码后才会出现
+    body = None
+    for _ in range(15):
+        time.sleep(1)
+        try:
+            for b in tab.eles('text:秒后可重试', timeout=0.5):
+                m = re.search(r'(\d+)\s*秒后可重试', b.text or '')
+                if m:
+                    body = {'success': True, 'msg': '验证码发送成功',
+                            'retry_after': int(m.group(1))}
+                    break
+        except Exception:
+            pass
+        if body:
+            break
+    if not body:
+        logger.info('超级文档失败：点发送验证码后未进入倒计时'); return None
+    logger.info(f'----超级文档{mask_phone(phone)}----：{body}')
+    return body
