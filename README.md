@@ -187,16 +187,16 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 71 | renrendoc | 人人文库 | ❌ 图形验证码识别命中率低 | 0.0%（0/3） |
+| 71 | renrendoc | 人人文库 | ❌ 图形验证码识别命中率低 | 0.0%（0/4） |
 | 72 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（2/2） |
 | 73 | fanli | 返利网 | ✅ 图形验证码 OCR→JSONP `status:1` | 100.0%（2/2） |
-| 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 0.0%（0/2） |
+| 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 33.3%（1/3） |
 | 75 | qyer | 穷游网 | ❌ 网易易盾滑块 | 0.0%（0/2） |
-| 76 | haier | 海尔招聘 | ❌ 图形验证码/base64 图 | 0.0%（0/3） |
-| 77 | abiz | 百卓 ERP | ❌ 百度滑块 fcaptcha | 0.0%（0/2） |
+| 76 | haier | 海尔招聘 | ❌ 图形验证码/base64 图 | 25.0%（1/4） |
+| 77 | abiz | 百卓 ERP | ❌ 百度滑块 fcaptcha | 0.0%（0/3） |
 | 78 | guhai | 股海网 | ❌ 极验滑块 geetest | 0.0%（0/2） |
 | 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 0.0%（0/2） |
-| 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/3） |
+| 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/4） |
 
 > 注：site08 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48312513797`（手机号尾号 5544）**2/10 成功**。这批是历史老站，多数挂验证码/滑块风控，按项目约定不硬攻。`gapc` 走纯接口：`GET /tools/submit_ajax.ashx?action=user_verify_token` 申请 token → `GET ...action=user_verify_smscode&token=...&mobile=...` 返回 `{'status':1,'msg':'手机验证码发送成功！'}`（本地+云端均通过，最稳）；`fanli` 注册页 `#J_reg_tel_number` 填号 → 图形验证码（`#J_reg_img_box img` → `#J_reg_img_code`，ranges=6 OCR）→ `#J_reg_get_ver`，JSONP `({...})` 里 `status:1` 成功，云端 run `48309144047` 命中成功（`{'info':'succes','data':'19934565544','status':1}`）。失败站点：`renrendoc`/`zol` 图形验证码图是隐藏元素，改用页面内 fetch src 转 base64 直取 + 最多 4 次重试，但 ddddocr 识别命中率仍过低（识别成 `186`/`68F5` 等），前端校验拦住不发包；`lifevc` 站点已封禁网页注册（`POST /account/SendRegisterSmsVerifyCode` 恒返回 `Status:2 服务器繁忙，请下载APP注册`）；`qyer` 新版注册页挂网易易盾滑块（`c.dun.163.com`/necaptcha），按钮变倒计时只是前端表现并非真发码；`haier` 图片验证码是 base64 data URI、`abiz` 百度滑块 fcaptcha、`guhai` 极验滑块 geetest、`todesk` 站点不可达需忽略证书且带 vue-slider 滑块——均为滑块风控。失败站点保留结构，日志说明原因。
 
