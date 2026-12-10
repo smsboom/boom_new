@@ -650,40 +650,17 @@ def _rm(path):
 
 
 def guhai(tab, browser, phone, dry_run=True):
-    """78 股海网：注册页 #mobile -> 勾协议 -> 点 #smsCodeBtn 弹极验滑块
-    -> /slice/ 切片图 + canvas 背景 + ddddocr.slide_match 过滑块
-    -> 接口 sendsmscodepc。"""
-    # [DIAG] 云端页面加载诊断（验证完删除）
-    t0 = time.time()
-    try:
-        _t = time.time()
-        _r = requests.get('https://www.guhai.com.cn/register.html', timeout=15,
-                          headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120'})
-        logger.info(f'[DIAG] requests {_r.status_code} len={len(_r.text)} 用时{time.time()-_t:.1f}s')
-    except Exception as ex:
-        logger.info(f'[DIAG] requests 失败 {type(ex).__name__}: {ex} 用时{time.time()-_t:.1f}s')
-    try:
-        tab.set.load_mode.none()
-    except Exception:
-        pass
-    try:
-        tab.get('https://www.guhai.com.cn/register.html', timeout=40)
-    except Exception as ex:
-        logger.info(f'[DIAG] get 异常 {type(ex).__name__}: {ex}')
-    logger.info(f'[DIAG] get 返回 {time.time()-t0:.1f}s url={tab.url}')
+    """78 股海网：注册页 #mobile -> 勾协议 -> 极验滑块（canvas_fullbg/canvas_bg 像素差
+    求缺口 + 拟人轨迹拖动）-> 点 #smsCodeBtn -> 接口 sendsmscodepc。
+    注：guhai 在 GitHub Actions 海外 IP 下 TCP 443 连接超时（requests 实测 ConnectTimeout），
+    云端必然失败，仅本地可跑通。"""
+    tab.get('https://www.guhai.com.cn/register.html', timeout=25)
     tel = None
-    for i in range(12):
-        tel = _find(tab, '#mobile', timeout=4)
+    for _ in range(3):
+        tel = _find(tab, '#mobile', timeout=5)
         if tel:
             break
-        time.sleep(3)
-    try:
-        txt = tab.run_js("return (document.body&&document.body.innerText||'').slice(0,200)")
-    except Exception as ex:
-        txt = f'<读取失败 {type(ex).__name__}>'
-    logger.info(f'[DIAG] 轮询 {(i+1)*3}s 找到={bool(tel)} title={tab.title!r} 文本={txt!r}')
-    time.sleep(2)
-    tel = _find(tab, '#mobile', timeout=5)
+        time.sleep(2)
     if not tel:
         logger.info('股海失败：未找到手机号输入框'); return None
     tel.input(phone)
