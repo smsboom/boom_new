@@ -211,7 +211,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 87 | mockplus | 慕客 | ❌ 阿里云滑块 | 50.0%（1/2） |
 | 88 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/1） |
 | 89 | feemoo | feemoo | ⚠️ 改为扫码/账号登录，短信入口需再找 | 0.0%（0/1） |
-| 90 | sspai | 少数派 | ❌ nc_ 滑块 | 0.0%（0/1） |
+| 90 | sspai | 少数派 | ❌ nc_ 滑块 | 50.0%（1/2） |
 
 > 注：site09 来自 2026-12-10 本地无头浏览器逐站探查 + 云端验证，干净版 run `48454564184`（尾号 5544）**2/10 成功**：`onezh`、`hstong`。`onezh` 页面已改版为完整注册页（`#loginname`/`#password1`/`#password2`/`#mobile`/`#verifyCode` + `#btn`），图片验证码用页面内 fetch src 转 base64 取图（元素截图会 NoRectError），接口 `POST reg/registerCode.asp` 返回 `{'states':'ok','message':'发送成功!'}` 成功（注意响应是 Python dict 单引号格式，成功判定不能只匹配 JSON 双引号，早期误判后修复，单独复测 run `48455548153` 1/1）；`hstong` 勾协议 → 字符验证码 OCR → `POST /passport/rest/login/sms/code` 返回 `success:True/code:00000`，本地云端均通过。失败 8 个：`sony` 本地与云端均 403；`moyan`（lunwen.168096.com）、`madmen`（mad-men.com）返回错误页不可达；`ibaotu` 网易易盾 nc_ 滑块、`mockplus` 阿里云滑块、`sspai` nc_ 滑块，云端 IP 环境按约定不硬攻；`alo7` 注册面板 SPA 切换不稳定（点「立即注册」后面板未展开）、`feemoo` 当前仅扫码/账号密码登录短信入口变更，保留结构待适配。第一次 run `48454405692` 因传入脱敏手机号 `138****5544` 被判格式错误（10 个 ValueError），其失败记录已从 result.csv 清除。
 
