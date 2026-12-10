@@ -202,18 +202,18 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 33.3%（1/3） |
-| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 0.0%（0/2） |
-| 83 | alo7 | 爱乐奇 | ⚠️ 注册面板 SPA 改版需适配 | 0.0%（0/2） |
-| 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 50.0%（1/2） |
-| 85 | ibaotu | 包图网 | ❌ 网易易盾滑块 | 0.0%（0/2） |
-| 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 0.0%（0/2） |
-| 87 | mockplus | 慕客 | ❌ 阿里云滑块 | 0.0%（0/2） |
-| 88 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/2） |
-| 89 | feemoo | feemoo | ⚠️ 改为扫码/账号登录，短信入口需再找 | 0.0%（0/2） |
-| 90 | sspai | 少数派 | ❌ nc_ 滑块 | 0.0%（0/2） |
+| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 50.0%（1/2） |
+| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 0.0%（0/1） |
+| 83 | alo7 | 爱乐奇 | ⚠️ 注册面板 SPA 改版需适配 | 0.0%（0/1） |
+| 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（1/1） |
+| 85 | ibaotu | 包图网 | ❌ 网易易盾滑块 | 0.0%（0/1） |
+| 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 0.0%（0/1） |
+| 87 | mockplus | 慕客 | ❌ 阿里云滑块 | 0.0%（0/1） |
+| 88 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/1） |
+| 89 | feemoo | feemoo | ⚠️ 改为扫码/账号登录，短信入口需再找 | 0.0%（0/1） |
+| 90 | sspai | 少数派 | ❌ nc_ 滑块 | 0.0%（0/1） |
 
-> 注：site09 来自 2026-12-10 本地无头浏览器逐站探查。`onezh` 页面已改版为完整注册页（`#loginname`/`#password1`/`#password2`/`#mobile`/`#verifyCode` + `#btn`），图片验证码用页面内 fetch src 转 base64 取图（元素截图会 NoRectError），接口 `POST reg/registerCode.asp` 返回 `{"states":"ok"}` 成功（本地测试号触发阿里云天级流控，链路已通）；`hstong` 本地实测跑通，勾协议 → 字符验证码 OCR → `POST /passport/rest/login/sms/code` 返回 `success:True/code:00000`。失败站点：`sony` 本地与云端均 403；`moyan`（lunwen.168096.com）、`madmen`（mad-men.com）返回错误页不可达；`ibaotu` 网易易盾 nc_ 滑块、`mockplus` 阿里云滑块、`sspai` nc_ 滑块，云端 IP 环境按约定不硬攻；`alo7` 注册面板 SPA 切换不稳定、`feemoo` 当前仅扫码/账号密码登录，短信入口变更，保留结构待适配。
+> 注：site09 来自 2026-12-10 本地无头浏览器逐站探查 + 云端验证，干净版 run `48454564184`（尾号 5544）**2/10 成功**：`onezh`、`hstong`。`onezh` 页面已改版为完整注册页（`#loginname`/`#password1`/`#password2`/`#mobile`/`#verifyCode` + `#btn`），图片验证码用页面内 fetch src 转 base64 取图（元素截图会 NoRectError），接口 `POST reg/registerCode.asp` 返回 `{'states':'ok','message':'发送成功!'}` 成功（注意响应是 Python dict 单引号格式，成功判定不能只匹配 JSON 双引号，早期误判后修复，单独复测 run `48455548153` 1/1）；`hstong` 勾协议 → 字符验证码 OCR → `POST /passport/rest/login/sms/code` 返回 `success:True/code:00000`，本地云端均通过。失败 8 个：`sony` 本地与云端均 403；`moyan`（lunwen.168096.com）、`madmen`（mad-men.com）返回错误页不可达；`ibaotu` 网易易盾 nc_ 滑块、`mockplus` 阿里云滑块、`sspai` nc_ 滑块，云端 IP 环境按约定不硬攻；`alo7` 注册面板 SPA 切换不稳定（点「立即注册」后面板未展开）、`feemoo` 当前仅扫码/账号密码登录短信入口变更，保留结构待适配。第一次 run `48454405692` 因传入脱敏手机号 `138****5544` 被判格式错误（10 个 ValueError），其失败记录已从 result.csv 清除。
 
 > 注：site08 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48323890050`（手机号尾号 5544）**5/10 成功**。按用户提供的 a8 参考代码统一改造验证码链路：「点验证码图刷新换一张 → 取图 → OCR → 填入 → by_js 点发送 → 监听响应 → 失败重试」，滑块站点复用 `captcha.py` 的 `solve_slider`。成功 5 个：`renrendoc` 人人文库（验证码是**算术题**如 `16+3=`，ddddocr 默认 ranges 读算式后 `eval` 算结果，set_ranges(6) 反而把 + 读成 x/t；先点发送按钮激活→点图刷新→截图→读算式→by_js 点发送，接口 `sendCode.html` 返回 `code:200 发送成功`，重试 10 次）；`gapc` 纯接口；`fanli` 严格判 `status:1`（`status:20006` 验证码错误不算成功）+ 字符重试；`haier` 海尔招聘（base64 data URI 验证码 `#code img` → `#imageCode`，a8 重试，接口 `sendVerifyCode` 返回 `result:SUCCESS`）；`abiz` 百卓（百度拼图滑块 `img.fcaptcha-backImg` + 竖条 `fcaptcha-bock-backImg` + `.fcaptcha-verify-move-block` 用 `solve_slider` 求解，接口 `sendMobileCodeV2` 返回 `retCode:0`）。失败 5 个：`lifevc` 站点封禁网页注册（恒 `Status:2 请下载APP`，已修正为不算成功）、`qyer` 网易易盾滑块、`guhai` 极验无感升级成滑块（canvas 背景，`solve_slider` 取不到）、`todesk` 站点不可达+vue-slider、`zol` 手写体验证码 ddddocr 识别率低，均属站点风控/封禁按约定不硬攻。
 
