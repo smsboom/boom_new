@@ -255,7 +255,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 107 | modao | 墨刀 | ✅ `auth_box` 默认微信扫码，点 `div.login-way-icon.tel` 切手机登录 → `{'success':'验证码发送成功'}` | 100.0%（1/1） |
 | 108 | doudou2 | 逗逗游戏伙伴 | ❌ `doudou.fun` 已改为纯下载落地页，无登录/注册入口 | — |
 | 109 | yuewen | 阶跃星辰（跃文） | ❌ 站点 TLS 证书已过期（`ERR_CERT_DATE_INVALID`），停在证书警告页 | — |
-| 110 | hhax | 韩红爱心慈善基金会 | ❌ 点选式文字验证（请依次点击【地,千,刚】），属强风控不硬攻 | 0.0%（0/1） |
+| 110 | hhax | 韩红爱心慈善基金会 | ❌ 点选式文字验证（请依次点击【地,千,刚】），属强风控不硬攻 | 50.0%（1/2） |
 
 > 注：site11 对应 `boom/input.py` 的 a11~j11，2026-12-10 逐站探查后重写，**通用件全部复用 site10**（`_find/_click/_js/_fill/_send_any/_wait_pkt/_ocr_img/_img_bytes_by_canvas`），图形验证码统一走「canvas 取字节 → ddddocr → 填入 → 点发送 → 监听响应 → 失败刷新重试」。本地 **7/10 通过**，云端 run `48548371580`（7 个候选）**6/7 通过**：`wanxing2` 79.31s、`edraw` 31.66s、`cmdi` 31.88s、`yonghong` 32.57s、`sangfor` 13.36s（`{'code':0,'rows':'success'}`）、`modao` 20.94s。
 > 站点变化自己找流程的 4 个：① `edraw` 登录框是 iframe `account.edrawsoft.cn/auth.html`（万兴 SSO），原选择器全在外层取不到，要进 iframe 点「手机验证」→ 勾 `img.protocal-checkbox`（勾完 `span.input-code__btn` 才去掉 `ban`）→ **iframe 里对 span 做真实点击不触发事件，必须 `run_js('el.click()')`**；② `cmdi` 只填手机号点「获取验证码」不发请求（按钮直接进「57重新获取」倒计时），要补齐用户名/密码/确认密码/单位名称并勾注册声明才真发，`/sms/getCode.do` 返回 `{'code':'1','msg':'验证码已发送！'}`；③ `yonghong` 是 Discuz，点发送会先拉 `image_verify_code.php` 弹图片验证码（`img#image_verify_code` + `#verify_code`），OCR 填入再点一次才 `{'code':200,'data':'smssuccess'}`；④ `modao` 首页登录/注册都跳 `modao.cc/embed/auth_box?type=signup`（默认微信扫码），要点「其他登录方式」里的 `div.login-way-icon.tel` 才出验证码登录表单。
