@@ -25,6 +25,7 @@ pip install -r requirements.txt
 | `site08.py` | 站点函数 71-80 |
 | `site09.py` | 站点函数 81-90 |
 | `site10.py` | 站点函数 91-100 |
+| `site11.py` | 站点函数 101-110 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -46,11 +47,12 @@ python main.py 19934565544 --scope 61-70        # 跑第 61 到 70 个
 python main.py 19934565544 --scope 71-80        # 跑第 71 到 80 个
 python main.py 19934565544 --scope 81-90        # 跑第 81 到 90 个
 python main.py 19934565544 --scope 91-100       # 跑第 91 到 100 个
+python main.py 19934565544 --scope 101-110      # 跑第 101 到 110 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 100 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 110 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -239,6 +241,27 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 > 站点已改版的 4 个：`cnki` 原 `#nc_2_n1z` 消失，换成腾讯防水墙 `#tCaptchaDyContent`（轨迹加密）；`jfbym` 原 `#sentCode` 消失，注册改「手机号 + QQ 邮箱 + 图片验证码」（图是 4 个汉字，OCR 能读但无短信入口）；`jsdesign` 原 `#nc_2_n1z` 换成阿里云拼图，缺口用 CCORR+mask 能定位（0.87~0.9），但阿里云回 `VerifyResult:False`（轨迹风控）；`jlc` 原 `#nc_1_n1z` 换成「下一步」弹阿里云滑条（轨道 392 拖 352 仍停在「请按住滑块」），风控 `102280`。
 > 云端复测：run `48500103330`（idcyq/elecfans/niaogebiji/tuanjie/zcool）**2/5**——`niaogebiji` 16.77s、`zcool` 15.21s 过，`idcyq` 111.87s、`elecfans` 208.69s、`tuanjie` 169.64s 挂（本地可过，云端滑块/图形码被出口 IP 风控或页面加载超时，同 site08 `guhai`、site09 `aihaoji`，按约定不硬攻）；run `48509717511`（onezhlogin/cnki/jfbym/jsdesign/jlc）**1/5**，只有 `onezhlogin` 过。
 > **坑**：`_send_any` 判断「传进来的是元素还是函数」不能用 `callable()`——DrissionPage 元素自带 `__call__`，会被当函数调用并抛 `TypeError: __call__() missing 1 required positional argument: 'locator'`，必须用 `hasattr(x, 'click')`；阿里云拼图那条监听要加 `body_has='VerifyResult'`，否则会先抓到「下发验证码」的初始化包（`{'Code':'Success','CaptchaType':'PUZZLE'}`）误判成功；无头环境大量元素 `NoRectError`，统一走轮询 + `run_js('el.click()')` + JS 设值兜底。
+
+### `site11.py`（101-110）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 101 | wanxing2 | 万兴科技 | ✅ 与 site04 `wanxing` 同一账号中心，直接复用 → `api/v3/mobile/captcha` | 100.0%（1/1） |
+| 102 | edraw | 亿图脑图 | ✅ 登录 iframe（`account.edrawsoft.cn/auth.html`）→ 手机验证 + 勾 `img.protocal-checkbox` → `mobile-captcha/send`（iframe 内须 JS 点击） | 100.0%（1/1） |
+| 103 | cmdi | 中国医疗器械信息网 | ✅ 补齐用户名/密码/单位 + 勾注册声明后点 `span.hqyzm` → `/sms/getCode.do` `验证码已发送！` | 100.0%（1/1） |
+| 104 | hepdxs | 中国大学生在线 | ⚠️ Authing 验证码登录 tab → 本地 `{'code':200,'message':'发送成功'}`，云端切 tab 后未抓到包 | 0.0%（0/2） |
+| 105 | yonghong | 永洪社区 | ✅ Discuz 先弹图片验证码（`#image_verify_code` OCR）→ 再点一次 → `{'code':200,'data':'smssuccess'}` | 100.0%（1/1） |
+| 106 | sangfor | 深信服合作伙伴门户 | ✅ 图形验证码是 blob 图（canvas 取字节 + OCR）→ 填图形码 → `sendMobileCaptchaRegister` | 100.0%（1/1） |
+| 107 | modao | 墨刀 | ✅ `auth_box` 默认微信扫码，点 `div.login-way-icon.tel` 切手机登录 → `{'success':'验证码发送成功'}` | 100.0%（1/1） |
+| 108 | doudou2 | 逗逗游戏伙伴 | ❌ `doudou.fun` 已改为纯下载落地页，无登录/注册入口 | — |
+| 109 | yuewen | 阶跃星辰（跃文） | ❌ 站点 TLS 证书已过期（`ERR_CERT_DATE_INVALID`），停在证书警告页 | — |
+| 110 | hhax | 韩红爱心慈善基金会 | ❌ 点选式文字验证（请依次点击【地,千,刚】），属强风控不硬攻 | — |
+
+> 注：site11 对应 `boom/input.py` 的 a11~j11，2026-12-10 逐站探查后重写，**通用件全部复用 site10**（`_find/_click/_js/_fill/_send_any/_wait_pkt/_ocr_img/_img_bytes_by_canvas`），图形验证码统一走「canvas 取字节 → ddddocr → 填入 → 点发送 → 监听响应 → 失败刷新重试」。本地 **7/10 通过**，云端 run `48548371580`（7 个候选）**6/7 通过**：`wanxing2` 79.31s、`edraw` 31.66s、`cmdi` 31.88s、`yonghong` 32.57s、`sangfor` 13.36s（`{'code':0,'rows':'success'}`）、`modao` 20.94s。
+> 站点变化自己找流程的 4 个：① `edraw` 登录框是 iframe `account.edrawsoft.cn/auth.html`（万兴 SSO），原选择器全在外层取不到，要进 iframe 点「手机验证」→ 勾 `img.protocal-checkbox`（勾完 `span.input-code__btn` 才去掉 `ban`）→ **iframe 里对 span 做真实点击不触发事件，必须 `run_js('el.click()')`**；② `cmdi` 只填手机号点「获取验证码」不发请求（按钮直接进「57重新获取」倒计时），要补齐用户名/密码/确认密码/单位名称并勾注册声明才真发，`/sms/getCode.do` 返回 `{'code':'1','msg':'验证码已发送！'}`；③ `yonghong` 是 Discuz，点发送会先拉 `image_verify_code.php` 弹图片验证码（`img#image_verify_code` + `#verify_code`），OCR 填入再点一次才 `{'code':200,'data':'smssuccess'}`；④ `modao` 首页登录/注册都跳 `modao.cc/embed/auth_box?type=signup`（默认微信扫码），要点「其他登录方式」里的 `div.login-way-icon.tel` 才出验证码登录表单。
+> 图形验证码复用的两处：`sangfor` 的图形码是 **blob: URL** 且 node 在 `.el-form-item` 里（`innerText` 带换行，匹配要用 `indexOf >= 0`，否则取到 null），canvas 取不到时退化为元素截图 bytes；`yonghong`/`sangfor` 都用 `_ocr_img`（ddddocr 1.5.5）。`wanxing2` 直接 `from site04 import wanxing` 复用已跑通的实现（同一账号中心）。
+> 不可用的 3 个：`doudou2`（`doudou.fun` 已是移动端下载落地页，只有「首页/下载」，原 `send_phone_verification_code` 接口不存在）、`yuewen`（`yuewen.cn` 证书过期，浏览器停在 `NET::ERR_CERT_DATE_INVALID` 警告页）、`hhax`（点「获取验证码」先过**点选式文字验证**「请依次点击【地,千,刚】」，`POST owe-api.hhax.org/owe/web/captcha/get` 只下发背景图与 `secretKey`，坐标由服务端校验，需按坐标点选文字，属强风控）。
+> `hepdxs` 云端两次：第一次「未找到手机号输入框」（tab 没切过去，已改成 4 次重试 + 多选择器兜底，run `48549274575` 第 2 次切过去了），第二次切到表单但未抓到发码包，本地 `{'code':200,'message':'发送成功'}` 通过，暂记 ⚠️。
 
 > 注：site08 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48323890050`（手机号尾号 5544）**5/10 成功**。按用户提供的 a8 参考代码统一改造验证码链路：「点验证码图刷新换一张 → 取图 → OCR → 填入 → by_js 点发送 → 监听响应 → 失败重试」，滑块站点复用 `captcha.py` 的 `solve_slider`。成功 5 个：`renrendoc` 人人文库（验证码是**算术题**如 `16+3=`，ddddocr 默认 ranges 读算式后 `eval` 算结果，set_ranges(6) 反而把 + 读成 x/t；先点发送按钮激活→点图刷新→截图→读算式→by_js 点发送，接口 `sendCode.html` 返回 `code:200 发送成功`，重试 10 次）；`gapc` 纯接口；`fanli` 严格判 `status:1`（`status:20006` 验证码错误不算成功）+ 字符重试；`haier` 海尔招聘（base64 data URI 验证码 `#code img` → `#imageCode`，a8 重试，接口 `sendVerifyCode` 返回 `result:SUCCESS`）；`abiz` 百卓（百度拼图滑块 `img.fcaptcha-backImg` + 竖条 `fcaptcha-bock-backImg` + `.fcaptcha-verify-move-block` 用 `solve_slider` 求解，接口 `sendMobileCodeV2` 返回 `retCode:0`）。失败 5 个：`lifevc` 站点封禁网页注册（恒 `Status:2 请下载APP`，已修正为不算成功）、`qyer` 网易易盾滑块、`guhai` 极验拼图滑块（下发的 `/slice/` 已是 47×45 RGBA 小块，`slide_match` 会抛 `!_src.empty()`；改为 `canvas_fullbg` 与 `canvas_bg` 做像素差求缺口、按 canvas 像素宽缩放，本地连续 3 次通过，但 GitHub Actions 海外 IP 到 `guhai.com.cn` TCP 443 直接超时，云端无法访问站点，属网络不可达而非滑块问题）、`todesk` 站点不可达+vue-slider、`zol` 手写体验证码 ddddocr 识别率低，后三者与 `lifevc`、`qyer` 均属站点风控/封禁/网络不可达，按约定不硬攻。
 
