@@ -4,6 +4,7 @@
 验证码站点用 a8 框架（点图刷新->OCR->by_js 发送），滑块/不可达站点保留结构并日志说明原因。"""
 import time
 import base64
+import random
 import requests
 from common import logger, mask_phone
 try:
@@ -246,8 +247,9 @@ def hstong(tab, browser, phone, dry_run=True):
 
 
 def ibaotu(tab, browser, phone, dry_run=True):
-    """85 包图网：登录弹窗切手机登录 -> #refactor-phone-input -> #refactor-code-click
-    -> 网易易盾滑块 nc_1_n1z -> sendOutCodeNew。滑块风控，云端 IP 基本不过。"""
+    """85 包图网：登录弹窗切手机登录 -> #refactor-phone-input -> 点 #refactor-code-click
+    弹出**阿里云纯滑动条** #aliyunCaptcha-sliding-slider（不是网易易盾），拖到最右
+    出现「验证通过!」后再点发送 -> sendOutCodeNew 返回 {'status': 1}。"""
     tab.get('https://ibaotu.com/sy/?spm=xmpdh&ref=pidoutv.com', timeout=25)
     time.sleep(3)
     entry = _find(tab, 'text=登录', 'css=.login-type-icon', timeout=5)
@@ -270,7 +272,38 @@ def ibaotu(tab, browser, phone, dry_run=True):
         logger.info('包图 dry-run 通过'); return None
     if not btn:
         logger.info('包图失败：未找到发送按钮'); return None
-    return _send(tab, '包图', phone, 'sendOutCodeNew', lambda: _click(btn), timeout=12)
+    # 第一次点发送 -> 弹阿里云滑动条（无感/拼图都不做，纯 412px 滑动条拖到底）
+    _click(btn)
+    time.sleep(3)
+    slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=5)
+    if slider:
+        try:
+            bw = tab.run_js(
+                "const e=document.querySelector('#aliyunCaptcha-sliding-body');"
+                "return e?e.getBoundingClientRect().width:0") or 412
+            dist = float(bw) - 40
+            tab.actions.move_to(slider)
+            tab.actions.hold()
+            cur = 0.0
+            for i in range(1, 41):
+                t = i / 40.0
+                dx = (dist * t - cur) + random.uniform(-0.5, 0.5)
+                tab.actions.move(dx, random.uniform(-0.4, 0.4), duration=0.04)
+                cur += dx
+                time.sleep(0.02)
+            time.sleep(0.4)
+            tab.actions.release()
+            time.sleep(2.5)
+            txt = tab.run_js(
+                "const e=document.querySelector('#aliyunCaptcha-sliding-wrapper');"
+                "return e?e.innerText:''") or ''
+            logger.info(f'包图滑动条：{txt.strip()!r}')
+        except Exception as ex:
+            logger.info(f'包图滑块异常：{type(ex).__name__}: {ex}')
+    else:
+        logger.info('包图未弹出滑动条，直接尝试发送')
+    time.sleep(0.5)
+    return _send(tab, '包图', phone, 'sendOutCodeNew', lambda: _click(btn), timeout=14)
 
 
 def moyan(tab, browser, phone, dry_run=True):
