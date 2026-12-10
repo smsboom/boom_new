@@ -442,6 +442,22 @@ def qyer(tab, browser, phone, dry_run=True):
     body = None
     tab.listen.start()
     _click(btn)
+    # [DIAG] 点击后收一圈包，确认云端是否真的去加载易盾（临时日志）
+    try:
+        seen = []
+        for _ in range(12):
+            pkt = tab.listen.wait(timeout=1.2, count=1)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url
+            except Exception:
+                continue
+            if 'passport.qyer.com' in u or 'dun.163' in u or '126.net' in u:
+                seen.append(f'{pkt.request.method} {u[:68]} :: {str(pkt.response.body)[:70]}')
+        logger.info('穷游网[DIAG] 点击后包：' + ' || '.join(seen[:8]))
+    except Exception:
+        pass
     time.sleep(1.5)
     # 云端真实点击偶尔不触发（元素被遮挡/未渲染完），补一次 JS 点击
     if not tab.run_js("return !!document.querySelector('.yidun_popup, img.yidun_bg-img');"):
