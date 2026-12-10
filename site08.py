@@ -319,21 +319,166 @@ def lifevc(tab, browser, phone, dry_run=True):
                        ok=lambda b: 'Status' not in str(b) and '服务器繁忙' not in str(b))
 
 
+def _yidun_gap(tab):
+    """网易易盾拼图：返回 (显示坐标下的拖动距离, 置信度)。
+
+    形态：.yidun_bg-img 原图 320x160（显示 280x140）+ .yidun_jigsaw 原图 60x158
+    带 alpha（图内拼图块 bbox 约 56x56）+ .yidun_control 280x40。
+    图片是公开 CDN 直链（necaptcha.nosdn.127.net），requests 带 Referer 即可下载；
+    canvas 取图会被跨域污染，不要走那条路。
+    缺口用「剥 alpha 取 bbox + TM_CCORR_NORMED(mask)」定位，实测与 ddddocr
+    slide_match 给出的 x 完全一致，但这里不依赖 ddddocr，省一次模型加载。
+    """
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    meta = tab.run_js("""
+var bg=document.querySelector('img.yidun_bg-img'), pc=document.querySelector('img.yidun_jigsaw');
+if(!bg||!pc||!bg.complete||bg.naturalWidth<100) return null;
+return {bg:bg.src, pc:pc.src, disp:Math.round(bg.getBoundingClientRect().width)};
+""")
+    if not meta:
+        return None
+    hdr = {'Referer': 'https://passport.qyer.com/', 'User-Agent': 'Mozilla/5.0'}
+    try:
+        raw1 = requests.get(meta['bg'], headers=hdr, timeout=12).content
+        raw2 = requests.get(meta['pc'], headers=hdr, timeout=12).content
+    except Exception as ex:
+        logger.info(f'穷游网易盾取图失败：{type(ex).__name__}'); return None
+    im1 = cv2.imdecode(np.frombuffer(raw1, np.uint8), cv2.IMREAD_COLOR)
+    im2 = cv2.imdecode(np.frombuffer(raw2, np.uint8), cv2.IMREAD_UNCHANGED)
+    if im1 is None or im2 is None or im2.ndim < 3 or im2.shape[2] < 4:
+        return None
+    alpha = im2[:, :, 3]
+    ys, xs = np.where(alpha > 10)
+    if not len(xs):
+        return None
+    bx, by = int(xs.min()), int(ys.min())
+    bw, bh = int(xs.max() - bx + 1), int(ys.max() - by + 1)
+    # 模板与背景必须同一通道顺序（都 BGR），转 RGB 会把 R/B 换掉并压低置信度
+    res = cv2.matchTemplate(im1, im2[by:by + bh, bx:bx + bw, :3],
+                            cv2.TM_CCORR_NORMED, mask=alpha[by:by + bh, bx:bx + bw])
+    _, score, _, loc = cv2.minMaxLoc(res)
+    return (loc[0] - bx) * meta['disp'] / float(im1.shape[1]), float(score)
+
+
+def _yidun_drag(tab, dist):
+    """拟人拖动易盾滑块。轨迹要素缺一不可，否则 check 恒 result:false：
+    ① 先移到滑块外再移进来（制造 hover 序列）；② hold 后停 120-220ms；
+    ③ 缓动 1-(1-q)^3.1（先快后慢）；④ 每步时长取对数正态 12-90ms（不是均匀分布）；
+    ⑤ 中途停 3 次；⑥ 到位后过冲 0.5-2.5px，再回退 1.5-3.5px，最后补 0.5-1.5px；⑦ 停 100ms 再 release。
+    """
+    knob = _find(tab, 'css=.yidun_slider', timeout=3)
+    if not knob:
+        return False
+    tab.actions.move_to(knob)
+    tab.actions.move(random.randint(-25, -12), random.randint(12, 26), duration=0.2)
+    time.sleep(0.2)
+    tab.actions.move_to(knob)
+    time.sleep(random.uniform(0.25, 0.45))
+    tab.actions.hold()
+    time.sleep(random.uniform(0.12, 0.22))
+    prev = 0.0
+    total = dist + random.uniform(0.5, 2.5)
+    steps = random.randint(38, 52)
+    for i in range(1, steps + 1):
+        q = i / steps
+        x = total * (1 - (1 - q) ** 3.1)
+        dt = min(max(random.lognormvariate(-3.55, 0.45), 0.012), 0.09)
+        tab.actions.move(x - prev, random.choice((-1, 0, 0, 0, 1)), duration=dt)
+        prev = x
+        if i in (12, 26, int(steps * 0.8)):
+            time.sleep(random.uniform(0.08, 0.2))
+    time.sleep(random.uniform(0.25, 0.45))
+    back = random.uniform(1.5, 3.5)
+    tab.actions.move(-back, 0, duration=random.uniform(0.08, 0.14))
+    time.sleep(random.uniform(0.1, 0.2))
+    tab.actions.move(back + random.uniform(0.5, 1.5), 0, duration=random.uniform(0.08, 0.14))
+    time.sleep(0.1)
+    tab.actions.release()
+    return True
+
+
 def qyer(tab, browser, phone, dry_run=True):
-    """75 穷游网：新版注册页 input.input-phone -> 点 button.btn-valid 发送验证码。
-    站点挂网易易盾滑块（c.dun.163.com/necaptcha），按钮变倒计时不代表真发码。"""
+    """75 穷游网：注册页 input.input-phone -> 点 button.btn-valid 触发网易易盾拼图滑块。
+
+    易盾形态见 _yidun_gap；过验证后页面**自动** POST /qcross/passport/register/mobile/sms
+    真发码，不用再点按钮（点按钮只会让文案变「重新发送(60s)」，并不发码；
+    checkmobile 只校验手机号，也不算发码）。
+    2026-12-10 实测：缺口定位与 ddddocr slide_match 结果一致，check 返回
+    {"data":{"result":true,"validate":"MZDFD..."}}，随后 sms 返回 511114（本地测试号频控），
+    链路已通。轨迹参数见 _yidun_drag。
+    """
     tab.get('https://passport.qyer.com/register/mobile?ref=https%3A%2F%2Fwww.qyer.com%2F', timeout=25)
-    time.sleep(2)
-    tel = _find(tab, 'css=input.input-phone', timeout=5)
-    btn = _find(tab, 'css=button.btn-valid', timeout=5)
+    time.sleep(3)
+    tel = _find(tab, 'css=input.input-phone', timeout=6)
+    btn = _find(tab, 'css=button.btn-valid', timeout=6)
     if not (tel and btn):
         logger.info('穷游网失败：未找到手机号/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('穷游网 dry-run 通过'); return None
-    # 监听真实发码接口（checkmobile 只是校验手机号，不算发码）
-    return _send(tab, '穷游网', phone, ['sendsms', 'sendcode', 'sms/send', 'verifycode'],
-                 lambda: _click(btn), timeout=16)
+
+    body = None
+    tab.listen.start()
+    _click(btn)
+    for attempt in range(1, 4):
+        ready = False
+        for _ in range(15):
+            time.sleep(1)
+            if tab.run_js("var i=document.querySelector('img.yidun_bg-img');"
+                          "return !!(i&&i.complete&&i.naturalWidth>100&&"
+                          "i.getBoundingClientRect().width>200&&document.querySelector('.yidun_slider'));"):
+                ready = True
+                break
+        if not ready:
+            logger.info(f'穷游网易盾面板未出现（第{attempt}次）'); break
+        gap = _yidun_gap(tab)
+        if not gap:
+            logger.info(f'穷游网易盾取图/定位失败（第{attempt}次）'); break
+        dist, score = gap
+        logger.info(f'穷游网易盾缺口 {dist:.1f}px（置信度 {score:.2f}，第{attempt}次）')
+        if not _yidun_drag(tab, dist):
+            logger.info('穷游网易盾未找到滑块'); break
+        passed = False
+        for _ in range(16):
+            pkt = tab.listen.wait(timeout=1.2, count=1)
+            if not pkt:
+                continue
+            try:
+                url = pkt.request.url
+            except Exception:
+                continue
+            rb = str(pkt.response.body)
+            if '/api/v3/check' in url:
+                logger.info(f'穷游网易盾 check：{rb[:110]}')
+                if '"result":true' in rb or '"result": true' in rb:
+                    passed = True
+            elif 'register/mobile/sms' in url:
+                body = pkt.response.body
+                if body:
+                    return body
+        if passed:
+            # 已过验证，继续等服务端发码包
+            for _ in range(10):
+                pkt = tab.listen.wait(timeout=1.2, count=1)
+                if not pkt:
+                    continue
+                try:
+                    url = pkt.request.url
+                except Exception:
+                    continue
+                if 'register/mobile/sms' in url:
+                    return pkt.response.body
+            return {'result': 'error', 'data': {'msg': '易盾已通过，短信接口未回包'}}
+        try:
+            _click(_find(tab, 'css=.yidun_refresh', timeout=1))
+        except Exception:
+            pass
+        time.sleep(1.5)
+    return body
 
 
 def haier(tab, browser, phone, dry_run=True):
