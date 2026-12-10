@@ -1724,3 +1724,12 @@
 2026-12-10 11:29:40,802 - INFO - guhai 失败: 未拿到响应或站点返回失败
 2026-12-10 11:29:41,823 - INFO - 结果文件：result.csv
 2026-12-10 11:29:41,963 - INFO - README 站点成功率已更新（91 个站点）
+
+========== RUN START 2026-12-10 11:30:53 ==========
+2026-12-10 11:31:09,874 - INFO - [DIAG] requests 失败 ConnectTimeout: HTTPSConnectionPool(host='www.guhai.com.cn', port=443): Max retries exceeded with url: /register.html (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.guhai.com.cn', port=443) at 0x74b55eb9c080>, 'Connection to www.guhai.com.cn timed out. (connect timeout=15)')) 用时15.4s
+2026-12-10 11:33:56,079 - INFO - [DIAG] get 返回 181.6s url=https://www.guhai.com.cn/register.html
+2026-12-10 11:35:20,170 - INFO - [DIAG] 轮询 36s 找到=False title='新标签页' 文本=''
+2026-12-10 11:35:27,178 - INFO - 股海失败：未找到手机号输入框
+2026-12-10 11:35:27,178 - INFO - guhai 失败: 未拿到响应或站点返回失败
+2026-12-10 11:35:28,201 - INFO - 结果文件：result.csv
+2026-12-10 11:35:28,435 - INFO - README 站点成功率已更新（91 个站点）
