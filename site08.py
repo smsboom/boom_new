@@ -442,22 +442,20 @@ def qyer(tab, browser, phone, dry_run=True):
     body = None
     tab.listen.start()
     _click(btn)
-    # [DIAG] 点击后收一圈包，确认云端是否真的去加载易盾（临时日志）
+    # [DIAG] 点击后用 performance 资源条目确认云端真实请求（临时日志）
     try:
-        seen = []
-        for _ in range(12):
-            pkt = tab.listen.wait(timeout=1.2, count=1)
-            if not pkt:
-                continue
-            try:
-                u = pkt.request.url
-            except Exception:
-                continue
-            if 'passport.qyer.com' in u or 'dun.163' in u or '126.net' in u:
-                seen.append(f'{pkt.request.method} {u[:68]} :: {str(pkt.response.body)[:70]}')
-        logger.info('穷游网[DIAG] 点击后包：' + ' || '.join(seen[:8]))
-    except Exception:
-        pass
+        time.sleep(4)
+        diag = tab.run_js("""
+var rs = performance.getEntriesByType('resource').map(function(e){return e.name;});
+var hit = rs.filter(function(u){ return /dun\\.163|cstaticdun|126\\.net|qyer\\.com/.test(u); });
+return {total: rs.length,
+        last: hit.slice(-10).map(function(u){return u.slice(0, 86);}),
+        btn: (document.querySelector('button.btn-valid')||{}).textContent,
+        yidun: !!document.querySelector('.yidun_popup, img.yidun_bg-img')};
+""")
+        logger.info(f'穷游网[DIAG] {diag}')
+    except Exception as ex:
+        logger.info(f'穷游网[DIAG] 失败 {type(ex).__name__}: {ex}')
     time.sleep(1.5)
     # 云端真实点击偶尔不触发（元素被遮挡/未渲染完），补一次 JS 点击
     if not tab.run_js("return !!document.querySelector('.yidun_popup, img.yidun_bg-img');"):
