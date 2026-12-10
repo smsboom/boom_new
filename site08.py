@@ -411,12 +411,30 @@ def qyer(tab, browser, phone, dry_run=True):
     {"data":{"result":true,"validate":"MZDFD..."}}，随后 sms 返回 511114（本地测试号频控），
     链路已通。轨迹参数见 _yidun_drag。
     """
-    tab.get('https://passport.qyer.com/register/mobile?ref=https%3A%2F%2Fwww.qyer.com%2F', timeout=25)
+    tab.get('https://passport.qyer.com/register/mobile?ref=https%3A%2F%2Fwww.qyer.com%2F', timeout=40)
     time.sleep(3)
-    tel = _find(tab, 'css=input.input-phone', timeout=6)
-    btn = _find(tab, 'css=button.btn-valid', timeout=6)
+    # 云端出口访问 passport.qyer.com 偶尔很慢，SSR 表单要几十秒才出来；轮询并中途重载
+    tel = btn = None
+    for i in range(9):
+        tel = _find(tab, 'css=input.input-phone', timeout=2)
+        btn = _find(tab, 'css=button.btn-valid', 'text=发送验证码', timeout=2)
+        if tel and btn:
+            break
+        if i in (2, 5):
+            logger.info(f'穷游网第{i + 1}轮未找到表单，重载页面（url={str(tab.url)[:70]}）')
+            try:
+                tab.get('https://passport.qyer.com/register/mobile?ref=https%3A%2F%2Fwww.qyer.com%2F',
+                        timeout=40)
+            except Exception:
+                pass
+        time.sleep(2)
     if not (tel and btn):
-        logger.info('穷游网失败：未找到手机号/发送按钮'); return None
+        try:
+            txt_len = tab.run_js("return (document.body.innerText||'').length")
+        except Exception:
+            txt_len = -1
+        logger.info(f'穷游网失败：未找到手机号/发送按钮（url={str(tab.url)[:80]}，正文长度={txt_len}）')
+        return None
     tel.input(phone)
     if dry_run:
         logger.info('穷游网 dry-run 通过'); return None
