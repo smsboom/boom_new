@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """site10.py：站点 91-100（原 input.py 的 a10~j10）。
 
-2026-12-10 逐站探查后重写。原脚本这 10 个全是「图形码 + 通用 slide 拖 380」的粗暴写法，
-现在按各站真实链路拆分：图形码走 OCR（a8 套路），阿里云滑条按轨道宽拖动，
-阿里云拼图用 alpha mask 匹配缺口，站点已下线/风控的保留结构并日志说明原因。
+10 个站点函数全部保留原脚本的链路：原代码里的滑块（`#nc_2_n1z` / `#nc_1_n1z`，由
+`_nc_slide` 按原 `slide()` 的 ease_out_expo 轨迹拖固定距离）、图形码节点、监听接口
+（`/send_verify_code`、`/sentCode`、`getstaffcode.asp`、`/sms`、`/send-security-code`）
+都照抄，只在原选择器已从页面下线时记录一句日志，再走站点改版后的兜底链路
+（阿里云纯滑条 / 阿里云拼图 alpha mask 匹配缺口），保证每个站点都真去点、真去监听。
 """
 import time
 import base64
