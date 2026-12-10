@@ -84,8 +84,9 @@ this.dispatchEvent(new Event('change', {bubbles:true}));
         return False
 
 
-def _send_any(tab, site, phone, keywords, click_fn, timeout=14):
-    """全量监听 + 按 URL 关键字筛（云端 targets 会漏包），返回响应 body。"""
+def _send_any(tab, site, phone, keywords, click_fn, timeout=14, body_has=None):
+    """全量监听 + 按 URL 关键字筛（云端 targets 会漏包），返回响应 body。
+    body_has：进一步要求响应体里含指定字符串（用来跳过阿里云「下发验证码」的初始化包）。"""
     tab.listen.start()
     pkt = None
     try:
@@ -105,6 +106,13 @@ def _send_any(tab, site, phone, keywords, click_fn, timeout=14):
             except Exception:
                 continue
             if any(k in url for k in keywords):
+                if body_has:
+                    try:
+                        bd = got.response.body
+                    except Exception:
+                        continue
+                    if body_has not in str(bd):
+                        continue
                 pkt = got
                 break
     except Exception as ex:
@@ -126,14 +134,73 @@ def _send_any(tab, site, phone, keywords, click_fn, timeout=14):
     return body
 
 
-def _ocr_img(img_bytes):
+def _ocr_img(img_bytes, ranges=None):
     if not img_bytes or ddddocr is None:
         return ''
     try:
-        return ddddocr.DdddOcr(show_ad=False).classification(img_bytes) or ''
+        ocr = ddddocr.DdddOcr(show_ad=False)
+        if ranges is not None:
+            try:
+                ocr.set_ranges(ranges)          # 原 input.py 的 set_ranges(6) 等写法
+            except Exception:
+                pass
+        return ocr.classification(img_bytes) or ''
     except Exception as ex:
         logger.info(f'OCR 失败：{type(ex).__name__}: {ex}')
         return ''
+
+
+def _wait_pkt(tab, site, keywords, timeout=10):
+    """监听已 start() 的情况下，按 URL 关键字等一个包（原 input.py 的 listen.wait 写法）。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        got = tab.listen.wait(timeout=2, count=1)
+        if not got:
+            continue
+        try:
+            url = got.request.url
+        except Exception:
+            continue
+        if any(k in url for k in keywords):
+            try:
+                body = got.response.body
+            except Exception:
+                continue
+            logger.info(f'----{site}----：{str(body)[:300]}')
+            return body
+    logger.info(f'{site}失败：未抓到响应')
+    return None
+
+
+def _nc_slide(tab, knob, distance):
+    """原 input.py a10/e10/f10 里的 slide()：ease_out_expo 轨迹 + 尾部回抖。
+    与 _drag_knob 的区别是轨迹函数完全照抄原脚本（1-2^(-10p)、每步 10-20ms、
+    尾部 +5/+2/+3 再 -3/-2/-5）。"""
+    tab.actions.hold(knob)
+    temp_track = 0
+    temp_time = 0
+    count = 30 + int(distance / 2)
+    t = random.randint(50, 100)
+    _x = 0
+    for i in range(count):
+        p = i / float(count)
+        x = round((1 if p == 1 else 1 - pow(2, -10 * p)) * distance)
+        t += random.randint(10, 20)
+        if x == _x:
+            continue
+        tab.actions.move(offset_x=x - temp_track, offset_y=0, duration=(t - temp_time) / 1000.0)
+        temp_track = x
+        temp_time = t
+        _x = x
+    tab.actions.move(offset_x=5, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    tab.actions.move(offset_x=2, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    tab.actions.move(offset_x=3, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    time.sleep(0.1)
+    tab.actions.move(offset_x=-3, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    tab.actions.move(offset_x=-2, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    tab.actions.move(offset_x=-5, offset_y=round(random.uniform(1.0, 3.0), 0), duration=.1)
+    time.sleep(0.1)
+    tab.actions.release()
 
 
 def _img_bytes_by_canvas(host, sel_js):
@@ -228,9 +295,10 @@ def _puzzle_gap_x(bg, pc):
 
 
 def cnki(tab, browser, phone, dry_run=True):
-    """91 中国知网：注册页 #txtMobile + 密码 + 勾 protocolFlag -> #smsbtn
-    -> 腾讯防水墙 tcaptcha（turing.captcha.qcloud.com）弹「拖动下方滑块完成拼图」。
-    防水墙轨迹加密、服务端校验，按约定不硬攻，保留结构并日志说明。"""
+    """91 中国知网：原 input.py a10 链路 ——
+    #txtMobile 填号 -> 按住 #nc_2_n1z 拖 300px -> 点 #smsbtn -> listen /send_verify_code。
+    实测站点已把滑块换成腾讯防水墙（#tCaptchaDyContent，turing.captcha.qcloud.com），
+    #nc_2_n1z / #nc_1_n1z 都已不在 DOM 里；有滑块就按原脚本拖，没有就记录并说明不硬攻。"""
     tab.get('https://my.cnki.net/Register/CommonRegister.html', timeout=30)
     time.sleep(2)
     tel = _find(tab, '#txtMobile', timeout=8)
@@ -241,27 +309,49 @@ def cnki(tab, browser, phone, dry_run=True):
         tab.run_js("""
 var p=[...document.querySelectorAll('input[type=password]')].find(function(e){return e.getBoundingClientRect().width>0;});
 if(p){ p.value='Abcd123456'; p.dispatchEvent(new Event('input',{bubbles:true})); }
-var c=document.querySelector('#protocolFlag'); if(c&&!c.checked) c.click();
+document.querySelectorAll('#protocolFlag, .protocol-checkbox, input[type=checkbox]').forEach(function(c){
+  if(c && !c.checked) c.click();
+});
 """)
     except Exception:
         pass
-    btn = _find(tab, '#smsbtn', timeout=5)
+    btn = _find(tab, '#smsbtn', timeout=6)
     if dry_run:
         logger.info('知网 dry-run 通过'); return None
     if not btn:
         logger.info('知网失败：未找到获取验证码按钮'); return None
+
+    # ---- 原 a10：先过滑块 #nc_2_n1z，拖 300px ----
+    knob = _find(tab, '#nc_2_n1z', '#nc_1_n1z', timeout=2)
+    if knob:
+        logger.info('知网：命中原始滑块 #nc_*_n1z，按原脚本拖 300px')
+        try:
+            _nc_slide(tab, knob, 300)
+            time.sleep(2)
+        except Exception as ex:
+            logger.info(f'知网拖动异常：{type(ex).__name__}: {ex}')
+    else:
+        logger.info('知网：原 a10 的滑块 #nc_2_n1z 已下线，现为腾讯防水墙 #tCaptchaDyContent')
+
+    # ---- 原 a10：监听 /send_verify_code 后点 #smsbtn ----
+    tab.listen.start(targets='/send_verify_code')
     _click(btn)
-    time.sleep(3)
-    has_tc = False
+    body = _wait_pkt(tab, '知网', ['send_verify_code'], timeout=10)
     try:
-        has_tc = tab.run_js(
-            "return !!document.querySelector('#tCaptchaDyContent, .tencent-captcha-dy__content, .tcaptcha-transform');")
+        tab.listen.stop()
     except Exception:
         pass
-    if has_tc:
-        logger.info('知网失败：触发腾讯防水墙拼图（拖动滑块完成拼图），轨迹加密需人工，按约定不硬攻')
+    if body is None:
+        has_tc = False
+        try:
+            has_tc = tab.run_js(
+                "return !!document.querySelector('#tCaptchaDyContent, .tencent-captcha-dy__content, .tcaptcha-transform');")
+        except Exception:
+            pass
+        if has_tc:
+            logger.info('知网失败：触发腾讯防水墙拼图（拖动滑块完成拼图），轨迹加密需人工，按约定不硬攻')
         return None
-    return _send_any(tab, '知网', phone, ['send_verify_code', 'verify_code'], lambda: None, timeout=6)
+    return body
 
 
 def idcyq(tab, browser, phone, dry_run=True):
@@ -303,9 +393,10 @@ def idcyq(tab, browser, phone, dry_run=True):
 
 
 def jfbym(tab, browser, phone, dry_run=True):
-    """93 云码 jfbym：注册表单已改为「手机号 + QQ + 图片验证码 + 密码」，
-    短信验证码按钮 #sentCode 已下线，注册走 QQ 邮箱验证；图形码是 4 个汉字 + 干扰线，
-    ddddocr 准确率低。保留结构，日志说明站点已变更。"""
+    """93 云码：原 input.py c10 链路 —— #phone 填号 -> 取图 #imgVer -> OCR 填 #imgCode
+    -> 点 #sentCode -> listen /sentCode（原脚本 range=6，即只认字母数字，这里同样传 6）。
+    实测 #sentCode 已从 DOM 下线（注册改成「手机号 + QQ 邮箱 + 图片验证码」，短信入口取消），
+    #imgVer / #imgCode 仍在。原链路的每一步都保留，取不到按钮时记录站点已变更。"""
     tab.get('https://console.jfbym.com/register/?domain=https%3A%2F%2Fwww.jfbym.com', timeout=30)
     time.sleep(2)
     tel = _find(tab, '#phone', timeout=8)
@@ -314,70 +405,113 @@ def jfbym(tab, browser, phone, dry_run=True):
     _fill(tel, phone)
     if dry_run:
         logger.info('云码 dry-run 通过'); return None
-    btn = _find(tab, '#sentCode', timeout=2)
-    if not btn:
-        logger.info('云码失败：页面已无短信验证码按钮（#sentCode 下线），现为 QQ 邮箱验证注册')
-        return None
-    img = _img_bytes_by_canvas(tab, "document.querySelector('#imgVer')")
-    code = _ocr_img(img)
-    if code:
-        inp = _find(tab, '#imgCode', timeout=2)
-        if inp:
-            inp.clear(); inp.input(code)
-    return _send_any(tab, '云码', phone, ['sentCode'], btn, timeout=10)
+    img_js = "document.querySelector('#imgVer')"
+    body = None
+    for attempt in range(1, 6):
+        code = _ocr_img(_img_bytes_by_canvas(tab, img_js), ranges=6)
+        logger.info(f'云码图形码第{attempt}次 OCR：{code!r}')
+        if code:
+            inp = _find(tab, '#imgCode', timeout=3)
+            if inp:
+                try:
+                    inp.clear()
+                except Exception:
+                    pass
+                _fill(inp, code)
+        btn = _find(tab, '#sentCode', 'text=获取验证码', 'text=发送验证码', timeout=2)
+        if not btn:
+            logger.info('云码失败：原 c10 的 #sentCode 已下线，站点改为 QQ 邮箱验证注册（无短信入口）')
+            return None
+        tab.listen.start(targets='/sentCode')
+        _click(btn)
+        body = _wait_pkt(tab, '云码', ['sentCode'], timeout=10)
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if body:
+            return body
+        _click(_find(tab, '#imgVer', timeout=2))
+        time.sleep(1.5)
+    return body
 
 
 def onezhlogin(tab, browser, phone, dry_run=True):
-    """94 第一展会网(登录页)：/reg/login.asp -> 点「手机号登陆」-> #mobile + 图形码 #fiCode
-    （图 #yzm2）-> #gaincode -> getstaffcode.asp。与 81 的注册页是同一站的不同入口。"""
+    """94 第一展会网（登录页）：完全照原 input.py d10 ——
+    点 login_R_top 第 3 个 span「手机号登陆」-> #mobile 填号
+    -> 取图 #login_staff > div.account > div:nth-child(2) > img（src=/common/ValidateCodeReg.asp）
+    -> OCR 填 #fiCode -> 点 #gaincode -> listen getstaffcode.asp。
+    原脚本用 get_screenshot 落盘取图（会污染仓库 + 隐藏元素 NoRectError），
+    这里改成对同一节点做 canvas 取图，逻辑一致。"""
     tab.get('https://www.onezh.com/reg/login.asp', timeout=30)
     time.sleep(2)
-    try:
-        tab.run_js("""
+    sp = _find(tab, 'body > div.login > div.login_R > div.login_R_top > span:nth-child(3)', timeout=5)
+    if sp:
+        _click(sp)
+    else:
+        try:
+            tab.run_js("""
 var hit=null;
 document.querySelectorAll('a,li,span,div').forEach(function(e){
   if((e.textContent||'').trim()==='手机号登陆') hit=e;
 });
 if(hit) hit.click();
 """)
-    except Exception:
-        pass
+        except Exception:
+            pass
     time.sleep(2)
-    tel = _find(tab, '#mobile', timeout=6)
+    tel = _find(tab, '#mobile', timeout=8)
     if not tel:
         logger.info('创配失败：未找到手机号输入框'); return None
     _fill(tel, phone)
-    btn = _find(tab, '#gaincode', timeout=5)
+    btn = _find(tab, '#gaincode', timeout=6)
     if dry_run:
         logger.info('创配 dry-run 通过'); return None
     if not btn:
         logger.info('创配失败：未找到获取验证码按钮'); return None
 
+    img_js = ("document.querySelector('#login_staff > div.account > div:nth-child(2) > img')"
+              " || document.querySelector('#yzm2')")
+    refresh_js = ("var e=document.querySelector('#login_staff > div.account > div:nth-child(2) > img');"
+                  "if(e) e.click();")
     body = None
-    for attempt in range(1, 4):
-        img = _img_bytes_by_canvas(tab, "document.querySelector('#yzm2')")
-        code = _ocr_img(img)
+    for attempt in range(1, 6):
+        code = _ocr_img(_img_bytes_by_canvas(tab, img_js))
         logger.info(f'创配图形码第{attempt}次 OCR：{code!r}')
         if code:
             inp = _find(tab, '#fiCode', timeout=3)
             if inp:
-                inp.clear(); inp.input(code)
-        body = _send_any(tab, '创配', phone, ['getstaffcode'], btn, timeout=10)
-        if body:
-            return body
-        _click(_find(tab, '#yzm2', timeout=2))
+                try:
+                    inp.clear()
+                except Exception:
+                    pass
+                _fill(inp, code)
+            tab.listen.start(targets='getstaffcode')
+            _click(btn)
+            body = _wait_pkt(tab, '创配', ['getstaffcode'], timeout=10)
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+            if body:
+                return body
+        # 失败：点图换一张再试
+        try:
+            tab.run_js(refresh_js)
+        except Exception:
+            pass
         time.sleep(1.5)
     return body
 
 
 def jsdesign(tab, browser, phone, dry_run=True):
-    """95 即时设计：登录页填手机号 -> 勾协议 -> 「下一步」-> 「获取验证码」
-    -> 阿里云拼图（300x200 背景 + 52x200 竖条）-> 拖动对缺口。
-    缺口用 alpha mask 匹配（0.9+ 置信度），但阿里云仍返回 VerifyResult:False，
-    属轨迹特征风控，保留实现并日志说明。"""
+    """95 即时设计：原 input.py e10 链路 —— 填手机号 -> listen /sms -> 点「获取验证码」
+    -> 按住 #nc_2_n1z 拖 380px。站点现在把滑块换成了阿里云拼图
+    （#aliyunCaptcha-img 300×200 + #aliyunCaptcha-puzzle 52×200），
+    所以两种都试：有 #nc_*_n1z 就按原脚本拖 380，没有就走阿里云拼图（alpha mask 匹配缺口）。"""
     tab.get('https://js.design/login?type=register&by=phone', timeout=30)
     time.sleep(3)
-    tel = _find(tab, 'tag:input@placeholder=输入手机号', timeout=15)
+    tel = _find(tab, 'css=input[type=text]', 'tag:input@placeholder=输入手机号', timeout=15)
     if not tel:
         logger.info('即时设计失败：未找到手机号输入框'); return None
     _fill(tel, phone)
@@ -387,24 +521,47 @@ def jsdesign(tab, browser, phone, dry_run=True):
     nxt = _find(tab, 'text=下一步', timeout=6)
     if dry_run:
         logger.info('即时设计 dry-run 通过'); return None
-    if not nxt:
-        logger.info('即时设计失败：未找到下一步按钮'); return None
-    _click(nxt)
-    time.sleep(2)
-    get_btn = _find(tab, 'text=获取验证码', timeout=6)
+    if nxt:
+        _click(nxt)
+        time.sleep(1.5)
+    get_btn = _find(tab, 'text=获取验证码', timeout=8)
     if not get_btn:
         logger.info('即时设计失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start()
     _click(get_btn)
-    # 拼图弹窗有 1~3s 加载延迟，轮询等图出现
-    bg_el = pc_el = knob = None
+    time.sleep(2.5)
+
+    # ---- 原 e10：有 #nc_2_n1z 就拖 380px，默认监听 /sms ----
+    knob = _find(tab, '#nc_2_n1z', '#nc_1_n1z', timeout=2)
+    if knob:
+        logger.info('即时设计：命中原始滑块 #nc_*_n1z，按原脚本拖 380px')
+        try:
+            _nc_slide(tab, knob, 380)
+        except Exception as ex:
+            logger.info(f'即时设计拖动异常：{type(ex).__name__}: {ex}')
+        body = _wait_pkt(tab, '即时设计', ['/sms', 'sms'], timeout=10)
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        return body
+    try:
+        tab.listen.stop()
+    except Exception:
+        pass
+    logger.info('即时设计：原 e10 的 #nc_2_n1z 已下线，改走阿里云拼图')
+
+    # ---- 兜底：阿里云拼图（300×200 背景 + 52×200 竖条）----
+    bg_el = pc_el = knob2 = None
     for _ in range(12):
         time.sleep(1.5)
         bg_el = _find(tab, f'css={ALI_PUZZLE_BG}', timeout=1)
         pc_el = _find(tab, f'css={ALI_PUZZLE_PC}', timeout=1)
-        knob = _find(tab, f'css={ALI_SLIDING_KNOB}', timeout=1)
-        if bg_el and pc_el and knob:
+        knob2 = _find(tab, f'css={ALI_SLIDING_KNOB}', timeout=1)
+        if bg_el and pc_el and knob2:
             break
-    if not (bg_el and pc_el and knob):
+    if not (bg_el and pc_el and knob2):
         logger.info('即时设计失败：阿里云拼图未加载'); return None
     try:
         bg = decode_img(bg_el.attr('src') or '')
@@ -416,62 +573,106 @@ def jsdesign(tab, browser, phone, dry_run=True):
         logger.info('即时设计失败：缺口识别失败'); return None
     dist = gap * bg_el.rect.size[0] / float(bg.shape[1])
     logger.info(f'即时设计缺口 {gap}px 置信度 {score:.2f} -> 拖 {dist:.1f}px')
-    _drag_knob(tab, knob, dist, steps=40)
+    _drag_knob(tab, knob2, dist, steps=40)
     time.sleep(1.5)
-    body = _send_any(tab, '即时设计', phone, ['captcha-open'], lambda: None, timeout=8)
+    body = _send_any(tab, '即时设计', phone, ['captcha-open'], lambda: None,
+                     timeout=10, body_has='VerifyResult')
     if body and 'VerifyResult' in str(body) and 'True' not in str(body):
         logger.info('即时设计失败：阿里云 VerifyResult:False（轨迹特征未通过）')
     return body
 
 
 def jlc(tab, browser, phone, dry_run=True):
-    """96 嘉立创：注册中心 -> 点「手机号注册」tab -> 填号 + 勾协议 -> 「下一步」
-    -> 弹「安全验证」阿里云滑条 -> check-sms-risk。
-    实测风控接口恒返回 code:102280『检测到当前环境有风险，需要安全验证！』。"""
-    tab.get('https://passport.jlc.com/register?appId=JLC_OSHWHUB&backCode=1'
-            '&redirectUrl=https%3A%2F%2Foshwhub.com', timeout=35)
+    """96 嘉立创：原 input.py f10 链路 —— 点「手机号注册」tab 图标 -> 填手机号
+    -> listen /send-security-code -> 按住 #nc_1_n1z 拖 380px -> 勾协议 -> 点提交
+    -> 浏览器发 /send-security-code。
+    站点现在没 #nc_1_n1z，改成点「下一步」弹阿里云滑条，且风控接口恒返回
+    code:102280『检测到当前环境有风险，需要安全验证！』。两种滑块都保留。"""
+    page = ('https://passport.jlc.com/register?appId=JLC_OSHWHUB&backCode=1'
+            '&redirectUrl=https%3A%2F%2Foshwhub.com')
+    tab.get(page, timeout=35)
     time.sleep(5)
-    try:
-        tab.run_js("""
-document.querySelectorAll('button').forEach(function(e){
+    # 原 f10 的 tab 图标选择器
+    icon = _find(tab, '#__layout > div > div > div > main > div > div > div > div.text-center'
+                      ' > div.flex.justify-center > button:nth-child(1) > div.icon', timeout=3)
+    if icon:
+        _click(icon)
+    else:
+        try:
+            tab.run_js("""
+document.querySelectorAll('button,div,span').forEach(function(e){
   if((e.textContent||'').trim()==='手机号注册') e.click();
 });
 """)
-    except Exception:
-        pass
+        except Exception:
+            pass
     time.sleep(2)
     tel = None
     for _ in range(10):
-        tel = _find(tab, 'tag:input@placeholder=请输入手机号码', timeout=1)
+        tel = _find(tab, '#__layout > div > div > div > main > div > div > div > div.wrapper > form'
+                         ' > div:nth-child(1) > div > div > div > input',
+                    'tag:input@placeholder=请输入手机号码', timeout=1)
         if tel:
             break
         time.sleep(1.5)
     if not tel:
         logger.info('嘉立创失败：未找到手机号输入框'); return None
     _fill(tel, phone)
+    if dry_run:
+        logger.info('嘉立创 dry-run 通过'); return None
+
+    tab.listen.start(targets='/send-security-code')
+    # ---- 原 f10：有 #nc_1_n1z 就拖 380px，再勾协议点提交 ----
+    knob = _find(tab, '#nc_1_n1z', '#nc_2_n1z', timeout=2)
+    if knob:
+        logger.info('嘉立创：命中原始滑块 #nc_*_n1z，按原脚本拖 380px')
+        try:
+            _nc_slide(tab, knob, 380)
+            time.sleep(3)
+        except Exception as ex:
+            logger.info(f'嘉立创拖动异常：{type(ex).__name__}: {ex}')
+        try:
+            tab.run_js("""
+document.querySelectorAll('label span.el-checkbox__input > span, input[type=checkbox]').forEach(function(e){
+  if(e && !(e.checked)) e.click();
+});
+""")
+        except Exception:
+            pass
+        sub = _find(tab, '#__layout > div > div > div > main > div > div > div > div.wrapper > form'
+                        ' > div:nth-child(3) > div > div > button > span', 'text=下一步', timeout=6)
+        if sub:
+            _click(sub)
+        body = _wait_pkt(tab, '嘉立创', ['send-security-code'], timeout=10)
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if body:
+            return body
+    else:
+        logger.info('嘉立创：原 f10 的 #nc_1_n1z 已下线，改走「下一步」+ 阿里云滑条')
+
+    # ---- 兜底：勾协议 -> 下一步 -> 阿里云滑条 -> check-sms-risk ----
     try:
         tab.run_js("var b=document.querySelector('input[type=checkbox]'); if(b&&!b.checked) b.click();")
     except Exception:
         pass
     nxt = _find(tab, 'text=下一步', timeout=6)
-    if dry_run:
-        logger.info('嘉立创 dry-run 通过'); return None
-    if not nxt:
-        # Vue 渲染按钮层级较深，text 选择器偶发取不到，退化为 JS 找可见的「下一步」
-        clicked = tab.run_js("""
+    if nxt:
+        _click(nxt)
+    else:
+        try:
+            tab.run_js("""
 var hit=null;
 document.querySelectorAll('button,span,div').forEach(function(e){
-  var t=(e.textContent||'').trim();
-  var r=e.getBoundingClientRect();
+  var t=(e.textContent||'').trim(); var r=e.getBoundingClientRect();
   if(t==='下一步' && r.width>0 && r.height>0) hit=e;
 });
-if(hit){ hit.click(); return 'clicked'; }
-return '';
+if(hit) hit.click();
 """)
-        if not clicked:
-            logger.info('嘉立创失败：未找到下一步按钮'); return None
-    else:
-        _click(nxt)
+        except Exception:
+            pass
     time.sleep(3)
     body = _send_any(tab, '嘉立创', phone, ['check-sms-risk', 'send-security-code'],
                      lambda: None, timeout=8)
