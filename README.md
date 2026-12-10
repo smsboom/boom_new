@@ -198,6 +198,23 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 0.0%（0/4） |
 | 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/6） |
 
+### `site09.py`（81-90）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 待验证 |
+| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 待验证 |
+| 83 | alo7 | 爱乐奇 | ⚠️ 注册面板 SPA 改版需适配 | 待验证 |
+| 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 待验证 |
+| 85 | ibaotu | 包图网 | ❌ 网易易盾滑块 | 待验证 |
+| 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 待验证 |
+| 87 | mockplus | 慕客 | ❌ 阿里云滑块 | 待验证 |
+| 88 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 待验证 |
+| 89 | feemoo | feemoo | ⚠️ 改为扫码/账号登录，短信入口需再找 | 待验证 |
+| 90 | sspai | 少数派 | ❌ nc_ 滑块 | 待验证 |
+
+> 注：site09 来自 2026-12-10 本地无头浏览器逐站探查。`onezh` 页面已改版为完整注册页（`#loginname`/`#password1`/`#password2`/`#mobile`/`#verifyCode` + `#btn`），图片验证码用页面内 fetch src 转 base64 取图（元素截图会 NoRectError），接口 `POST reg/registerCode.asp` 返回 `{"states":"ok"}` 成功（本地测试号触发阿里云天级流控，链路已通）；`hstong` 本地实测跑通，勾协议 → 字符验证码 OCR → `POST /passport/rest/login/sms/code` 返回 `success:True/code:00000`。失败站点：`sony` 本地与云端均 403；`moyan`（lunwen.168096.com）、`madmen`（mad-men.com）返回错误页不可达；`ibaotu` 网易易盾 nc_ 滑块、`mockplus` 阿里云滑块、`sspai` nc_ 滑块，云端 IP 环境按约定不硬攻；`alo7` 注册面板 SPA 切换不稳定、`feemoo` 当前仅扫码/账号密码登录，短信入口变更，保留结构待适配。
+
 > 注：site08 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48323890050`（手机号尾号 5544）**5/10 成功**。按用户提供的 a8 参考代码统一改造验证码链路：「点验证码图刷新换一张 → 取图 → OCR → 填入 → by_js 点发送 → 监听响应 → 失败重试」，滑块站点复用 `captcha.py` 的 `solve_slider`。成功 5 个：`renrendoc` 人人文库（验证码是**算术题**如 `16+3=`，ddddocr 默认 ranges 读算式后 `eval` 算结果，set_ranges(6) 反而把 + 读成 x/t；先点发送按钮激活→点图刷新→截图→读算式→by_js 点发送，接口 `sendCode.html` 返回 `code:200 发送成功`，重试 10 次）；`gapc` 纯接口；`fanli` 严格判 `status:1`（`status:20006` 验证码错误不算成功）+ 字符重试；`haier` 海尔招聘（base64 data URI 验证码 `#code img` → `#imageCode`，a8 重试，接口 `sendVerifyCode` 返回 `result:SUCCESS`）；`abiz` 百卓（百度拼图滑块 `img.fcaptcha-backImg` + 竖条 `fcaptcha-bock-backImg` + `.fcaptcha-verify-move-block` 用 `solve_slider` 求解，接口 `sendMobileCodeV2` 返回 `retCode:0`）。失败 5 个：`lifevc` 站点封禁网页注册（恒 `Status:2 请下载APP`，已修正为不算成功）、`qyer` 网易易盾滑块、`guhai` 极验无感升级成滑块（canvas 背景，`solve_slider` 取不到）、`todesk` 站点不可达+vue-slider、`zol` 手写体验证码 ddddocr 识别率低，均属站点风控/封禁按约定不硬攻。
 
 > 注：site07 来自 2026-12-09 本地无头浏览器逐站探查 + 云端验证，最终干净版 run `48266769877`（手机号尾号 5544）**8/10 成功**。接口确认：`yiihuu` 登录弹窗在 iframe `#J_iframe`（passport.yiihuu.com），`#J_phone` 填号后拖 `#aliyunCaptcha-sliding-slider` 纯滑动条到最右（无拼图背景），点 `span.obtain` 触发 `POST passport.yiihuu.com/js-api.php` → `{'error':0,'msg':'写入成功'}`（用 `tab.actions` 拖动，本地/云端均通过）；`heimaohui` 注册页 `input[placeholder="请输入手机号"]` → `span.sendClass` → `POST api.heimaohui.com/api/userv2/sendCaptcha` → `{'code':0,'msg':'发送成功'}`；`jcloud` `#phone` → `div.btn.send` → `POST /api/contrib/captcha/` 返回脱敏手机号；`bemfa` 点「立即注册」→ 手机注册 tab 填 `#input-21` + 密码 → 点注册，`POST go.bemfa.com/v3/regisPhone` → `{'code':0,'message':'OK'}`（注册即发码）；`youyan3d` 登录页点「其他登录方式」→ 切 tab 后**必须重新勾协议**（Vue 重渲染会重置协议状态，否则点发码按钮无请求）→ 填手机号 → `button.captcha-input__button` → `POST apis.youyan.xyz/user/mobile/send_sms_code/` → `{'error_code':0}`；`qgyyzs` `#Mobile` → `#sendbutton` → JSONP `/SendSmsYzm` → `code:200 发送成功`；`zuiyouliao` `/main/Reg` 填号 → `POST /sendCode` → `{'code':200,'status':True}`（站点反复弹 alert，safe_execute 的 auto_handle_alert 已处理）；`cttamsc` `#register_form_telephone` → 勾协议 → JS 点 `span`「获取验证码」→ `POST /api/sms/sendMsg` → `{'code':100,'message':'成功','success':True}`。`kaola` 站点在本地与云端 DNS 均不通（chrome-error），提前 return；`c3yun` 注册页需图形验证码，图片干扰线极强、ddddocr 多次识别成 `8`/`uzj`/`enab` 均不稳定，`POST /register_phone_send` 恒返回 `{'status':400,'msg':'图形验证码有误'}`，属图形验证码风控，按项目约定不硬攻（截图走内存 bytes，不落盘污染仓库）。失败站点保留结构，日志说明原因。
