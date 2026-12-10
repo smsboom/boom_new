@@ -442,17 +442,42 @@ def feemoo(tab, browser, phone, dry_run=True):
 
 
 def sspai(tab, browser, phone, dry_run=True):
-    """90 少数派 sspai：登录页手机号 -> 点「获取验证码」-> nc_ 滑块 -> /code/send。
-    滑块风控，云端 IP 基本不过。"""
+    """90 少数派 sspai：登录页 input.phone__input 填号 -> 点「登录 / 注册」
+    -> 弹阿里云验证码 2.0 的「点击验证」复选框（#aliyunCaptcha-checkbox-icon，
+    不是滑块，也不是滑动条）-> 点一下即「验证通过」并自动发
+    /api/v1/user/phone/verify/code/login/verify/code/send -> {'error': 0}。"""
     tab.get('https://sspai.com/login', timeout=25)
     time.sleep(3)
-    tel = _find(tab, 'css=.comp__PhoneInput input', 'css=input[placeholder*=手机]', timeout=5)
+    tel = _find(tab, 'css=input.phone__input', 'css=input[name=username]',
+                'css=.comp__PhoneInput input', timeout=6)
     if not tel:
         logger.info('少数派失败：未找到手机号输入框'); return None
+    try:
+        tel.click()
+        time.sleep(0.3)
+    except Exception:
+        pass
     tel.input(phone)
-    btn = _find(tab, 'css=.code__input__wrapper button', 'text=获取验证码', timeout=4)
+    time.sleep(0.5)
+    btn = _find(tab, 'text=登录 / 注册', timeout=5)
     if dry_run:
         logger.info('少数派 dry-run 通过'); return None
     if not btn:
-        logger.info('少数派失败：未找到发送按钮'); return None
-    return _send(tab, '少数派', phone, 'code/send', lambda: btn.click(by_js=True), timeout=12)
+        logger.info('少数派失败：未找到登录按钮'); return None
+    # 点登录 -> 弹阿里云「点击验证」面板
+    _click(btn)
+    time.sleep(2.5)
+    box = _find(tab, '#aliyunCaptcha-checkbox-icon', '#aliyunCaptcha-checkbox-wrapper',
+                '#aliyunCaptcha-checkbox-body', timeout=8)
+    if not box:
+        logger.info('少数派失败：未出现阿里云点击验证框'); return None
+
+    def _verify():
+        try:
+            tab.actions.move_to(box)
+            time.sleep(0.2)
+        except Exception:
+            pass
+        _click(box)
+
+    return _send(tab, '少数派', phone, 'code/send', _verify, timeout=14)
