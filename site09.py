@@ -176,7 +176,10 @@ def onezh(tab, browser, phone, dry_run=True):
         logger.info('第一展会 dry-run 通过'); return None
     return _solve_char(tab, img, cap, btn, '第一展会', phone, 'registerCode.asp',
                        ranges=0, timeout=12, attempts=5,
-                       ok=lambda b: '"states":"ok"' in str(b).replace(' ', '') or '"states":"success"' in str(b).replace(' ', ''))
+                       # 响应是 Python dict 单引号格式 {'states': 'ok', 'message': '发送成功!'}，
+                       # 不能只匹配 JSON 双引号；用 states:ok 或「发送成功」判定，且排除 err
+                       ok=lambda b: ('发送成功' in str(b) or "'states': 'ok'" in str(b) or '"states":"ok"' in str(b).replace(' ', ''))
+                                    and 'err' not in str(b).lower())
 
 
 def sony(tab, browser, phone, dry_run=True):
