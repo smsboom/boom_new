@@ -78,6 +78,7 @@ def judge_success(res):
         '安全限制', '安全验证', '请求异常', '被拦截',
         '发送失败', '发送验证码失败', '验证码发送失败', '频次限制', '超过当天频次', "'rsp_code': '6006'",
         "'success': false", "'status': false",
+        "'captchaverifyresult': false", '"captchaverifyresult": false',
     ]
     for m in fail_marks:
         if m in t:
@@ -90,6 +91,7 @@ def judge_success(res):
         "'rsp_code': '0000'", '"rsp_code": "0000"',
         "'result': 0", '"result": 0',
         'smscode_len', '发送成功', "'statuscode': '200'",
+        "'captchaverifyresult': true", '"captchaverifyresult": true',
     ]
     for m in ok_marks:
         if m in t:
