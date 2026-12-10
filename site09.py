@@ -324,8 +324,10 @@ def moyan(tab, browser, phone, dry_run=True):
 
 
 def mockplus(tab, browser, phone, dry_run=True):
-    """87 慕客 mockplus：注册页 #captcha-phone -> 下一步 -> 阿里云滑块
-    -> /alismsVerify。滑块风控，云端 IP 基本不过。"""
+    """87 慕客 mockplus：注册页 #captcha-phone -> #phone-register-first-button
+    -> 阿里云纯滑动条（#aliyunCaptcha-sliding-body 宽 360，滑块 40，需拖 320）
+    -> alismsVerify 返回 payload.captchaVerifyResult=True。
+    坑：拖距必须用 body 宽度减滑块宽，不能用滑块自身 rect.size[0]；单段瞬移会被判机器。"""
     tab.get('https://user.mockplus.cn/signup', timeout=25)
     time.sleep(3)
     tel = _find(tab, '#captcha-phone', timeout=5)
@@ -338,21 +340,37 @@ def mockplus(tab, browser, phone, dry_run=True):
     if not btn:
         logger.info('慕客失败：未找到下一步按钮'); return None
     tab.listen.start(targets='alismsVerify')
+    _click(btn)
+    time.sleep(3)
+    slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=5)
+    body_el = _find(tab, '#aliyunCaptcha-sliding-body', timeout=2)
+    if slider and body_el:
+        try:
+            dist = float(body_el.rect.size[0]) - 40.0
+            tab.actions.move_to(slider)
+            tab.actions.hold()
+            cur = 0.0
+            n = 55
+            for i in range(1, n + 1):
+                p = i / float(n)
+                target = dist * (1 - (1 - p) ** 2)     # ease_out_quad，前快后慢
+                dx = target - cur + random.uniform(-0.8, 0.8)
+                tab.actions.move(dx, random.uniform(-0.5, 0.5), duration=random.uniform(0.03, 0.07))
+                cur += dx
+                if i in (18, 34):
+                    time.sleep(random.uniform(0.12, 0.25))   # 中段停顿
+            tab.actions.move(-4, 0, duration=0.12)           # 到位小幅回退
+            time.sleep(0.15)
+            tab.actions.move(4, 0, duration=0.12)
+            time.sleep(0.3)
+            tab.actions.release()
+            time.sleep(3)
+        except Exception as ex:
+            logger.info(f'慕客滑块异常：{type(ex).__name__}: {ex}')
+    else:
+        logger.info('慕客未弹出滑动条')
     pkt = None
     try:
-        _click(btn)
-        time.sleep(2)
-        slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=4)
-        if slider:
-            try:
-                rect = slider.rect
-                w = rect.size[0]
-                tab.actions.move_to(slider)
-                tab.actions.hold()
-                tab.actions.move(w + 10, 0, duration=0.6)
-                tab.actions.release()
-            except Exception as ex:
-                logger.info(f'慕客滑块异常：{type(ex).__name__}: {ex}')
         pkt = tab.listen.wait(timeout=12)
     except Exception as ex:
         logger.info(f'慕客失败：{type(ex).__name__}: {ex}')
