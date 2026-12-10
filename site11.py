@@ -631,18 +631,20 @@ def hhax(tab, browser, phone, dry_run=True):
                 pts = _click_word_points(img_bytes, words)
                 if not pts:
                     break
-                rc = tab.run_js(
-                    "var e=document.querySelector('.verify-img-panel');"
-                    "if(!e)return null;var r=e.getBoundingClientRect();"
-                    "return {x:r.x,y:r.y,w:r.width,h:r.height};")
-                if not rc or not rc.get('w'):
+                panel = _find(tab, 'css=.verify-img-panel', timeout=4)
+                if not panel:
                     logger.info('韩红失败：未找到点选图面板'); break
                 import cv2 as _cv2
                 import numpy as _np
                 im = _cv2.imdecode(_np.frombuffer(img_bytes, _np.uint8), 1)
-                sx, sy = rc['w'] / float(im.shape[1]), rc['h'] / float(im.shape[0])
+                # 用元素相对偏移点击：move_to(元素, offset_x, offset_y) 内部会 scroll.to_see
+                # 并把页面坐标正确转视口坐标；传绝对 tuple 在云端滚动时会点偏。
+                pw = panel.rect.size[0] if panel.rect else 330
+                ph = panel.rect.size[1] if panel.rect else 155
+                sx, sy = pw / float(im.shape[1]), ph / float(im.shape[0])
                 for p in pts:
-                    tab.actions.move_to((rc['x'] + p['cx']*sx, rc['y'] + p['cy']*sy)).click()
+                    ox, oy = p['cx']*sx, p['cy']*sy
+                    tab.actions.move_to(panel, offset_x=ox, offset_y=oy).click()
                     time.sleep(0.35)
                 # 等 check 结果
                 u2, body2 = _next_pkt(time.time() + 8, ['captcha/check'])
