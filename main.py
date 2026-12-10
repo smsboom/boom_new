@@ -11,6 +11,7 @@ from site06 import jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meik
 from site07 import yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
 from site08 import renrendoc, gapc, fanli, lifevc, qyer, haier, abiz, guhai, todesk, zol
 from site09 import onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai
+from site10 import cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site09
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
@@ -21,7 +22,8 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc,
          yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc,
          renrendoc, gapc, fanli, lifevc, qyer, haier, abiz, guhai, todesk, zol,
-         onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai]
+         onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai,
+         cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool]
 
 
 def select_tasks(scope):
