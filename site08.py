@@ -656,18 +656,25 @@ def guhai(tab, browser, phone, dry_run=True):
     # [DIAG] 云端页面加载诊断（验证完删除）
     t0 = time.time()
     try:
-        tab.set.load_mode.eager()
+        tab.set.load_mode.none()
     except Exception:
         pass
     try:
-        tab.get('https://www.guhai.com.cn/register.html', timeout=30)
+        tab.get('https://www.guhai.com.cn/register.html', timeout=40)
     except Exception as ex:
         logger.info(f'[DIAG] get 异常 {type(ex).__name__}: {ex}')
-    logger.info(f'[DIAG] 加载 {time.time()-t0:.1f}s url={tab.url} title={tab.title!r}')
+    logger.info(f'[DIAG] get 返回 {time.time()-t0:.1f}s url={tab.url}')
+    tel = None
+    for i in range(12):
+        tel = _find(tab, '#mobile', timeout=4)
+        if tel:
+            break
+        time.sleep(3)
     try:
-        logger.info(f'[DIAG] html_len={len(tab.html or "")} input数={len(tab.eles("tag:input"))}')
+        txt = tab.run_js("return (document.body&&document.body.innerText||'').slice(0,200)")
     except Exception as ex:
-        logger.info(f'[DIAG] dom 读取失败 {type(ex).__name__}: {ex}')
+        txt = f'<读取失败 {type(ex).__name__}>'
+    logger.info(f'[DIAG] 轮询 {(i+1)*3}s 找到={bool(tel)} title={tab.title!r} 文本={txt!r}')
     time.sleep(2)
     tel = _find(tab, '#mobile', timeout=5)
     if not tel:
