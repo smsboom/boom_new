@@ -197,15 +197,31 @@ def hepdxs(tab, browser, phone, dry_run=True):
     -> 点「发送验证码」（authing-g2-login-phone-code 里的 button）-> 监听 sms 接口。"""
     tab.get('https://dxs-new.u2.hep.com.cn/login', timeout=35)
     time.sleep(4)
-    try:
-        tab.run_js("""
+    tel = None
+    for attempt in range(1, 5):
+        try:
+            tab.run_js("""
+var done=false;
 var e=document.querySelector('#rc-tabs-0-tab-phone-code');
-if(e){ if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
+if(e){ if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true})); done=true; }
+if(!done){
+  document.querySelectorAll('div,span').forEach(function(x){
+    var t=(x.textContent||'').trim(); var r=x.getBoundingClientRect();
+    if(t==='验证码登录' && r.width>0 && !done){ x.click(); done=true; }
+  });
+}
+return done;
 """)
-    except Exception:
-        pass
-    time.sleep(2)
-    tel = _find(tab, '#phoneCode_identify', timeout=8)
+        except Exception:
+            pass
+        time.sleep(2.5)
+        tel = _find(tab, '#phoneCode_identify',
+                    'tag:input@placeholder=请输入手机号',
+                    'css=input[name="phoneCode_identify"]', timeout=4)
+        if tel:
+            logger.info(f'大学生在线：第{attempt}次切到验证码登录成功')
+            break
+        time.sleep(1.5)
     if not tel:
         logger.info('大学生在线失败：未找到手机号输入框'); return None
     _fill(tel, phone)
