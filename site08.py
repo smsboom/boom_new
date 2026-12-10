@@ -442,9 +442,18 @@ def qyer(tab, browser, phone, dry_run=True):
     body = None
     tab.listen.start()
     _click(btn)
+    time.sleep(1.5)
+    # 云端真实点击偶尔不触发（元素被遮挡/未渲染完），补一次 JS 点击
+    if not tab.run_js("return !!document.querySelector('.yidun_popup, img.yidun_bg-img');"):
+        logger.info('穷游网首次点击未弹验证码，改用 JS 点击发送按钮')
+        try:
+            tab.run_js("var b=document.querySelector('button.btn-valid');"
+                       "if(b){ if(b.click) b.click(); else b.dispatchEvent(new MouseEvent('click',{bubbles:true})); }")
+        except Exception:
+            pass
     for attempt in range(1, 4):
         ready = False
-        for _ in range(15):
+        for _ in range(30):
             time.sleep(1)
             if tab.run_js("var i=document.querySelector('img.yidun_bg-img');"
                           "return !!(i&&i.complete&&i.naturalWidth>100&&"
@@ -452,7 +461,22 @@ def qyer(tab, browser, phone, dry_run=True):
                 ready = True
                 break
         if not ready:
-            logger.info(f'穷游网易盾面板未出现（第{attempt}次）'); break
+            diag = tab.run_js("""
+return {popup: !!document.querySelector('.yidun_popup'),
+        dur: !!document.querySelector('script[src*="cstaticdun"], script[src*="dun.163"]'),
+        btn: (document.querySelector('button.btn-valid')||{}).textContent,
+        bodyLen: (document.body.innerText||'').length};
+""")
+            logger.info(f'穷游网易盾面板未出现（第{attempt}次）：{diag}')
+            # 还没弹就再点一次，最多两次
+            if attempt <= 2:
+                try:
+                    tab.run_js("var b=document.querySelector('button.btn-valid');"
+                               "if(b){ if(b.click) b.click(); else b.dispatchEvent(new MouseEvent('click',{bubbles:true})); }")
+                except Exception:
+                    pass
+                continue
+            break
         gap = _yidun_gap(tab)
         if not gap:
             logger.info(f'穷游网易盾取图/定位失败（第{attempt}次）'); break
