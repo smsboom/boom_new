@@ -43,6 +43,65 @@ def _send_by_click(tab, site, phone, keywords, btn, timeout=12, body_has=None):
     return _send_any(tab, site, phone, keywords, btn, timeout=timeout, body_has=body_has)
 
 
+def _click_word_points(img_bytes, words):
+    """点选式文字验证码：ddddocr detection 检出字框 + classification 逐框识别，
+    按提示词顺序返回每个字在原图上的中心坐标 (cx, cy)。
+
+    AJ-Captcha（如 hhax）的字是彩色变形艺术字，classification 对个别字会误识
+    （如「争」→「家/亲」），用「精确匹配优先 + 剩余候选按序补齐」兜底；
+    识别为 * / 空 / 装饰字（花、logo）的框会被排除。返回 None 表示定位不全。
+    """
+    try:
+        import cv2
+        import numpy as np
+        import ddddocr
+    except Exception as ex:
+        logger.info(f'点选文字定位失败：缺少依赖 {ex}')
+        return None
+    try:
+        det = ddddocr.DdddOcr(det=True, show_ad=False)
+        ocr = ddddocr.DdddOcr(show_ad=False)
+        boxes = det.detection(img_bytes)
+        img = cv2.imdecode(np.frombuffer(img_bytes, np.uint8), 1)
+        if img is None or not boxes:
+            return None
+    except Exception as ex:
+        logger.info(f'点选文字定位失败：{ex}')
+        return None
+
+    cands = []
+    for x1, y1, x2, y2 in boxes:
+        pad = 4
+        crop = img[max(0, int(y1)-pad):int(y2)+pad, max(0, int(x1)-pad):int(x2)+pad]
+        try:
+            _, buf = cv2.imencode('.png', crop)
+            ch = ocr.classification(buf.tobytes()) or ''
+        except Exception:
+            ch = ''
+        cands.append({'ch': ch, 'cx': (x1+x2)/2.0, 'cy': (y1+y2)/2.0})
+
+    targets, used = {}, set()
+    for w in words:
+        hit = next((i for i, c in enumerate(cands) if c['ch'] == w and i not in used), None)
+        if hit is not None:
+            targets[w], _ = cands[hit], used.add(hit)
+    # 未精确匹配的字：从剩余「像字」的候选里按序补
+    junk = ('*', '', '几', '花')
+    leftover = [i for i, c in enumerate(cands)
+                if i not in used and c['ch'] not in junk]
+    for w in words:
+        if w not in targets and leftover:
+            i = leftover.pop(0)
+            targets[w], _ = cands[i], used.add(i)
+    if len(targets) < len(words):
+        logger.info(f'点选文字定位不全：目标{words}，识别' +
+                    str([c['ch'] for c in cands]))
+        return None
+    logger.info(f'点选文字定位：' +
+                str({w: (round(c['cx']), round(c['cy'])) for w, c in targets.items()}))
+    return [targets[w] for w in words]
+
+
 # ---------------------------------------------------------------- 101
 def wanxing2(tab, browser, phone, dry_run=True):
     """101 万兴科技（原 a11）：`accounts.wondershare.cn/web/login_cn` 账号中心，
@@ -479,11 +538,14 @@ def yuewen(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 110
 def hhax(tab, browser, phone, dry_run=True):
-    """110 韩红爱心慈善基金会（原 j11）：`/user/reg` 里 `#phone2` / `#sendSmsBtn` 已换成
-    组件化表单：`input[placeholder=请输入手机号]` + `button.verificationCode`。
-    点「获取验证码」后站点先要求完成**点选式文字验证**（「请依次点击【地,千,刚】」，
-    `POST owe-api.hhax.org/owe/web/captcha/get` 下发背景图），通过后才发 `/smscode`。
-    点选验证码需要按坐标依次点击文字，属强风控，按约定不硬攻，保留到发码前的全部链路。"""
+    """110 韩红爱心慈善基金会（原 j11）：`/user/reg` 组件化表单
+    `input[placeholder=请输入手机号]` + `button.verificationCode`。
+    点「获取验证码」先弹 **AJ-Captcha 点选式文字验证**（「请依次点击【x,y,z】」），
+    用 ddddocr detection + classification 识别字框坐标 -> 真实鼠标依次点选 ->
+    `captcha/check` 通过后再点一次按钮 -> `GET /login/smscode` 真正发码。"""
+    import base64 as _b64
+    import re as _re
+
     tab.get('https://www.hhax.org/user/reg', timeout=35)
     time.sleep(4)
     tel = _find(tab, 'tag:input@placeholder=请输入手机号', '#phone2', timeout=8)
@@ -499,22 +561,130 @@ def hhax(tab, browser, phone, dry_run=True):
         logger.info('韩红 dry-run 通过'); return None
     if not btn:
         logger.info('韩红失败：未找到获取验证码按钮'); return None
-    tab.listen.start()
-    _js(btn)
-    body = _wait_pkt(tab, '韩红', ['captcha/get', 'smscode'], timeout=8)
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    if body is not None and 'captcha' in str(body)[:40] or 'captchaType' in str(body):
-        tip = ''
+
+    STATIC = ('.js', '.css', '.png', '.jpg', '.svg', '.woff', '.ico', 'data:image')
+    def _next_pkt(deadline, keys):
+        """全量监听下按 URL 关键字等包，返回 (url, body)；过滤静态资源包。"""
+        while time.time() < deadline:
+            try:
+                p = tab.listen.wait(timeout=2)
+            except Exception:
+                continue
+            if not p:
+                continue
+            u = p.url or ''
+            if any(x in u.lower() for x in STATIC):
+                continue
+            if not any(k in u for k in keys):
+                continue
+            try:
+                body = p.response.body if p.response else None
+            except Exception:
+                body = None
+            return u, body
+        return None, None
+
+    sms_body = None
+    for attempt in range(1, 5):
+        tab.listen.start()
         try:
-            tip = str(tab.run_js("""
-var s=(document.body.innerText||'');
-var m=s.match(/请依次点击[^\\n]{0,20}/); return m? m[0] : '';
-"""))
+            _js(btn)
+        except Exception:
+            try:
+                btn.click(by_js=True)
+            except Exception:
+                pass
+        deadline = time.time() + 9
+        hit = False
+        while time.time() < deadline:
+            u, body = _next_pkt(deadline, ['captcha/get', 'smscode'])
+            if u is None or body is None:
+                break
+            if 'smscode' in u:
+                sms_body = body
+                hit = True
+                break
+            if 'captcha/get' in u:
+                rd = body.get('repData') if isinstance(body, dict) else None
+                if not rd:
+                    continue
+                img64 = rd.get('originalImageBase64') or ''
+                if ',' in img64:
+                    img64 = img64.split(',', 1)[1]
+                try:
+                    img_bytes = _b64.b64decode(img64)
+                except Exception:
+                    continue
+                # 提示词优先用页面文字（更贴近用户所见），兜底用 wordList
+                tip = ''
+                try:
+                    tip = str(tab.run_js(
+                        "var s=document.body.innerText||'';"
+                        "var m=s.match(/请依次点击[^\\n]{0,30}/);return m?m[0]:'';") or '')
+                except Exception:
+                    pass
+                words = _re.findall(r'[\u4e00-\u9fa5]', tip.split('【')[-1]) if '【' in tip else []
+                if not words:
+                    words = list(rd.get('wordList') or [])
+                if not words:
+                    logger.info(f'韩红失败：第{attempt}次未取到提示词'); break
+                pts = _click_word_points(img_bytes, words)
+                if not pts:
+                    break
+                rc = tab.run_js(
+                    "var e=document.querySelector('.verify-img-panel');"
+                    "if(!e)return null;var r=e.getBoundingClientRect();"
+                    "return {x:r.x,y:r.y,w:r.width,h:r.height};")
+                if not rc or not rc.get('w'):
+                    logger.info('韩红失败：未找到点选图面板'); break
+                import cv2 as _cv2
+                import numpy as _np
+                im = _cv2.imdecode(_np.frombuffer(img_bytes, _np.uint8), 1)
+                sx, sy = rc['w'] / float(im.shape[1]), rc['h'] / float(im.shape[0])
+                for p in pts:
+                    tab.actions.move_to((rc['x'] + p['cx']*sx, rc['y'] + p['cy']*sy)).click()
+                    time.sleep(0.35)
+                # 等 check 结果
+                u2, body2 = _next_pkt(time.time() + 8, ['captcha/check'])
+                if body2 is None:
+                    logger.info(f'韩红第{attempt}次未抓到验证结果'); break
+                rep = str(body2)
+                if "'0000'" not in rep and '"0000"' not in rep:
+                    logger.info(f'韩红第{attempt}次点选验证失败'); break
+                logger.info(f'韩红第{attempt}次点选验证通过，再次点获取验证码')
+                # 验证通过后再点一次按钮触发真正发码
+                try:
+                    btn2 = _find(tab, 'css=button.verificationCode', '#sendSmsBtn', timeout=5)
+                    if btn2:
+                        _js(btn2)
+                except Exception:
+                    pass
+                u3, body3 = _next_pkt(time.time() + 9, ['smscode'])
+                if body3 is not None:
+                    sms_body = body3
+                    hit = True
+                break
+        try:
+            tab.listen.stop()
         except Exception:
             pass
-        logger.info(f'韩红失败：触发点选式文字验证码（{tip or "请依次点击文字"}），需按坐标点选，属强风控，不硬攻')
+        if hit:
+            break
+        time.sleep(1)
+        # 验证码错误时刷新图再试
+        try:
+            tab.run_js("var e=document.querySelector('.verify-refresh');if(e)e.click();")
+        except Exception:
+            pass
+
+    if sms_body is None:
+        logger.info('韩红失败：未抓到发码响应')
         return None
-    return body
+    s = str(sms_body)
+    # 成功看响应内容：失败词优先，成功需 code:0 / success / repCode:0000
+    fail = ('频繁', '失败', '错误', '参数', '验证码', 'code:-1', 'code":-1',
+            'code":-2', 'repCode":', 'false')
+    if any(x in s for x in fail) and not any(x in s for x in ('code:0', 'code":0', 'success":true', 'repCode":0000')):
+        logger.info(f'韩红失败：{s[:160]}')
+        return None
+    return sms_body
