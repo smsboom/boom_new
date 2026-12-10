@@ -1,7 +1,7 @@
 import os
 import argparse
 from datetime import datetime
-from common import safe_execute, save_results
+from common import safe_execute, save_results, update_readme_success_rate
 from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou
 from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
 from site03 import leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz
@@ -108,6 +108,13 @@ def main():
 
     results = [safe_execute(fn, args.phone, dry_run=dry) for fn in tasks]
     path = save_results(results, args.phone)
+    # 用最新 result.csv 重算 README 站点清单的「成功率」列，
+    # 让 workflow 末尾的 git add -A / commit / push 自动把 README 一起推上去
+    if not dry:
+        try:
+            update_readme_success_rate()
+        except Exception as e:
+            print(f'README 成功率更新失败（不影响结果）：{e}')
 
     print('=' * 60)
     print('结果明细：')
