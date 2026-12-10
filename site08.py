@@ -656,6 +656,13 @@ def guhai(tab, browser, phone, dry_run=True):
     # [DIAG] 云端页面加载诊断（验证完删除）
     t0 = time.time()
     try:
+        _t = time.time()
+        _r = requests.get('https://www.guhai.com.cn/register.html', timeout=15,
+                          headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120'})
+        logger.info(f'[DIAG] requests {_r.status_code} len={len(_r.text)} 用时{time.time()-_t:.1f}s')
+    except Exception as ex:
+        logger.info(f'[DIAG] requests 失败 {type(ex).__name__}: {ex} 用时{time.time()-_t:.1f}s')
+    try:
         tab.set.load_mode.none()
     except Exception:
         pass
