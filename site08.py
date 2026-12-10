@@ -653,7 +653,21 @@ def guhai(tab, browser, phone, dry_run=True):
     """78 股海网：注册页 #mobile -> 勾协议 -> 点 #smsCodeBtn 弹极验滑块
     -> /slice/ 切片图 + canvas 背景 + ddddocr.slide_match 过滑块
     -> 接口 sendsmscodepc。"""
-    tab.get('https://www.guhai.com.cn/register.html', timeout=25)
+    # [DIAG] 云端页面加载诊断（验证完删除）
+    t0 = time.time()
+    try:
+        tab.set.load_mode.eager()
+    except Exception:
+        pass
+    try:
+        tab.get('https://www.guhai.com.cn/register.html', timeout=30)
+    except Exception as ex:
+        logger.info(f'[DIAG] get 异常 {type(ex).__name__}: {ex}')
+    logger.info(f'[DIAG] 加载 {time.time()-t0:.1f}s url={tab.url} title={tab.title!r}')
+    try:
+        logger.info(f'[DIAG] html_len={len(tab.html or "")} input数={len(tab.eles("tag:input"))}')
+    except Exception as ex:
+        logger.info(f'[DIAG] dom 读取失败 {type(ex).__name__}: {ex}')
     time.sleep(2)
     tel = _find(tab, '#mobile', timeout=5)
     if not tel:
