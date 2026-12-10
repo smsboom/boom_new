@@ -442,20 +442,9 @@ def qyer(tab, browser, phone, dry_run=True):
     body = None
     tab.listen.start()
     _click(btn)
-    # [DIAG] 点击后用 performance 资源条目确认云端真实请求（临时日志）
-    try:
-        time.sleep(4)
-        diag = tab.run_js("""
-var rs = performance.getEntriesByType('resource').map(function(e){return e.name;});
-var hit = rs.filter(function(u){ return /dun\\.163|cstaticdun|126\\.net|qyer\\.com/.test(u); });
-return {total: rs.length,
-        last: hit.slice(-10).map(function(u){return u.slice(0, 86);}),
-        btn: (document.querySelector('button.btn-valid')||{}).textContent,
-        yidun: !!document.querySelector('.yidun_popup, img.yidun_bg-img')};
-""")
-        logger.info(f'穷游网[DIAG] {diag}')
-    except Exception as ex:
-        logger.info(f'穷游网[DIAG] 失败 {type(ex).__name__}: {ex}')
+    # 云端（GitHub Actions 海外 IP）实测：点击后连 checkmobile 都不发、易盾脚本也不加载，
+    # 按钮却直接进 60s 倒计时（performance 资源条目里没有 qyer/dun.163 域名）。
+    # 这是出口 IP 被 CDN 分流/拦截，与轨迹无关，本地 headless 可正常弹面板并通过。
     time.sleep(1.5)
     # 云端真实点击偶尔不触发（元素被遮挡/未渲染完），补一次 JS 点击
     if not tab.run_js("return !!document.querySelector('.yidun_popup, img.yidun_bg-img');"):
