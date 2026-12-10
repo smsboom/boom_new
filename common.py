@@ -92,6 +92,7 @@ def judge_success(res):
         "'result': 0", '"result": 0',
         'smscode_len', '发送成功', "'statuscode': '200'",
         "'captchaverifyresult': true", '"captchaverifyresult": true',
+        "'error': 0", '"error": 0',
     ]
     for m in ok_marks:
         if m in t:
