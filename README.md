@@ -188,7 +188,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 71 | renrendoc | 人人文库 | ✅ 算术验证码 OCR 算结果+a8 重试 | 14.3%（1/7） |
-| 72 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（4/4） |
+| 72 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（5/5） |
 | 73 | fanli | 返利网 | ✅ 图形验证码 OCR→JSONP `status:1` | 100.0%（5/5） |
 | 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 20.0%（1/5） |
 | 75 | qyer | 穷游网 | ❌ 网易易盾滑块 | 0.0%（0/4） |
