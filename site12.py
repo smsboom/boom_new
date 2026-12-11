@@ -52,6 +52,90 @@ def _ocr_char(raw, ranges=6):
         return ''
 
 
+def _tcaptcha_word_points(img_bytes, words):
+    """腾讯防水墙文字点选：det 检框 → beta 模型逐框识别 → 按提示词顺序返回原图中心坐标。
+
+    本地实测 2026-12-11：背景大图 672×480（页面显示 330×235.7），黄色艺术字。
+    默认模型容易把「侈」读成「多/修」「扮」读成「扬」，固定先 beta；同一个字
+    在不同 pad 下差异很大（「伯」只有 pad=14 才认出），所以按 10/14/6/2/18
+    多档 pad + 彩色/灰度反复试，命中提示词即停。全都不中才用默认模型兜底。
+    返回 None 表示没定位全，宁可失败也不乱点。
+    """
+    import io
+    try:
+        from PIL import Image, ImageOps
+        import ddddocr
+    except Exception as ex:
+        logger.info(f'腾讯防水墙定位失败：缺少依赖 {ex}')
+        return None
+    try:
+        det = ddddocr.DdddOcr(det=True, show_ad=False)
+        beta = ddddocr.DdddOcr(beta=True, show_ad=False)
+        std = ddddocr.DdddOcr(show_ad=False)
+        boxes = det.detection(img_bytes)
+        img = Image.open(io.BytesIO(img_bytes)).convert('RGB')
+        if not boxes:
+            return None
+    except Exception as ex:
+        logger.info(f'腾讯防水墙定位失败：{ex}')
+        return None
+
+    def classify(crop, ocr):
+        buf = io.BytesIO()
+        crop.save(buf, format='PNG')
+        try:
+            r = ocr.classification(buf.getvalue())
+            return (r if isinstance(r, str)
+                    else str(r.get('charsets', '') if isinstance(r, dict) else r) or '').strip()
+        except Exception:
+            return ''
+
+    cands = []
+    for box in boxes:
+        x1, y1, x2, y2 = [int(v) for v in box]
+        w, h = x2 - x1, y2 - y1
+        if not (30 <= w <= 130 and 30 <= h <= 130):
+            continue
+        ch = ''
+        for ocr in (beta, std):
+            for pad in (10, 14, 6, 2, 18):
+                color = img.crop((max(0, x1 - pad), max(0, y1 - pad),
+                                  min(img.width, x2 + pad), min(img.height, y2 + pad)))
+                for crop in (color, ImageOps.grayscale(color)):
+                    ch = classify(crop, ocr)
+                    if ch in words:
+                        break
+                if ch in words:
+                    break
+            if ch in words:
+                break
+        cands.append({'ch': ch, 'cx': (x1 + x2) / 2.0, 'cy': (y1 + y2) / 2.0})
+
+    targets, used = {}, set()
+    # 第一轮：精确匹配
+    for word in words:
+        hit = next((i for i, c in enumerate(cands) if c['ch'] == word and i not in used), None)
+        if hit is not None:
+            targets[word] = cands[hit]
+            used.add(hit)
+    # 第二轮：识别成「诚成/钡贝」这类多字串时，包含提示词也算命中
+    for word in words:
+        if word in targets:
+            continue
+        hit = next((i for i, c in enumerate(cands)
+                    if i not in used and len(c['ch']) <= 3 and word in c['ch']), None)
+        if hit is not None:
+            targets[word] = cands[hit]
+            used.add(hit)
+    if len(targets) < len(words):
+        logger.info('腾讯防水墙定位不全：目标' + str(words) +
+                    '，识别' + str([c['ch'] for c in cands]))
+        return None
+    logger.info('腾讯防水墙点选定位：' +
+                str({w: (round(c['cx']), round(c['cy'])) for w, c in targets.items()}))
+    return [(targets[w]['cx'], targets[w]['cy']) for w in words]
+
+
 # ---------------------------------------------------------------- 111
 def ccf(tab, browser, phone, dry_run=True):
     """111 中国计算机学会（原 a12）：原注册页 `#phone` + `#verify-wrap` 纯滑动条 +
@@ -174,9 +258,15 @@ def ysw(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 113
 def yunshu(tab, browser, phone, dry_run=True):
-    """113 云书网（原 c12）：原 `#vicode` 图形码 + `/sendCaptchas.do`，现点「获取验证码」
-    弹**腾讯防水墙动态验证码**（`#tCaptchaDyContent` + `turing.captcha.qcloud.com`），
-    `ouser-web/api/user/init.do` 下发 `needImgCaptcha:true`。腾讯防水墙轨迹加密，按约定不硬攻。"""
+    """113 云书网（原 c12）：注册页填号 → 点两次「获取验证码」弹腾讯防水墙文字点选
+    (`turing.captcha.qcloud.com/cap_union_new_getcapbysig` 下发大字背景图) →
+    ddddocr det+beta 定位提示词 → 拟人点选 → 确定 → `ouser-web/mobileRegister/
+    sendDescribeCaptcha.do` 返回 `code:0 / 短信发送成功`。2026-12-11 本地无头跑通。"""
+    import io
+    import re
+    import random
+    from PIL import Image
+
     tab.get('https://www.iyunshu.com/cregis.html', timeout=35)
     time.sleep(3)
     tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=5)
@@ -185,20 +275,90 @@ def yunshu(tab, browser, phone, dry_run=True):
     if not tel:
         logger.info('云书网失败：未找到手机号输入框'); return None
     _fill(tel, phone)
-    tab.listen.start()
     btn = _find(tab, '#sms-btn', 'text=获取验证码', timeout=4)
-    if btn:
-        try:
-            btn.click()
-        except Exception:
-            _js(btn)
-    _wait_pkt(tab, '云书网', ['sendCaptchas', 'sms'], timeout=10)
+    if not btn:
+        logger.info('云书网失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start()
     try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    logger.info('云书网失败：点发送弹腾讯防水墙动态验证码（轨迹加密），按约定不硬攻')
-    return None
+        # 第一次点触发 init.do（needImgCaptcha:true），第二次点才真正弹出验证码
+        for _ in range(2):
+            _click(btn)
+            time.sleep(4)
+
+        raw = None
+        end = time.time() + 10
+        while time.time() < end:
+            got = tab.listen.wait(timeout=2, count=1)
+            if not got:
+                continue
+            try:
+                u = got.request.url
+            except Exception:
+                continue
+            if 'getcapbysig' in u:
+                try:
+                    body = got.response.body
+                    raw = body.encode('latin-1', 'ignore') if isinstance(body, str) else body
+                except Exception:
+                    pass
+                if raw:
+                    break
+        if not raw:
+            logger.info('云书网失败：未抓到防水墙背景图'); return None
+
+        h = _find(tab, 'css=.tencent-captcha-dy__header-text', timeout=3)
+        text = (h.text or h.attr('aria-label') or '') if h else ''
+        m = re.search(r'请依次点击[:：]\s*(.+)', text)
+        words = [c for c in m.group(1).strip() if c.strip()] if m else []
+        if not words:
+            logger.info('云书网失败：未读到点选提示词'); return None
+        pts = _tcaptcha_word_points(raw, words)
+        if not pts:
+            return None
+
+        bg = _find(tab, 'css=.tencent-captcha-dy__verify-bg-img', timeout=3)
+        if not bg:
+            logger.info('云书网失败：未找到背景图元素'); return None
+        iw, ih = Image.open(io.BytesIO(raw)).size
+        size = bg.rect.size
+        sx, sy = size[0] / iw, size[1] / ih
+        for cx, cy in pts:
+            ox, oy = cx * sx, cy * sy
+            tab.actions.move_to(bg, offset_x=ox + random.uniform(-8, 8),
+                                offset_y=oy + random.uniform(-8, 8))
+            time.sleep(random.uniform(0.12, 0.28))
+            tab.actions.move_to(bg, offset_x=ox, offset_y=oy)
+            time.sleep(random.uniform(0.10, 0.22))
+            tab.actions.click()
+            time.sleep(random.uniform(0.25, 0.55))
+        conf = _find(tab, 'css=.tencent-captcha-dy__verify-confirm-btn', timeout=3)
+        if conf:
+            _click(conf)
+
+        end = time.time() + 12
+        while time.time() < end:
+            got = tab.listen.wait(timeout=2, count=1)
+            if not got:
+                continue
+            try:
+                u = got.request.url
+                body = got.response.body
+            except Exception:
+                continue
+            if 'sendDescribeCaptcha' in u:
+                s = str(body)
+                logger.info(f'----云书网----：{s[:300]}')
+                if ("'code': '0'" in s or '"code":0' in s or '"code": "0"' in s) and '成功' in s:
+                    return body
+                logger.info('云书网失败：发码响应 ' + s[:200])
+                return None
+        logger.info('云书网失败：未抓到发码响应'); return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------- 114
