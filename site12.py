@@ -581,18 +581,118 @@ def ydl(tab, browser, phone, dry_run=True):
 
 
 # ---------------------------------------------------------------- 116
+def _bacaoo_ocr(raw):
+    """拔草图形码：4 位数字+小写字母，彩色曲线干扰。多策略各出候选，外部清洗去重。"""
+    cands = []
+    variants = [raw]
+    try:
+        import io
+        import numpy as np
+        import cv2
+        from PIL import Image
+        arr = cv2.cvtColor(np.array(Image.open(io.BytesIO(raw)).convert('RGB')), cv2.COLOR_RGB2BGR)
+        hsv = cv2.cvtColor(arr, cv2.COLOR_BGR2HSV)
+        S = cv2.split(hsv)[1]; V = cv2.split(hsv)[2]
+        for st in (80, 120, 150):
+            m = ((S > st) & (V < 210)).astype('uint8') * 255
+            buf = io.BytesIO(); Image.fromarray(m).convert('RGB').save(buf, 'PNG')
+            variants.append(buf.getvalue())
+    except Exception:
+        pass
+    import re
+    for buf in variants:
+        for beta in (False, True):
+            try:
+                import ddddocr
+                o = ddddocr.DdddOcr(beta=beta, show_ad=False)
+                r = o.classification(buf)
+            except Exception:
+                continue
+            s = ((r or '') if isinstance(r, str)
+                 else str(r.get('charsets', '') if isinstance(r, dict) else r))
+            c = re.sub(r'[^0-9a-z]', '', s.lower())
+            if len(c) == 4 and c not in cands:
+                cands.append(c)
+    return cands
+
+
 def bacaoo(tab, browser, phone, dry_run=True):
-    """116 拔草（原 f12）：`bacaoo.com/user/register/index` 本地/云端均返回阿里云 405
-    拦截页（"当前网址/请求时间/请求ID"），注册表单节点全下线，站点对出口 IP 封禁。"""
+    """116 拔草：先 GET 首页拿 cookie 绕过阿里云 405（直接进注册页会被 WAF 拦），
+    再进 /user/register/index：填 #phone + 图形码(#register_verify_code / .verify_img)，
+    点 .smscode「发送验证码」→ POST /user/index/getcode，响应 error:0 即发码成功。
+    验证码 4 位数字+小写、彩色曲线强干扰，单次 OCR 命中率低，靠 error:2 无限刷新重试。
+    注意：站点有「号码/出口IP 天级流控 Permits:40」，撞满后换号无效，只能隔天/IP 再试。"""
+    def _setval(el, val):
+        tab.run_js("arguments[0].value=arguments[1]", el, val)
+
+    # 关键：warm 首页拿 cookie，否则注册页被阿里云 405 拦截
+    try:
+        tab.get('https://www.bacaoo.com', timeout=35)
+        time.sleep(2)
+    except Exception:
+        pass
     tab.get('https://www.bacaoo.com/user/register/index', timeout=35)
     time.sleep(3)
-    tel = _find(tab, '#phone', timeout=4)
+    tel = tab.ele('#phone', timeout=5)
     if dry_run:
         logger.info('拔草 dry-run 通过'); return None
     if not tel:
-        logger.info('拔草失败：站点返回 405 拦截页，注册表单已下线（阿里云 IP 封禁）'); return None
-    _fill(tel, phone)
-    return None
+        logger.info('拔草失败：注册页不可见（可能 405 拦截/改版）'); return None
+    _setval(tel, phone)
+    img = tab.ele('.verify_img', timeout=5)
+    cap = tab.ele('#register_verify_code', timeout=5)
+    sms = tab.ele('css=button.smscode', timeout=5)
+    if not (img and cap and sms):
+        logger.info('拔草失败：手机号/图形码/发送按钮不全'); return None
+
+    for r in range(20):
+        raw = _ydl_img_bytes(tab, img)   # CDP 缓存取图，不重新请求，与 session 答案一致
+        cands = _bacaoo_ocr(raw)
+        if not cands:
+            try:
+                tab.run_js("arguments[0].click()", img)
+            except Exception:
+                pass
+            time.sleep(0.6)
+            continue
+        code = cands[0]
+        _setval(cap, code)
+        logger.info(f'拔草 r={r} cands={cands[:5]} use={code}')
+        tab.listen.start()
+        try:
+            tab.run_js("arguments[0].click()", sms)
+        except Exception:
+            pass
+        body = None
+        end = time.time() + 7
+        while time.time() < end:
+            pkt = tab.listen.wait(timeout=2, count=1)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url; b = pkt.response.body
+            except Exception:
+                continue
+            if 'getcode' in u:
+                body = str(b)
+                break
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if body and ("'error': 0" in body or '"error":0' in body or '"error": 0' in body):
+            logger.info(f'拔草成功：发码响应 {body[:160]}')
+            return body
+        if body and ('流控' in body or 'Permits' in body):
+            logger.info(f'拔草失败：天级流控 {body[:120]}'); return None
+        # error:2 验证码错，刷新图重试
+        img = tab.ele('.verify_img', timeout=3) or img
+        try:
+            tab.run_js("arguments[0].click()", img)
+        except Exception:
+            pass
+        time.sleep(0.6)
+    logger.info('拔草失败：图形码多次重试未成功'); return None
 
 
 # ---------------------------------------------------------------- 117
