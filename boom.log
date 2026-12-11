@@ -2063,3 +2063,17 @@
 2026-12-11 23:22:33,249 - INFO - 结果文件：result.csv
 2026-12-11 23:22:33,250 - INFO - README 站点成功率已更新（129 个站点）
 2026-12-11 23:22:33,460 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-11 23:24:14 ==========
+2026-12-11 23:24:33,238 - INFO - 心理 Step1 r=0 code='xoyi'
+2026-12-11 23:24:36,619 - INFO - 心理 Step1 通过
+2026-12-11 23:24:38,620 - INFO - [DIAG] Step2 URL=https://m.ydl.com/user/phone-next?sourceUrl=&resStatus=registerSms&phone=19934565544&country_code=0086&ffrom=&step=3&friendly=7865ef0ec9f4156b1bf6f9
+2026-12-11 23:24:43,626 - INFO - [DIAG] Step2 sms_login=False title='验证码'
+2026-12-11 23:24:45,629 - INFO - [DIAG] Step2 entries=[]
+2026-12-11 23:24:47,140 - INFO - [DIAG] Step2 captchaDiv=none imgs=[(None, None, 'img'), (None, 'next-arrow', 'img'), ('loginCaptcha', None, 'img'), (None, 'next-arrow', 'img')]
+2026-12-11 23:24:57,158 - INFO - 心理 Step2 等待图形码元素…
+2026-12-11 23:25:08,165 - INFO - 心理失败：Step2 图形码/输入框/按钮不全
+2026-12-11 23:25:08,165 - INFO - ydl 失败: 未拿到响应或站点返回失败
+2026-12-11 23:25:09,251 - INFO - 结果文件：result.csv
+2026-12-11 23:25:09,252 - INFO - README 站点成功率已更新（129 个站点）
+2026-12-11 23:25:09,420 - INFO - README 站点成功率无需更新
