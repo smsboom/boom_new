@@ -34,6 +34,7 @@ def _listen(tab, keywords, timeout=12):
             u = ''
         if not u or any(x in u for x in STATIC):
             continue
+        logger.info('[DIAG] PKG ' + u[:130])
         if any(k.lower() in u for k in keywords):
             try:
                 hit = p.response.body if p.response else None
