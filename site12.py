@@ -743,40 +743,62 @@ def bce(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 118
 def ziyi(tab, browser, phone, dry_run=True):
-    """118 紫一商城（原 h12）：`#phone` + `#captcha-img` 图形码 + `#getCaptchaBtn` →
-    `POST /verify/sms.html`（失败 `{'code':1,'msg':'图形验证码不正确'}`，成功 `code:0`）。
-    a8 套路重试，requests 取原图 OCR。"""
-    tab.get('https://www.ziyimall.com/v2/login/index.html', timeout=35)
-    time.sleep(3)
-    tel = _find(tab, '#phone', timeout=6)
-    img = _find(tab, '#captcha-img', timeout=6)
-    cap = _find(tab, '#verifyCode', timeout=5)
-    btn = _find(tab, '#getCaptchaBtn', timeout=5)
+    """118 紫一商城（原 h12）：登录页勾 `.privacy` 协议 → 填 `#phone` + `#verifyCode`
+    （4 位粗体小写字母，见 `#captcha-img`）→ 点 `#getCaptchaBtn` → `POST /verify/sms.html`。
+    成功 `{'code':0,'msg':'短信验证码发送成功'}`；图形码错 `code:1/图形验证码不正确`；
+    号码频控 `两分钟后再重新获取`/`今日验证码已达上限`。
+    2026-12-11：改用 `img.src()`（CDP 缓存取图，避免 requests 刷新答案错位）——旧版
+    requests 取图 + 点图刷新导致图与答案错位，全是「图形验证码不正确」。真值验证
+    一次即 `code:0` 成功；每轮重新加载页面取新图（不点图刷新）。"""
+    URL = 'https://www.ziyimall.com/v2/login/index.html'
     if dry_run:
+        tab.get(URL, timeout=35)
+        time.sleep(2.5)
         logger.info('紫衣 dry-run 通过'); return None
-    if not all([tel, img, cap, btn]):
-        logger.info('紫衣失败：登录页元素不全'); return None
-    _fill(tel, phone)
-    for _ in range(10):
-        code = _ocr_char(_img_bytes_requests(tab, img), ranges=6)
-        if not code:
-            continue
-        _fill(cap, code)
-        tab.listen.start()
-        _js(btn)
-        body = _wait_pkt(tab, '紫衣', ['/verify/sms'], timeout=8)
+
+    for attempt in range(8):
         try:
-            tab.listen.stop()
-        except Exception:
-            pass
-        if body is not None:
+            tab.get(URL, timeout=35)
+            time.sleep(2.5)
+            # 勾用户协议（不勾则服务端可能拒绝）
+            pv = tab.ele('.privacy', timeout=2)
+            if pv:
+                tab.run_js("arguments[0].click()", pv)
+            tel = tab.ele('#phone', timeout=5)
+            cap = tab.ele('#verifyCode', timeout=5)
+            img = tab.ele('#captcha-img', timeout=5)
+            btn = tab.ele('#getCaptchaBtn', timeout=5)
+            if not all([tel, cap, img, btn]):
+                logger.info('紫衣失败：登录页元素不全'); return None
+            tab.run_js("arguments[0].value=arguments[1]", tel, phone)
+
+            raw = _ydl_img_bytes(tab, img)   # img.src() 缓存取图，不重新请求
+            code = _ydl_ocr(raw)             # 默认模型 + lower（不 set_ranges）
+            import re
+            code = re.sub(r'[^0-9a-z]', '', (code or '').lower())
+            if len(code) < 3:
+                continue
+            tab.run_js("arguments[0].value=arguments[1]", cap, code)
+
+            tab.listen.start()
+            tab.run_js("arguments[0].click()", btn)
+            body = _wait_pkt(tab, '紫衣', ['/verify/sms'], timeout=8)
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+            if body is None:
+                continue
             s = str(body)
-            if 'code\': 0' in s or '"code":0' in s or '"code": 0' in s:
+            logger.info(f'----紫衣----：{s[:200]}')
+            if ("'code': 0" in s or '"code":0' in s or '"code": 0' in s) and ('成功' in s or "'code': 0" in s):
                 return body
-        try:
-            img.click(); time.sleep(1)
-        except Exception:
-            break
+            # 号码频控（两分钟/今日上限）：图形码已通过，换号才是解法，本机不再重试
+            if '两分钟' in s or '上限' in s or '频繁' in s:
+                logger.info('紫衣失败：号码频控（图形码已通过）'); return None
+            # 图形验证码不正确：下一轮重载页面换一张图
+        except Exception as ex:
+            logger.info(f'紫衣异常：{ex}')
     logger.info('紫衣失败：图形码多次重试未成功'); return None
 
 
