@@ -27,6 +27,7 @@ pip install -r requirements.txt
 | `site10.py` | 站点函数 91-100 |
 | `site11.py` | 站点函数 101-110 |
 | `site12.py` | 站点函数 111-120 |
+| `site13.py` | 站点函数 121-130 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -50,11 +51,12 @@ python main.py 19934565544 --scope 81-90        # 跑第 81 到 90 个
 python main.py 19934565544 --scope 91-100       # 跑第 91 到 100 个
 python main.py 19934565544 --scope 101-110      # 跑第 101 到 110 个
 python main.py 19934565544 --scope 111-120      # 跑第 111 到 120 个
+python main.py 19934565544 --scope 121-130      # 跑第 121 到 130 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 120 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 130 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -265,5 +267,20 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 118 | ziyi | 紫一商城 | ⚠️ 图形码 a8 重试 → /verify/sms.html，本地 OCR 命中率低 | 0.0%（0/1） |
 | 119 | yunda | 韵达 | ❌ 端口跳 :15443 改微信扫码入口，注册表单不可见 | 0.0%（0/1） |
 | 120 | fila | 斐乐 FILA | ❌ 原图形码下线，改弹极验 4 代滑块（轨迹加密），不硬攻 | 0.0%（0/1） |
+
+### `site13.py`（121-130）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|---|---|---|---|
+| 121 | wutong58 | 58同城 | ❌ 点发送返回 code:2630 风控挑战（challengeToken），强风控不硬攻 | 0.0%（0/5） |
+| 122 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/2） |
+| 123 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/2） |
+| 124 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/4） |
+| 125 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 0.0%（0/2） |
+| 126 | jiuwo | 酒窝 | ❌ 原 #resend 下线，仅剩图形码+注册提交，无独立发码接口 | 0.0%（0/2） |
+| 127 | ahm | 安徽博物院 | ❌ 站点挂 NWAF WAF，405 Method Not Allowed 拦截页 | 0.0%（0/2） |
+| 128 | xcar | 爱卡 | ❌ 云端未抓到 check.php 发码响应（本地号被占用） | 0.0%（0/4） |
+| 129 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 50.0%（2/4） |
+| 130 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 0.0%（0/2） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
