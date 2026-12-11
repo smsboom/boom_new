@@ -15,10 +15,15 @@ STATIC = ['.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.woff', '.ttf
           '.ico', '.map', '.webp', 'data:', 'blob:']
 
 
-def _listen(tab, keywords, timeout=12):
-    """全量监听按 URL 关键词筛响应（云端 targets= 会漏包）。
-    云端 4.1.1.4 必须用 got.request.url，本地 4.1.0.4 的 p.url 云端不可靠。"""
+def _listen(tab, keywords, timeout=12, click=None):
+    """全量监听 + 先 start 再点击（请求瞬间发出，点击后再 start 会漏光）。
+    云端 4.1.1.4 必须用 p.request.url，本地 4.1.0.4 的 p.url 云端不可靠。"""
     tab.listen.start()
+    if click is not None:
+        if hasattr(click, 'click'):
+            _click(click)
+        else:
+            click()
     end = time.time() + timeout
     hit = None
     while time.time() < end and hit is None:
@@ -34,7 +39,6 @@ def _listen(tab, keywords, timeout=12):
             u = ''
         if not u or any(x in u for x in STATIC):
             continue
-        logger.info('[DIAG] PKG ' + u[:130])
         if any(k.lower() in u for k in keywords):
             try:
                 hit = p.response.body if p.response else None
@@ -78,8 +82,7 @@ def wutong58(tab, browser, phone, dry_run=True):
         el = tab.ele('css=' + sel, timeout=1)
         if el:
             _fill(el, 'testuser9012' if 'username' in sel else 'abc123456')
-    _click(btn)
-    body = _listen(tab, ['mobile/getcode'], timeout=12)
+    body = _listen(tab, ['mobile/getcode'], timeout=12, click=btn)
     return _ok_body('58同城', body, ['"code":0', '"code": 0', '动态码已发送'],
                     ['"code":1', '需要验证码', 'risk', '频繁'])
 
@@ -101,8 +104,7 @@ def bookschina(tab, browser, phone, dry_run=True):
         el = tab.ele('css=' + sel, timeout=1)
         if el:
             _fill(el, 'abc123456')
-    _click(btn)
-    body = _listen(tab, ['RegisterApi.ashx'], timeout=10)
+    body = _listen(tab, ['RegisterApi.ashx'], timeout=10, click=btn)
     # 阿里云勾选验证拦截，即便拿到其它包也不算成功
     logger.info('中图网失败：点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），强风控不硬攻')
     return None
@@ -130,8 +132,7 @@ def yougou(tab, browser, phone, dry_run=True):
         if el:
             _fill(el, 'abc123456')
     tab.run_js("['rules','rules2'].forEach(function(id){var e=document.getElementById(id);if(e&&!e.checked)e.click();});")
-    _click(btn)
-    body = _listen(tab, ['getMobileCode.jhtml'], timeout=10)
+    body = _listen(tab, ['getMobileCode.jhtml'], timeout=10, click=btn)
     logger.info('优购失败：点发送触发极验 slide3 滑块（api.geevisit.com），强风控不硬攻')
     return None
 
@@ -150,8 +151,7 @@ def pinduoduo(tab, browser, phone, dry_run=True):
     if not (tel and btn):
         logger.info('多多买菜失败：未找到手机号/发送按钮'); return None
     _fill(tel, phone)
-    _click(btn)
-    body = _listen(tab, ['sendVerifyCode'], timeout=12)
+    body = _listen(tab, ['sendVerifyCode'], timeout=12, click=btn)
     # success:True 且 errorCode:1000000 才是真实成功，其它 errorCode 不算
     if body is None:
         logger.info('多多买菜失败：未抓到发码响应'); return None
@@ -185,8 +185,7 @@ def kongfz(tab, browser, phone, dry_run=True):
     btn = _find(tab, 'css=#register a', timeout=3)
     if not btn:
         logger.info('孔夫子失败：未找到发送按钮'); return None
-    _click(btn)
-    body = _listen(tab, ['sendcode', 'getcode', 'sms'], timeout=10)
+    body = _listen(tab, ['sendcode', 'getcode', 'sms'], timeout=10, click=btn)
     return _ok_body('孔夫子', body, ['success', 'code\":0', '发送成功'])
 
 
@@ -234,8 +233,7 @@ def xcar(tab, browser, phone, dry_run=True):
         logger.info('爱卡失败：未找到手机号/发送按钮'); return None
     _fill(tel, phone)
     tab.run_js("var e=document.querySelector('#xyandsm');if(e&&!e.checked)e.click();")
-    _click(btn)
-    body = _listen(tab, ['check.php'], timeout=12)
+    body = _listen(tab, ['check.php'], timeout=12, click=btn)
     return _ok_body('爱卡', body, ["'stat': '1'", '"stat":"1"', '发送成功', "'stat': 1"],
                     ['已被使用', '失败', '验证码错误', 'stat\': \'-1'])
 
@@ -254,8 +252,7 @@ def hua(tab, browser, phone, dry_run=True):
     if not (tel and btn):
         logger.info('花礼网失败：未找到手机号/发送按钮'); return None
     _fill(tel, phone)
-    _click(btn)
-    body = _listen(tab, ['SendV3'], timeout=15)
+    body = _listen(tab, ['SendV3'], timeout=15, click=btn)
     return _ok_body('花礼网', body, ['验证码已经发送', 'DataStatus": 0', '发送成功'],
                     ['已被使用', '频繁', '失败'])
 
@@ -280,6 +277,5 @@ def meifeiyi(tab, browser, phone, dry_run=True):
         return None
     _fill(tel, phone)
     tab.listen.start()
-    _click(btn)
-    body = _listen(tab, ['sms', 'code', 'send'], timeout=10)
+    body = _listen(tab, ['sms', 'code', 'send'], timeout=10, click=btn)
     return _ok_body('美非遗', body, ['success', '发送成功', 'code":0'])
