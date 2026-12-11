@@ -435,45 +435,143 @@ def tjbb(tab, browser, phone, dry_run=True):
 
 
 # ---------------------------------------------------------------- 115
+def _ydl_img_bytes(tab, el):
+    """取验证码图片字节：优先 ele.src()——CDP Page.getResourceContent 直接从浏览器
+    资源缓存拿原始 PNG，**不重新请求**，与服务端 PHPSESSID 里的答案天然一致。
+    绝不能用 requests/fetch 重新 GET img.src（会刷新答案导致图与答案错位）。"""
+    try:
+        src = el.src() if callable(getattr(el, 'src', None)) else el.src
+        if src:
+            return src
+    except Exception:
+        pass
+    # 兜底：元素截图（渲染像素）
+    try:
+        return el.get_screenshot(as_bytes='png')
+    except Exception:
+        return b''
+
+
+def _ydl_ocr(raw):
+    """ydl 图形码：4 位扭曲小写字母，默认模型 + lower 本地实测最稳（别用 set_ranges）。"""
+    if not raw:
+        return ''
+    try:
+        import ddddocr
+        o = ddddocr.DdddOcr(show_ad=False)
+        r = o.classification(raw)
+        s = ((r or '') if isinstance(r, str)
+             else str(r.get('charsets', '') if isinstance(r, dict) else r)).strip()
+        return s.lower()
+    except Exception:
+        return ''
+
+
 def ydl(tab, browser, phone, dry_run=True):
-    """115 心理（原 e12）：`m.ydl.com/login` 有 `#agree_agreement` / `#number` /
-    `#loginCaptcha` / `#captcha`，但原 `#sendChkCode` 已下线（点了 `#captcha` 后才出
-    下一步）。保留协议+手机号+图形码链路，尽力找下一步按钮；发送节点不可见时记失败。"""
-    tab.get('https://m.ydl.com/login', timeout=35)
+    """115 壹点灵心理：m.ydl.com 登录链路两道图形码，均用 ele.src() 缓存取图破解。
+    Step1 登录页：勾协议→填手机号→图形码(#loginCaptcha/#captcha)→点 .next-arrow，
+    POST /user/login 成功跳 phone-next。Step2：点 #sms_login → 第二道图形码
+    (.loginCaptchaImg/#smsCaptcha) → 点 .captchaNext → step=3「短信已发送」。
+    2026-12-11 本地无头全程跑通（短信已发送至 138****0000）。"""
+    def _setval(el, val):
+        tab.run_js("arguments[0].value=arguments[1]", el, val)
+
+    def _refresh(el):
+        try:
+            tab.run_js("arguments[0].click()", el)
+        except Exception:
+            pass
+        time.sleep(1.5)
+
+    tab.get('https://m.ydl.com/login', timeout=40)
     time.sleep(3)
-    ag = _find(tab, '#agree_agreement', timeout=5)
-    tel = _find(tab, '#number', timeout=5)
+    ag = tab.ele('#agree_agreement', timeout=5)
+    tel = tab.ele('#number', timeout=5)
     if ag:
-        _js(ag)
+        tab.run_js("arguments[0].checked=true", ag)
     if dry_run:
         logger.info('心理 dry-run 通过'); return None
     if not tel:
         logger.info('心理失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    img = _find(tab, '#loginCaptcha', timeout=5)
-    cap = _find(tab, '#captcha', timeout=5)
-    btn = _find(tab, '#sendChkCode', timeout=3)
-    if not btn:
-        btn = tab.ele('css=.next-arrow', timeout=2)
-    if not img or not cap or not btn:
-        logger.info('心理失败：验证码图/输入框/发送按钮不全（原 #sendChkCode 已下线）'); return None
-    for _ in range(6):
-        code = _ocr_char(_img_bytes_requests(tab, img), ranges=6)
-        _fill(cap, code)
+    _setval(tel, phone)
+
+    # ---------- Step1 ----------
+    for r in range(10):
+        img = tab.ele('#loginCaptcha', timeout=5)
+        cap = tab.ele('#captcha', timeout=5)
+        nxt = tab.ele('css=.next-arrow', timeout=5)
+        if not (img and cap and nxt):
+            logger.info('心理失败：Step1 验证码/输入框/按钮不全'); return None
+        code = _ydl_ocr(_ydl_img_bytes(tab, img))
+        _setval(cap, code)
+        logger.info(f'心理 Step1 r={r} code={code!r}')
         tab.listen.start()
-        _js(btn)
-        body = _wait_pkt(tab, '心理', ['send', 'code'], timeout=8)
+        try:
+            tab.run_js("arguments[0].click()", nxt)
+        except Exception:
+            pass
+        time.sleep(3)
         try:
             tab.listen.stop()
         except Exception:
             pass
-        if body is not None:
-            return body
+        if 'phone-next' in tab.url:
+            logger.info('心理 Step1 通过'); break
+        _refresh(img)
+    else:
+        logger.info('心理失败：Step1 图形码多次重试未通过'); return None
+
+    # ---------- Step2 短信登录 ----------
+    time.sleep(2)
+    sms = tab.ele('#sms_login', timeout=5)
+    if sms:
         try:
-            img.click(); time.sleep(1)
+            tab.run_js("arguments[0].click()", sms)
         except Exception:
-            break
-    logger.info('心理失败：图形码多次重试未成功'); return None
+            pass
+    time.sleep(1.5)
+    for r in range(10):
+        img2 = tab.ele('.loginCaptchaImg', timeout=5)
+        cap2 = tab.ele('#smsCaptcha', timeout=5)
+        nxt2 = tab.ele('.captchaNext', timeout=5)
+        if not (img2 and cap2 and nxt2):
+            logger.info('心理 Step2 等待图形码元素…')
+            time.sleep(1)
+            img2 = tab.ele('.loginCaptchaImg', timeout=5)
+            cap2 = tab.ele('#smsCaptcha', timeout=5)
+            nxt2 = tab.ele('.captchaNext', timeout=5)
+            if not (img2 and cap2 and nxt2):
+                logger.info('心理失败：Step2 图形码/输入框/按钮不全'); return None
+        code2 = _ydl_ocr(_ydl_img_bytes(tab, img2))
+        _setval(cap2, code2)
+        logger.info(f'心理 Step2 r={r} code={code2!r}')
+        tab.listen.start()
+        try:
+            tab.run_js("arguments[0].click()", nxt2)
+        except Exception:
+            pass
+        time.sleep(3)
+        body = None
+        end = time.time() + 6
+        while time.time() < end:
+            pkt = tab.listen.wait(timeout=2, count=1)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url; b = pkt.response.body
+            except Exception:
+                continue
+            if '/user/login' in u:
+                body = str(b)
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if 'step=3' in tab.url or '短信已发送' in (body or ''):
+            logger.info('心理成功：短信已发送（step=3）')
+            return body if body else '短信已发送'
+        _refresh(img2)
+    logger.info('心理失败：Step2 未到发短信步骤'); return None
 
 
 # ---------------------------------------------------------------- 116
