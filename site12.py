@@ -261,7 +261,10 @@ def yunshu(tab, browser, phone, dry_run=True):
     """113 云书网（原 c12）：注册页填号 → 点两次「获取验证码」弹腾讯防水墙文字点选
     (`turing.captcha.qcloud.com/cap_union_new_getcapbysig` 下发大字背景图) →
     ddddocr det+beta 定位提示词 → 拟人点选 → 确定 → `ouser-web/mobileRegister/
-    sendDescribeCaptcha.do` 返回 `code:0 / 短信发送成功`。2026-12-11 本地无头跑通。"""
+    sendDescribeCaptcha.do` 返回 `code:0 / 短信发送成功`。
+    OCR 对单字偶有误识（云端首跑「诚/背」读错），所以定位失败或验证失败时点
+    「刷新验证」换一张图重试，最多 5 轮。2026-12-11 本地无头 2/3 成功（另一次
+    是站点 60 秒频控，非验证码问题）。"""
     import io
     import re
     import random
@@ -281,79 +284,110 @@ def yunshu(tab, browser, phone, dry_run=True):
 
     tab.listen.start()
     try:
-        # 第一次点触发 init.do（needImgCaptcha:true），第二次点才真正弹出验证码
-        for _ in range(2):
-            _click(btn)
-            time.sleep(4)
+        for attempt in range(1, 6):
+            logger.info(f'云书网第 {attempt} 次尝试')
+            if attempt == 1:
+                # 第一次点触发 init.do（needImgCaptcha:true），第二次点才真正弹出验证码
+                for _ in range(2):
+                    _click(btn)
+                    time.sleep(4)
+            else:
+                ref = _find(tab, 'css=.tencent-captcha-dy__footer-icon--refresh', timeout=3)
+                if ref:
+                    _click(ref)
+                    time.sleep(2.5)
+                else:
+                    # 面板可能已关闭，重新打开
+                    tab.get('https://www.iyunshu.com/cregis.html', timeout=35)
+                    time.sleep(3)
+                    t2 = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=5)
+                    if not t2:
+                        break
+                    _fill(t2, phone)
+                    btn = _find(tab, '#sms-btn', 'text=获取验证码', timeout=4)
+                    if not btn:
+                        break
+                    for _ in range(2):
+                        _click(btn)
+                        time.sleep(4)
 
-        raw = None
-        end = time.time() + 10
-        while time.time() < end:
-            got = tab.listen.wait(timeout=2, count=1)
-            if not got:
-                continue
-            try:
-                u = got.request.url
-            except Exception:
-                continue
-            if 'getcapbysig' in u:
+            raw = None
+            end = time.time() + 10
+            while time.time() < end:
+                got = tab.listen.wait(timeout=2, count=1)
+                if not got:
+                    continue
                 try:
-                    body = got.response.body
-                    raw = body.encode('latin-1', 'ignore') if isinstance(body, str) else body
+                    u = got.request.url
                 except Exception:
-                    pass
-                if raw:
+                    continue
+                if 'getcapbysig' in u:
+                    try:
+                        body = got.response.body
+                        raw = body.encode('latin-1', 'ignore') if isinstance(body, str) else body
+                    except Exception:
+                        pass
+                    if raw:
+                        break
+            if not raw:
+                logger.info('云书网本轮未抓到背景图，刷新重试')
+                continue
+
+            h = _find(tab, 'css=.tencent-captcha-dy__header-text', timeout=3)
+            text = (h.text or h.attr('aria-label') or '') if h else ''
+            m = re.search(r'请依次点击[:：]\s*(.+)', text)
+            words = [c for c in m.group(1).strip() if c.strip()] if m else []
+            if not words:
+                logger.info('云书网本轮未读到提示词，刷新重试')
+                continue
+            pts = _tcaptcha_word_points(raw, words)
+            if not pts:
+                continue
+
+            bg = _find(tab, 'css=.tencent-captcha-dy__verify-bg-img', timeout=3)
+            if not bg:
+                logger.info('云书网本轮未找到背景图元素，刷新重试')
+                continue
+            iw, ih = Image.open(io.BytesIO(raw)).size
+            size = bg.rect.size
+            sx, sy = size[0] / iw, size[1] / ih
+            for cx, cy in pts:
+                ox, oy = cx * sx, cy * sy
+                tab.actions.move_to(bg, offset_x=ox + random.uniform(-8, 8),
+                                    offset_y=oy + random.uniform(-8, 8))
+                time.sleep(random.uniform(0.12, 0.28))
+                tab.actions.move_to(bg, offset_x=ox, offset_y=oy)
+                time.sleep(random.uniform(0.10, 0.22))
+                tab.actions.click()
+                time.sleep(random.uniform(0.25, 0.55))
+            conf = _find(tab, 'css=.tencent-captcha-dy__verify-confirm-btn', timeout=3)
+            if conf:
+                _click(conf)
+
+            got_resp = False
+            end = time.time() + 10
+            while time.time() < end:
+                got = tab.listen.wait(timeout=2, count=1)
+                if not got:
+                    continue
+                try:
+                    u = got.request.url
+                    body = got.response.body
+                except Exception:
+                    continue
+                if 'sendDescribeCaptcha' in u:
+                    s = str(body)
+                    logger.info(f'----云书网----：{s[:300]}')
+                    got_resp = True
+                    if ("'code': '0'" in s or '"code":0' in s or '"code": "0"' in s) and '成功' in s:
+                        return body
+                    if '60秒' in s or '60 秒' in s or '频率' in s:
+                        logger.info('云书网触发站点频控，停止重试')
+                        return None
                     break
-        if not raw:
-            logger.info('云书网失败：未抓到防水墙背景图'); return None
-
-        h = _find(tab, 'css=.tencent-captcha-dy__header-text', timeout=3)
-        text = (h.text or h.attr('aria-label') or '') if h else ''
-        m = re.search(r'请依次点击[:：]\s*(.+)', text)
-        words = [c for c in m.group(1).strip() if c.strip()] if m else []
-        if not words:
-            logger.info('云书网失败：未读到点选提示词'); return None
-        pts = _tcaptcha_word_points(raw, words)
-        if not pts:
-            return None
-
-        bg = _find(tab, 'css=.tencent-captcha-dy__verify-bg-img', timeout=3)
-        if not bg:
-            logger.info('云书网失败：未找到背景图元素'); return None
-        iw, ih = Image.open(io.BytesIO(raw)).size
-        size = bg.rect.size
-        sx, sy = size[0] / iw, size[1] / ih
-        for cx, cy in pts:
-            ox, oy = cx * sx, cy * sy
-            tab.actions.move_to(bg, offset_x=ox + random.uniform(-8, 8),
-                                offset_y=oy + random.uniform(-8, 8))
-            time.sleep(random.uniform(0.12, 0.28))
-            tab.actions.move_to(bg, offset_x=ox, offset_y=oy)
-            time.sleep(random.uniform(0.10, 0.22))
-            tab.actions.click()
-            time.sleep(random.uniform(0.25, 0.55))
-        conf = _find(tab, 'css=.tencent-captcha-dy__verify-confirm-btn', timeout=3)
-        if conf:
-            _click(conf)
-
-        end = time.time() + 12
-        while time.time() < end:
-            got = tab.listen.wait(timeout=2, count=1)
-            if not got:
-                continue
-            try:
-                u = got.request.url
-                body = got.response.body
-            except Exception:
-                continue
-            if 'sendDescribeCaptcha' in u:
-                s = str(body)
-                logger.info(f'----云书网----：{s[:300]}')
-                if ("'code': '0'" in s or '"code":0' in s or '"code": "0"' in s) and '成功' in s:
-                    return body
-                logger.info('云书网失败：发码响应 ' + s[:200])
-                return None
-        logger.info('云书网失败：未抓到发码响应'); return None
+            if not got_resp:
+                logger.info('云书网本轮未抓到发码响应，刷新重试')
+        logger.info('云书网失败：多轮点选未成功')
     finally:
         try:
             tab.listen.stop()
