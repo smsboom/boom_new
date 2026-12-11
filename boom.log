@@ -1997,3 +1997,16 @@
 2026-12-11 09:38:00,400 - INFO - 结果文件：result.csv
 2026-12-11 09:38:00,402 - INFO - README 站点成功率无需更新
 2026-12-11 09:38:00,581 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-11 09:40:12 ==========
+2026-12-11 09:40:33,387 - INFO - 58同城失败：响应不符 JsonpCallBack1796953233005183({"code":2630,"data":{"challengeToken":"8BjI6706-xkKU_c7mP9woVjgAHf96eDk","challengeid":"63
+2026-12-11 09:40:33,387 - INFO - wutong58 失败: 未拿到响应或站点返回失败
+2026-12-11 09:40:44,149 - INFO - 多多买菜失败：{'success': False, 'errorCode': 54001, 'errorMsg': '需要验证图形验证码', 'result': {'verifyAuthToken': 'Fwzxl07_DcBNRc8LM01JYQdab0f4054025fe728', 'silent': None}}
+2026-12-11 09:40:44,149 - INFO - pinduoduo 失败: 未拿到响应或站点返回失败
+2026-12-11 09:41:06,618 - INFO - 爱卡失败：未抓到发码响应
+2026-12-11 09:41:06,618 - INFO - xcar 失败: 未拿到响应或站点返回失败
+2026-12-11 09:41:19,111 - INFO - 花礼网成功：{'Status': '0', 'ErrMsg': None, 'DataStatus': 0, 'Datas': {'Message': '验证码已经发送到19934565544,请及时输入进行验证。'}, 'HuaSessionId': None}
+2026-12-11 09:41:19,111 - INFO - hua 成功
+2026-12-11 09:41:20,111 - INFO - 结果文件：result.csv
+2026-12-11 09:41:20,113 - INFO - README 站点成功率无需更新
+2026-12-11 09:41:20,304 - INFO - README 站点成功率无需更新
