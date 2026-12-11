@@ -639,7 +639,6 @@ def bacaoo(tab, browser, phone, dry_run=True):
         pass
     tab.get('https://www.bacaoo.com/user/register/index', timeout=35)
     time.sleep(3)
-    logger.info(f'[DIAG] 拔草注册页 title={tab.title!r} url={tab.url[:100]}')
     tel = tab.ele('#phone', timeout=5)
     # 405 拦截页会重试一次：再 warm + 重进
     if not tel and '405' in tab.title:
@@ -650,7 +649,6 @@ def bacaoo(tab, browser, phone, dry_run=True):
             time.sleep(3)
         except Exception:
             pass
-        logger.info(f'[DIAG] 拔草重试后 title={tab.title!r}')
         tel = tab.ele('#phone', timeout=5)
     if dry_run:
         logger.info('拔草 dry-run 通过'); return None
