@@ -521,32 +521,21 @@ def ydl(tab, browser, phone, dry_run=True):
     else:
         logger.info('心理失败：Step1 图形码多次重试未通过'); return None
 
-    # ---------- Step2 短信登录 ----------
+    # 两个分支：未注册(registerSms) Step1 后 URL 已 step=3「短信已发送」直接成功；
+    # 已注册(loginPwd) step=2 需再走一道短信登录图形码。
+    if 'step=3' in tab.url:
+        logger.info('心理成功：registerSms 分支 Step1 已发短信（step=3）')
+        return '短信已发送'
+
+    # ---------- Step2 短信登录（已注册 loginPwd 分支）----------
     time.sleep(2)
-    logger.info(f'[DIAG] Step2 URL={tab.url[:200]}')
     sms = tab.ele('#sms_login', timeout=5)
-    logger.info(f'[DIAG] Step2 sms_login={bool(sms)} title={tab.title!r}')
     if sms:
         try:
             tab.run_js("arguments[0].click()", sms)
-        except Exception as ex:
-            logger.info(f'[DIAG] sms click err={ex}')
-    else:
-        # 找不到 #sms_login 时列出所有可能入口
-        try:
-            cands = [(e.attr('id'), (e.text or '').strip()[:20])
-                     for e in tab.eles('tag=a,tag=button,tag=div', timeout=2)
-                     if e.attr('id') or (e.text or '').strip()]
-            logger.info(f'[DIAG] Step2 entries={cands[:40]}')
-        except Exception as ex:
-            logger.info(f'[DIAG] entries err={ex}')
+        except Exception:
+            pass
     time.sleep(1.5)
-    try:
-        disp = tab.run_js("return getComputedStyle(document.querySelector('.captchaDiv')).display")
-    except Exception:
-        disp = '?'
-    imgs = [(e.attr('id'), e.attr('class'), e.tag) for e in tab.eles('tag=img', timeout=2)]
-    logger.info(f'[DIAG] Step2 captchaDiv={disp} imgs={imgs}')
     for r in range(10):
         img2 = tab.ele('.loginCaptchaImg', timeout=5)
         cap2 = tab.ele('#smsCaptcha', timeout=5)
