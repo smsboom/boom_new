@@ -265,7 +265,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 116 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 33.3%（1/3） |
 | 117 | bce | 百度智能云 | ❌ 原百度滑块下线，改弹百度旋转验证码，不硬攻 | 0.0%（0/1） |
 | 118 | ziyi | 紫一商城 | ✅ 勾协议+img.src()缓存取图+ddddocr → POST /verify/sms.html code:0 发送成功 | 50.0%（1/2） |
-| 119 | yunda | 韵达 | ❌ 端口跳 :15443 改微信扫码入口，注册表单不可见 | 50.0%（1/2） |
+| 119 | yunda | 韵达 | ✅ shadow DOM 填号→拼图滑块 ddddocr slide_match 定位+CDP 拟人拖→sendMessageValidImage code:200 | 50.0%（1/2） |
 | 120 | fila | 斐乐 FILA | ❌ 原图形码下线，改弹极验 4 代滑块（轨迹加密），不硬攻 | 0.0%（0/1） |
 
 ### `site13.py`（121-130）
