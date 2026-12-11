@@ -625,7 +625,13 @@ def bacaoo(tab, browser, phone, dry_run=True):
     def _setval(el, val):
         tab.run_js("arguments[0].value=arguments[1]", el, val)
 
-    # 关键：warm 首页拿 cookie，否则注册页被阿里云 405 拦截
+    # 关键：真实 PC UA（CDP 覆盖）+ warm 首页拿 cookie，否则注册页被阿里云 405 拦截
+    try:
+        tab._run_cdp('Network.setUserAgentOverride', userAgent=(
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'))
+    except Exception:
+        pass
     try:
         tab.get('https://www.bacaoo.com', timeout=35)
         time.sleep(2)
@@ -633,11 +639,23 @@ def bacaoo(tab, browser, phone, dry_run=True):
         pass
     tab.get('https://www.bacaoo.com/user/register/index', timeout=35)
     time.sleep(3)
+    logger.info(f'[DIAG] 拔草注册页 title={tab.title!r} url={tab.url[:100]}')
     tel = tab.ele('#phone', timeout=5)
+    # 405 拦截页会重试一次：再 warm + 重进
+    if not tel and '405' in tab.title:
+        try:
+            tab.get('https://www.bacaoo.com', timeout=35)
+            time.sleep(3)
+            tab.get('https://www.bacaoo.com/user/register/index', timeout=35)
+            time.sleep(3)
+        except Exception:
+            pass
+        logger.info(f'[DIAG] 拔草重试后 title={tab.title!r}')
+        tel = tab.ele('#phone', timeout=5)
     if dry_run:
         logger.info('拔草 dry-run 通过'); return None
     if not tel:
-        logger.info('拔草失败：注册页不可见（可能 405 拦截/改版）'); return None
+        logger.info(f'拔草失败：注册页不可见（title={tab.title!r}，可能 405 拦截/改版）'); return None
     _setval(tel, phone)
     img = tab.ele('.verify_img', timeout=5)
     cap = tab.ele('#register_verify_code', timeout=5)
