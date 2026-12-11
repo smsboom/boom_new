@@ -16,8 +16,10 @@ from site11 import (wanxing2, edraw, cmdi, hepdxs, yonghong,
                     sangfor, modao, doudou2, yuewen, hhax)
 from site12 import (ccf, ysw, yunshu, tjbb, ydl,
                     bacaoo, bce, ziyi, yunda, fila)
+from site13 import (wutong58, bookschina, yougou, pinduoduo, kongfz,
+                    jiuwo, ahm, xcar, hua, meifeiyi)
 
-# 按序号排列的完整清单：每 10 个一个文件 site01~site12
+# 按序号排列的完整清单：每 10 个一个文件 site01~site13
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
          doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
          leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz,
@@ -29,12 +31,13 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai,
          cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool,
          wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, yuewen, hhax,
-         ccf, ysw, yunshu, tjbb, ydl, bacaoo, bce, ziyi, yunda, fila]
+         ccf, ysw, yunshu, tjbb, ydl, bacaoo, bce, ziyi, yunda, fila,
+         wutong58, bookschina, yougou, pinduoduo, kongfz, jiuwo, ahm, xcar, hua, meifeiyi]
 
 
 def select_tasks(scope):
     """按序号/范围/站点名挑任务。
-    - 空 / all           → 全部 120 个
+    - 空 / all           → 全部 130 个
     - '7'                → 第 7 个
     - '11-20'            → 第 11 到 20 个（含两端）
     - 'tyyp'             → 按站点名
