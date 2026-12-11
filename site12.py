@@ -804,33 +804,138 @@ def ziyi(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 119
 def yunda(tab, browser, phone, dry_run=True):
-    """119 韵达（原 i12）：原 `membernew.yundasys.com:15116` 注册页 + `#msg_img_code`
-    图形码 + `/sendMessageValidImage`；现端口跳 `:15443` 且默认进登录页，`phoneInput`
-    节点在注册 tab 里但「注册」入口不可见（页面改成微信扫码 + 企业/商户服务落地页）。"""
-    url = 'http://membernew.yundasys.com:15116/member.website/hywz/login.html?type=register'
-    tab.get(url, timeout=35)
-    time.sleep(3)
-    tel = _find(tab, '#phoneInput', timeout=5)
+    """119 韵达：`membernew.yundasys.com:15443/.../login.html` 验证码登录。表单在
+    **shadow DOM**（`#phoneInput` + `.getCode`），点获取验证码弹**拼图滑块**
+    （`gateway/.../getImageVerifyCode` 下发 shadeImage 331×211 + cutoutImage 66×66 + flag）。
+    ddddocr `slide_match` 定位缺口 x → CDP 鼠标事件拟人拖 `#tuoBtn`(62×54) →
+    `POST gateway/.../sendMessageValidImage` 返回 `code:200 / 验证码已发送`。
+    2026-12-11 本地无头一次跑通（真正发出短信）。"""
+    import base64
+    import random
+    import ddddocr
+
+    url = 'https://membernew.yundasys.com:15443/member.website/hywz/login.html'
     if dry_run:
+        tab.get(url, timeout=35)
+        time.sleep(2)
         logger.info('韵达 dry-run 通过'); return None
-    if not tel:
-        logger.info('韵达失败：端口跳转 15443，默认登录页，注册入口不可见'); return None
-    _fill(tel, phone)
-    img = _find(tab, '#msg_img_code', timeout=4)
-    btn = tab.ele('css=div > p > span', timeout=3)
-    if not img or not btn:
-        logger.info('韵达失败：图形码图/发送按钮不全'); return None
-    cap = tab.ele('css=input[type=text]', timeout=3)
-    tab.listen.start()
-    if cap:
-        _fill(cap, _ocr_char(_img_bytes_requests(tab, img), ranges=6))
-    _js(btn)
-    body = _wait_pkt(tab, '韵达', ['sendMessageValidImage'], timeout=10)
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    return body
+
+    # 穿透 shadow DOM 的通用查找 JS（返回是否命中）
+    def _shadow_js(match_expr, action):
+        return tab.run_js("""
+        var r=null;function w(x){{var a=x.querySelectorAll('*');for(var i=0;i<a.length;i++){{
+          var e=a[i];if({match}){{r=e;return}}if(e.shadowRoot)w(e.shadowRoot)}}}}w(document);
+          if(r){{{action}}} return r?1:0;
+        """.format(match=match_expr, action=action))
+
+    for attempt in range(4):
+        try:
+            tab.listen.start()
+            tab.get(url, timeout=35)
+            time.sleep(4)
+            # 填手机号 + 点获取验证码（穿透 shadow DOM）
+            ok = tab.run_js("""
+            var p=null,g=null;function w(x){var a=x.querySelectorAll('*');for(var i=0;i<a.length;i++){
+              var e=a[i];if(!p&&e.id==='phoneInput')p=e;
+              if(!g&&e.className&&String(e.className).indexOf('getCode')>=0)g=e;
+              if(e.shadowRoot)w(e.shadowRoot)}}w(document);
+            if(p){p.value=arguments[0];p.dispatchEvent(new Event('input',{bubbles:true}));}
+            if(g)g.click(); return (p&&g)?1:0;
+            """, phone)
+            if not ok:
+                logger.info('韵达失败：未找到 shadow DOM 表单'); return None
+            time.sleep(3)
+
+            # 抓 getImageVerifyCode 响应
+            data = None
+            end = time.time() + 6
+            while time.time() < end:
+                p = tab.listen.wait(timeout=2, count=1)
+                if not p: continue
+                try:
+                    if 'getImageVerifyCode' in p.request.url:
+                        data = p.response.body; break
+                except Exception:
+                    pass
+            if not data or not isinstance(data, dict):
+                continue
+            d = data.get('data') or {}
+            shade_b64 = d.get('shadeImage')
+            cut_b64 = d.get('operationImage') or d.get('cutoutImage')
+            if not shade_b64 or not cut_b64:
+                continue
+            shade = base64.b64decode(shade_b64)
+            cutout = base64.b64decode(cut_b64)
+
+            # ddddocr 定位缺口
+            o = ddddocr.DdddOcr(det=False, ocr=False, show_ad=False)
+            r = o.slide_match(cutout, shade, simple_target=True)
+            target = r.get('target') if isinstance(r, dict) else None
+            if not target or len(target) < 4:
+                continue
+            gap_x = int(target[0])
+            logger.info(f'韵达缺口 x={gap_x} y={d.get("y")}')
+
+            # 挂滑块按钮到 window（穿透 shadow DOM）
+            ok = tab.run_js("""
+            var r=null;function w(x){var a=x.querySelectorAll('*');for(var i=0;i<a.length;i++){
+              var e=a[i];if(e.id==='tuoBtn'&&String(e.className).indexOf('tuoBtn')>=0){r=e;return}
+              if(e.shadowRoot)w(e.shadowRoot)}}w(document);window.__ydbtn=r;return r?1:0;
+            """)
+            if not ok:
+                continue
+            rect = tab.run_js("""var r=window.__ydbtn.getBoundingClientRect();
+                                 return {x:r.x,y:r.y,w:r.width,h:r.height};""")
+            cx = int(rect['x'] + rect['w']/2)
+            cy = int(rect['y'] + rect['h']/2)
+
+            # CDP 鼠标事件拟人拖动（actions.move_to 不接受坐标，且元素在 shadow DOM）
+            def _mouse(t, x, y):
+                kw = dict(type=t, x=int(x), y=int(y), button='left', clickCount=1)
+                if t == 'mouseMoved':
+                    kw['buttons'] = 1
+                tab._run_cdp('Input.dispatchMouseEvent', **kw)
+            _mouse('mouseMoved', cx, cy)
+            _mouse('mousePressed', cx, cy)
+            time.sleep(0.15)
+            steps = 55
+            for i in range(1, steps + 1):
+                q = i / steps
+                ease = 1 - (1 - q) ** 2.2
+                _mouse('mouseMoved', cx + gap_x * ease, cy + random.randint(-1, 1))
+                time.sleep(random.uniform(0.01, 0.03))
+            time.sleep(0.2)
+            _mouse('mouseReleased', cx + gap_x, cy)
+
+            # 抓发码响应
+            body = None
+            end = time.time() + 8
+            while time.time() < end:
+                p = tab.listen.wait(timeout=2, count=1)
+                if not p: continue
+                try:
+                    if 'sendMessageValidImage' in p.request.url:
+                        body = p.response.body; break
+                except Exception:
+                    pass
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+            if body is not None:
+                s = str(body)
+                logger.info(f'----韵达----：{s[:200]}')
+                if "'code': 200" in s or '"code":200' in s or '"code": 200' in s or '已发送' in s:
+                    return body
+                logger.info('韵达失败：发码响应 ' + s[:150])
+            # 失败：下一轮重载页面重试
+        except Exception as ex:
+            logger.info(f'韵达异常：{ex}')
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+    logger.info('韵达失败：滑块多次重试未成功'); return None
 
 
 # ---------------------------------------------------------------- 120
