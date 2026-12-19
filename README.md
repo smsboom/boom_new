@@ -311,7 +311,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 143 | minimax | MiniMax | ✅ account.minimax.cn/unified-login 填号->腾讯防水墙 iframe 拼图（slide_match+CDP 拖动），IP 风控拦渲染，云端待验 | 0.0%（0/2） | 0.0%（0/1） |
-| 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 |  0.0%（0/1） |
+| 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 50.0%（1/2） |
 | 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/1） |
