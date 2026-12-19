@@ -297,7 +297,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 50.0%（1/2） |
 | 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 134 | xmind | xmind | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
+| 135 | yunjibang | 云机帮 | ✅ anji-plus 滑块（CCORR 缺口检测+拟人轨迹），本地实测 code:0 成功 | 0.0%（0/1） |
 | 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（1/1） |
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 50.0%（1/2） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 0.0%（0/3） |
