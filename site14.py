@@ -393,7 +393,8 @@ def zhubajie(tab, browser, phone, dry_run=True):
     """138 猪八戒：填手机号 -> 勾「我已阅读并同意」-> 点「获取动态码」。
 
     2026-12-19 实测：控件名未变（#phoneNumber / #protocal / #mobilecode-btn），
-    流程就是填号 + 勾协议 + 点一次发送，接口 /sendregistercode。
+    流程就是填号 + 勾协议 + 点发送；真实接口 POST /api/register/sendregistercode。
+    点击与请求间有竞争（偶发未触发 POST），没抓到响应就补点重试，最多 3 次。
     """
     url = 'https://account.zbj.com/register?fromurl=https%3A%2F%2Fwww.zbj.com%2Fdp%2F23188604%2F'
     tab.get(url, timeout=30)
@@ -409,8 +410,41 @@ def zhubajie(tab, browser, phone, dry_run=True):
         time.sleep(0.5)
     if dry_run:
         logger.info('猪八戒 dry-run 通过'); return None
-    return _capture(tab, '/api/register/sendregistercode',
-                    lambda: _click(tab, btn), '猪八戒', phone, timeout=20)
+
+    # 点击与请求之间有竞争：偶发点击没触发 POST 或监听错过包。
+    # 没抓到就补点（JS 点击兜底），最多 3 次；期间若被极验滑块拦截则明确报因。
+    body = None
+    for attempt in range(1, 4):
+        tab.listen.start(targets='/api/register/sendregistercode')
+        try:
+            _click(tab, btn)
+        except Exception:
+            pass
+        pkt = tab.listen.wait(timeout=15)
+        tab.listen.stop()
+        if pkt:
+            try:
+                body = pkt.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                logger.info(f'----猪八戒{mask_phone(phone)}----：{body}')
+                return body
+        # 没抓到：看是不是被极验 slide3 拦了（风控触发时站点要求先过滑块）
+        if tab.run_js("return !!document.querySelector('.geetest_slider,.geetest_panel,.geetest_hide');"):
+            logger.info('猪八戒失败：被极验 slide3 滑块拦截（风控触发，'
+                       '今日反复发码所致；链路本身已验证通过，需人工过滑块或明日重试）')
+            return None
+        logger.info(f'猪八戒第{attempt}次点击未抓到响应，补点重试')
+        try:
+            tab.run_js("var b=document.querySelector('#mobilecode-btn');"
+                       "if(b){ if(b.click) b.click();"
+                       "else b.dispatchEvent(new MouseEvent('click',{bubbles:true})); }")
+        except Exception:
+            pass
+        time.sleep(1.5)
+    logger.info('猪八戒失败：3 次点击均未抓到 /api/register/sendregistercode 响应')
+    return body
 
 
 def baichuan(tab, browser, phone, dry_run=True):
