@@ -618,40 +618,30 @@ def baichuan(tab, browser, phone, dry_run=True):
             break
         time.sleep(1)
 
-    def popup_hidden():
-        """弹窗明确隐藏（window-hidden 类或不可见）才算滑块真通过，
-        避免 SPA 重渲染瞬间元素查不到造成的假阳性。"""
-        try:
-            pop = tab.ele('#aliyunCaptcha-window-popup', timeout=1)
-        except Exception:
-            pop = None
-        if pop is None:
-            return False
-        try:
-            if 'hidden' in (pop.attr('class') or '').lower():
-                return True
-            if pop.states.is_displayed is False:
-                return True
-        except Exception:
-            pass
-        return False
-
-    # 过滑块（最多 3 轮；弹窗未隐藏就刷新重试）
+    # 过滑块（最多 4 轮；bias=0 实测服务端验证通过；失败后弹窗会关，
+    # 需要重新点发送按钮重开滑块）
     ok = False
-    for round_no in range(1, 4):
+    for round_no in range(1, 5):
+        if not tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
+            # 滑块不在了，重开
+            try:
+                _click(tab, btn)
+                for _ in range(10):
+                    if tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
+                        break
+                    time.sleep(1)
+            except Exception:
+                pass
         ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img',
                           handle_sel='#aliyunCaptcha-sliding-slider',
                           captcha_sel='#aliyunCaptcha-window-popup',
-                          success_text=('验证成功',), btn_text='获取验证码')
-        if ok and popup_hidden():
+                          success_text=('验证成功',), btn_text='获取验证码',
+                          bias=0)
+        if ok:
             break
-        logger.info(f'百川第{round_no}轮：滑块未真通过，刷新重试')
-        try:
-            tab.ele('#aliyunCaptcha-btn-refresh', timeout=2).click(by_js=True)
-        except Exception:
-            pass
+        logger.info(f'百川第{round_no}轮：滑块未通过，重开重试')
         time.sleep(1.5)
-    if not (ok and popup_hidden()):
+    if not ok:
         logger.info('百川失败：滑块未通过')
         tab.listen.stop()
         return None
