@@ -200,16 +200,25 @@ def sony(tab, browser, phone, dry_run=True):
 
 
 def alo7(tab, browser, phone, dry_run=True):
-    """Alo7 / 爱乐奇老师端：短信验证码登录（图片验证码 ddddocr 自动识别）。
+    """Alo7 / 爱乐奇老师端：注册老师账号（图片验证码 ddddocr 自动识别）。
+
+    面板 SPA 改版后的真实链路（2026-12 实测）：
+      打开 /#/teacher -> 点右下角「立即注册」-> 填手机号 ->
+      图片验证码（img.noisy-code, GET /uniform_account/register/captcha）->
+      POST /uniform_account/register/sms_verify_code 发激活码短信 ->
+      （SMS_CODE 环境变量给了就继续）填激活码+密码 -> 勾协议 ->
+      POST /uniform_account/register 完成注册。
 
     全自包含：所有用到的常量和辅助函数都写在函数体内，函数外只传入 tab / browser / phone / dry_run。
-    dry_run=True 只打开登录页 + 取一张图片验证码识别，不发短信。
-    环境变量 SMS_CODE 填了就直接用短信验证码登录（同一次运行里要用掉）。
+    dry_run=True 只打开注册面板 + 识别一张图片验证码，不发短信。
+    环境变量 SMS_CODE 填了激活码就继续完成注册（同一次运行里要用掉）。
     """
     import base64
     import json
     import os
+    import random
     import re
+    import string
     import time
 
     BASE = 'https://login.alo7.com'
@@ -222,13 +231,15 @@ def alo7(tab, browser, phone, dry_run=True):
     FAIL_MSG = {
         'invalid_captcha': '图片验证码错误',
         'invalid_mobile_phone': '手机号无效',
-        'unused_mobile_phone': '该手机号尚未注册（要先用注册流程注册）',
-        'invalid_sms_verify_code': '短信验证码无效',
-        'wrong_sms_verify_code': '短信验证码错误',
-        'expired_sms_verify_code': '短信验证码已过期',
+        'unused_mobile_phone': '该手机号尚未注册',
+        'mobile_phone_registered': '该手机号已注册（走登录流程）',
         'sms_verify_code_retry_times_max': '短信验证码错误次数过多，需重新获取',
         'sms_delivery_unknown': '短信发送状态未知（手机号无效或短信通道异常）',
         'sms_delivery_fail': '短信发送失败',
+        'invalid_sms_verify_code': '激活码无效',
+        'wrong_sms_verify_code': '激活码错误',
+        'expired_sms_verify_code': '激活码已过期',
+        'invalid_password': '密码不符合规则',
     }
 
     def log(msg):
@@ -247,7 +258,7 @@ def alo7(tab, browser, phone, dry_run=True):
         return _ocr_box['o']
 
     def page_get_captcha_bytes():
-        """在 login.alo7.com 页面里用同步 XHR 取注册/登录图片验证码（Cookie 由浏览器自动带上）。"""
+        """在 login.alo7.com 页面里用同步 XHR 取注册图片验证码（Cookie 由浏览器自动带上）。"""
         js = (
             "var x = new XMLHttpRequest();"
             "x.open('GET', arguments[0], false);"
@@ -259,7 +270,7 @@ def alo7(tab, browser, phone, dry_run=True):
             "for (var i = 0; i < t.length; i++) { s += String.fromCharCode(t.charCodeAt(i) & 255); }"
             "return 'OK|' + btoa(s);"
         )
-        url = '/uniform_account/sms_login/captcha?' + str(int(time.time() * 1000))
+        url = '/uniform_account/register/captcha?' + str(int(time.time() * 1000))
         r = tab.run_js(js, url) or ''
         if not r.startswith('OK|'):
             raise RuntimeError('GET captcha 失败: %s' % r[:200])
@@ -307,14 +318,14 @@ def alo7(tab, browser, phone, dry_run=True):
             time.sleep(0.4)
         raise RuntimeError('图片验证码识别失败（最后 %s）' % last)
 
-    def send_login_sms():
+    def send_register_sms():
         for attempt in range(1, SMS_TRIES + 1):
             text = recognize_captcha()
             status, data, raw = page_post(
-                '/uniform_account/sms_login/sms_verify_code',
+                '/uniform_account/register/sms_verify_code',
                 {'mobile_phone': phone, 'captcha': text, 'role': ROLE})
-            if status == 200:
-                log('爱乐奇：第%d次图片验证码 %s 通过，短信验证码已发送到 %s'
+            if status == 200 and not data.get('fail_reason'):
+                log('爱乐奇：第%d次图片验证码 %s 通过，激活码短信已发送到 %s'
                     % (attempt, text, mask_phone(phone)))
                 return True
             reason = data.get('fail_reason') or ('http_%s' % status)
@@ -322,24 +333,29 @@ def alo7(tab, browser, phone, dry_run=True):
                 log('爱乐奇：第%d次识别为 %s，图片验证码未通过，换一张重试' % (attempt, text))
                 time.sleep(0.4)
                 continue
-            log('爱乐奇失败：发送短信失败 %s（%s）%s'
+            log('爱乐奇失败：发送激活码失败 %s（%s）%s'
                 % (reason, FAIL_MSG.get(reason, ''), (' ' + raw[:200]) if raw else ''))
             return False
-        log('爱乐奇失败：图片验证码连续 %d 次未通过，放弃发送短信' % SMS_TRIES)
+        log('爱乐奇失败：图片验证码连续 %d 次未通过，放弃发送激活码' % SMS_TRIES)
         return False
 
-    def submit_sms_login(code):
-        status, data, raw = page_post('/uniform_account/login', {
+    def submit_register(sms_code, password):
+        status, data, raw = page_post('/uniform_account/register', {
             'mobile_phone': phone,
-            'sms_verify_code': code,
-            'login_type': 'sms_verify_code',
-            'remember_me': False,
+            'password': password,
+            'sms_verify_code': sms_code,
             'role': ROLE,
         })
-        if status == 200:
+        if status == 200 and not data.get('fail_reason'):
             return True, data, raw
         reason = data.get('fail_reason') or ('http_%s' % status)
         return False, reason, raw
+
+    def gen_password():
+        # 字母+数字混排，满足站点密码规则；日志里告知用户
+        body = ''.join(random.choice(string.ascii_letters + string.digits)
+                       for _ in range(10))
+        return 'Aa1' + body
 
     sms_code = (os.environ.get('SMS_CODE') or '').strip() or None
 
@@ -351,50 +367,79 @@ def alo7(tab, browser, phone, dry_run=True):
         log('爱乐奇失败：打开页面出错 %s: %s' % (type(e).__name__, e))
         return None
     time.sleep(1.5)
-    try:
-        origin = tab.run_js('return location.origin') or ''
-        page_title = tab.title or ''
-    except Exception:
-        origin, page_title = '', ''
-    log('爱乐奇：页面已打开 origin=%s title=%r' % (origin, page_title))
 
-    # 识图（dry_run 也做：验证取图接口 + ddddocr 可用）
+    # 点右下角「立即注册」切到注册面板
+    try:
+        reg_btn = tab.ele('xpath://span[contains(text(),"立即注册")]', timeout=6)
+        if reg_btn:
+            reg_btn.click()
+            log('爱乐奇：已点击「立即注册」')
+        else:
+            log('爱乐奇失败：未找到「立即注册」入口（页面可能又改版）')
+            return None
+    except Exception as e:
+        log('爱乐奇失败：点击「立即注册」出错 %s: %s' % (type(e).__name__, e))
+        return None
+    time.sleep(1.5)
+
+    # 填手机号
+    try:
+        tel = tab.ele('css=input.tel-num', timeout=6)
+        if not tel:
+            log('爱乐奇失败：注册面板未找到手机号输入框')
+            return None
+        tel.input(phone)
+    except Exception as e:
+        log('爱乐奇失败：填手机号出错 %s: %s' % (type(e).__name__, e))
+        return None
+
+    # 图片验证码（dry_run 也做：验证取图接口 + ddddocr 可用）
     try:
         sample = recognize_captcha()
+        cap_input = tab.ele('css=input.code-img', timeout=4)
+        if cap_input:
+            cap_input.input(sample)
     except Exception as e:
         log('爱乐奇失败：%s: %s' % (type(e).__name__, e))
         return None
     log('爱乐奇：图片验证码识别成功（示例 %s，ddddocr 可用）' % sample)
 
     if dry_run:
-        log('爱乐奇 dry-run 通过：页面打开 + 图片验证码识别成功，未发送短信')
+        log('爱乐奇 dry-run 通过：注册面板打开 + 图片验证码识别成功，未发短信')
         return 'dry-run-ok'
 
     if not sms_code:
-        if not send_login_sms():
+        if not send_register_sms():
             return None
-        log('爱乐奇：短信验证码已发送到 %s；本次未提供 SMS_CODE，只发码不登录' % mask_phone(phone))
+        log('爱乐奇：激活码短信已发送到 %s；本次未提供 SMS_CODE，只发码不注册' % mask_phone(phone))
         return 'sent'
 
-    log('爱乐奇：提供 SMS_CODE，提交短信验证码登录 ...')
-    ok, info, raw = submit_sms_login(sms_code)
+    log('爱乐奇：提供 SMS_CODE=%s，继续完成注册 ...' % mask_phone(sms_code))
+    password = gen_password()
+    log('爱乐奇：本次注册密码为 %s（请自行记录）' % password)
+    try:
+        tab.ele('css=input.validation', timeout=4).input(sms_code)
+        tab.ele('css=input.password', timeout=4).input(password)
+        tab.ele('css=input.pwcpy', timeout=4).input(password)
+        tab.run_js("var e=document.querySelector('#agreement');"
+                   "if(e&&!e.checked) e.click();")
+    except Exception as e:
+        log('爱乐奇失败：填注册表单出错 %s: %s' % (type(e).__name__, e))
+        return None
+    time.sleep(0.5)
+
+    ok, info, raw = submit_register(sms_code, password)
     if not ok:
-        log('爱乐奇失败：短信验证码登录失败 %s（%s）%s'
+        log('爱乐奇失败：注册失败 %s（%s）%s'
             % (info, FAIL_MSG.get(info, ''), (' ' + str(raw)[:200]) if raw else ''))
         return None
-    redirect = (info or {}).get('redirect_url') if isinstance(info, dict) else ''
-    log('爱乐奇：短信验证码登录成功，redirect_url=%s' % (redirect or '(空)'))
-    if redirect:
-        try:
-            tab.get(redirect)
-            time.sleep(2)
-            log('爱乐奇：已跳转到老师端 url=%s title=%r' % (tab.url, tab.title))
-            tab.get_screenshot(path='aileqi-after-login.png')
-            log('爱乐奇：已保存截图 aileqi-after-login.png')
-        except Exception as e:
-            log('爱乐奇：跳转老师端/截图出错 %s: %s' % (type(e).__name__, e))
-    log('爱乐奇：登录成功')
-    return 'login-ok'
+    log('爱乐奇：注册成功')
+    try:
+        tab.get_screenshot(path='aileqi-register-ok.png')
+        log('爱乐奇：已保存截图 aileqi-register-ok.png')
+    except Exception as e:
+        log('爱乐奇：截图出错 %s: %s' % (type(e).__name__, e))
+    return 'register-ok'
 
 
 def hstong(tab, browser, phone, dry_run=True):
