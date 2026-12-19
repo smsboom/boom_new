@@ -12,6 +12,7 @@ import time
 import requests
 
 from common import logger, mask_phone
+from captcha import decode_img, gen_trajectory, solve_slider
 
 
 def _find(tab, *selectors, timeout=5):
