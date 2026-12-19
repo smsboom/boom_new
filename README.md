@@ -201,7 +201,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 16.7%（1/6） |
 | 75 | qyer | 穷游网 | ⚠️ 网易易盾拼图滑块**已打通**：剥 alpha 取拼图块 bbox + `TM_CCORR_NORMED(mask)` 定位缺口（与 ddddocr `slide_match` 给出的 x 完全一致），拖动走对数正态时间间隔 + 先快后慢 + 过冲回退的拟人轨迹，本地 headless 实测 `check` 返回 `result:true`、随即真发码；云端海外 IP 点击后连 `checkmobile` 都不发、易盾脚本不加载 | 0.0%（0/10） |
 | 76 | haier | 海尔招聘 | ✅ base64 图验证码 a8 重试 | 57.1%（4/7） |
-| 77 | abiz | 百卓 ERP | ✅ 百度滑块 `solve_slider` | 33.3%（2/6） |
+| 77 | abiz | 百卓 ERP | ✅ 百度滑块 `solve_slider` | 42.9%（3/7） |
 | 78 | guhai | 股海网 | ⚠️ 极验滑块：本地可过，云端海外 IP 连不上站点 | 0.0%（0/9） |
 | 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 0.0%（0/5） |
 | 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/7） |
