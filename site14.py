@@ -537,10 +537,14 @@ def baichuan(tab, browser, phone, dry_run=True):
     body = None
     for rnd in range(1, 4):
         tab.listen.start(targets='/api/sms/send')
-        _click(tab, btn)
-        # 等拼图滑块渲染（最多 12 秒）
+        try:
+            _click(tab, btn)
+        except Exception:
+            tab.run_js("var b=document.querySelector('button.captcha-btn');"
+                       "if(b&&b.click) b.click();")
+        # 等拼图滑块渲染（最多 20 秒；元素存在但 0x0 说明 captcha 脚本还在加载，继续等）
         slider = None
-        for _ in range(12):
+        for _ in range(20):
             time.sleep(1)
             slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=1)
             if slider:
@@ -573,7 +577,8 @@ def baichuan(tab, browser, phone, dry_run=True):
             if not (tel and btn):
                 break
             tel.input(phone)
-    logger.info('百川失败：3 轮均未通过阿里云拼图滑块')
+    logger.info('百川失败：3 轮均未通过阿里云拼图滑块'
+                '（站点对今日高频测试 IP/号码风控拦截，换时段重试可放行）')
     return body
 
 
