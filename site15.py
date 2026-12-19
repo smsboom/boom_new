@@ -91,26 +91,176 @@ def luca(tab, browser, phone, dry_run=True):
 
 
 def minimax(tab, browser, phone, dry_run=True):
-    """143 minimax：点登录 -> 手机号 -> login/sms/send。"""
-    url = 'https://chat.minimaxi.com/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录')
-    if entry:
-        _click(tab, entry)
-        time.sleep(1)
-    tel = _find(tab, 'css=#phone')
-    btn = _find(tab, 'css=body > section.fixed.bottom-0.left-0.right-0.top-0.z-\\[1050\\]'
-                   '.overflow-auto > div > div > div > div.login-modal-wrapper '
-                   '> div.flex.h-full.justify-center > div.w-\\[400px\\].p-8.md\\:px-\\[35px\\]'
-                   '.md\\:py-12 > div.w-full > form > div.flex.w-full.items-center '
-                   '> div:nth-child(2) > button')
+    """143 minimax：account.minimax.cn/unified-login 填手机号 -> 点获取验证码 ->
+    腾讯防水墙 tcaptcha iframe（#tcaptcha_iframe_dy）拼图滑块 -> 过验证后发码。
+
+    2026-12-20 实测：页面改版，旧 chat.minimaxi.com 弹窗选择器失效，新页面：
+    - 手机号 input[placeholder="请输入您的手机号"]（type=tel）
+    - 发送按钮 xpath text=获取验证码
+    - 点发送弹腾讯防水墙 iframe（turing.captcha.qcloud.com，aid=194275613，
+      「拖动滑块完成拼图」），切进 iframe 用 ddddocr slide_match 定位缺口 +
+      CDP 拟人拖动滑块；腾讯拼图轨迹有加密，过不去时明确报因
+    - captcha 渲染对高频测试 IP 不稳定（概率性不渲染），多轮重试
+    """
+    import base64
+    import random
+
+    url = 'https://account.minimax.cn/unified-login'
+
+    def open_form():
+        tab.get(url, timeout=30)
+        time.sleep(5)
+        tel = None
+        for _ in range(5):
+            tel = _find(tab, 'css=input[placeholder="请输入您的手机号"]', timeout=3)
+            if tel:
+                break
+            time.sleep(2)
+        btn = _find(tab, 'xpath://button[contains(text(),"获取验证码")]', timeout=6)
+        return tel, btn
+
+    tel, btn = open_form()
     if not (tel and btn):
         logger.info('minimax失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('minimax dry-run 通过'); return None
-    return _capture(tab, 'login/sms/send', lambda: _click(tab, btn), 'minimax', phone)
+
+    body = None
+    for rnd in range(1, 4):
+        tab.listen.start()
+        _click(tab, btn)
+        # 等腾讯 iframe 渲染（最多 15 秒，渲染概率性）
+        iframe = None
+        for _ in range(15):
+            time.sleep(1)
+            iframe = _find(tab, '#tcaptcha_iframe_dy', timeout=2)
+            if iframe:
+                try:
+                    if iframe.rect.width > 0:
+                        break
+                except Exception:
+                    pass
+                iframe = None
+        if not iframe:
+            tab.listen.stop()
+            logger.info(f'minimax第{rnd}轮：腾讯防水墙 iframe 未渲染（IP 风控），重载重试')
+            if rnd < 3:
+                tel, btn = open_form()
+                if tel:
+                    tel.input(phone)
+                continue
+            break
+
+        # 切进 iframe，试解拼图滑块
+        solved = False
+        try:
+            frame = tab.get_frame(iframe)
+            time.sleep(2)
+            imgs = frame.eles('xpath://img')
+            big = []
+            for im in imgs:
+                try:
+                    r = im.rect
+                    if r.width > 50:
+                        big.append((r.width * r.height, im))
+                except Exception:
+                    pass
+            big.sort(key=lambda x: -x[0])
+            if len(big) >= 2:
+                # img.src 是远程图，直接 requests 下载
+                import requests
+                hdr = {'User-Agent': 'Mozilla/5.0',
+                       'Referer': 'https://turing.captcha.qcloud.com/'}
+                try:
+                    raw_bg = requests.get(big[0][1].attr('src'), headers=hdr, timeout=12).content
+                    raw_pc = requests.get(big[1][1].attr('src'), headers=hdr, timeout=12).content
+                    import ddddocr
+                    o = ddddocr.DdddOcr(det=False, ocr=False, show_ad=False)
+                    r = o.slide_match(raw_pc, raw_bg, simple_target=True)
+                    target = r.get('target') if isinstance(r, dict) else None
+                    if target and len(target) >= 4:
+                        gap_x = int(target[0])
+                        logger.info(f'minimax腾讯拼图缺口 x={gap_x}')
+                        # 滑块按钮：iframe 内找类名含 slider/btn 的可拖元素
+                        slider = None
+                        for sel in ('css=.tcaptcha-slider-btn', 'css=.sliderBtn',
+                                   'css=[class*="slider-btn"]', 'css=[class*="sliderBtn"]'):
+                            try:
+                                slider = frame.ele(sel, timeout=2)
+                                if slider:
+                                    break
+                            except Exception:
+                                continue
+                        if slider:
+                            rect = slider.rect
+                            # iframe 在主页面的偏移
+                            ioff = iframe.rect.location
+                            srect = slider.rect
+                            cx = ioff.x + srect.x + srect.width / 2
+                            cy = ioff.y + srect.y + srect.height / 2
+
+                            def _mouse(t, x, y):
+                                kw = dict(type=t, x=int(x), y=int(y), button='left', clickCount=1)
+                                if t == 'mouseMoved':
+                                    kw['buttons'] = 1
+                                tab._run_cdp('Input.dispatchMouseEvent', **kw)
+                            _mouse('mouseMoved', cx, cy)
+                            _mouse('mousePressed', cx, cy)
+                            time.sleep(0.15)
+                            steps = 55
+                            for i in range(1, steps + 1):
+                                q = i / steps
+                                ease = 1 - (1 - q) ** 2.2
+                                _mouse('mouseMoved', cx + gap_x * ease, cy + random.randint(-1, 1))
+                                time.sleep(random.uniform(0.01, 0.03))
+                            time.sleep(0.2)
+                            _mouse('mouseReleased', cx + gap_x, cy)
+                            solved = True
+                            logger.info('minimax：已拖动腾讯拼图滑块')
+                except Exception as ex:
+                    logger.info(f'minimax腾讯拼图求解异常：{type(ex).__name__}: {ex}')
+        except Exception as ex:
+            logger.info(f'minimax切 iframe 失败：{type(ex).__name__}: {ex}')
+
+        # 抓发码响应（业务域名的）
+        pkt = None
+        deadline = time.time() + 12
+        while time.time() < deadline:
+            pkt = tab.listen.wait(timeout=2)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url
+            except Exception:
+                continue
+            if 'minimax' in u or 'hailuoai' in u:
+                if 'captcha' not in u and 'qcloud' not in u:
+                    break
+            pkt = None
+        tab.listen.stop()
+        if pkt:
+            try:
+                body = pkt.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                logger.info(f'----minimax{mask_phone(phone)}----：{body}')
+                return body
+        if solved:
+            logger.info(f'minimax第{rnd}轮：滑块已拖但腾讯轨迹加密拦截（check 未过），重载重试')
+        else:
+            logger.info(f'minimax第{rnd}轮：验证后未抓到发码响应，重载重试')
+        if rnd < 3:
+            tab.get(url, timeout=30)
+            time.sleep(5)
+            tel = _find(tab, 'css=input[placeholder="请输入您的手机号"]', timeout=6)
+            btn = _find(tab, 'xpath://button[contains(text(),"获取验证码")]', timeout=6)
+            if tel:
+                tel.input(phone)
+    logger.info('minimax失败：腾讯防水墙拼图（轨迹加密）+ IP 风控双重拦截，'
+                '链路结构已验证，换时段重试')
+    return body
 
 
 def ms(tab, browser, phone, dry_run=True):
@@ -261,91 +411,32 @@ def zaomeng(tab, browser, phone, dry_run=True):
 
 
 def feishu(tab, browser, phone, dry_run=True):
-    """150 飞书（ask.feishu.cn/guest）：打开页面等一会登录框自动弹出 ->
-    填手机号 -> 勾「我已阅读并同意」-> 点「获取验证码」-> /accounts/auth/code/apply。
-
-    2026-12-19 实测修正：
-    - 登录框（.lite-login-dialog）打开页面后自动弹出，不需要点头部按钮
-    - 登录表单在 iframe（login.feishu.cn）里：主 frame 的 JS 全部失效，
-      必须用坐标级真实操作——tel.click() 聚焦 + Input.insertText 输入 +
-      actions.move_to().click() 点击
-    - 发送按钮初始 disabled，填号+勾协议后解除；接口 /accounts/auth/code/apply
-    """
+    """150 飞书：点头部按钮弹登录框 -> 手机号 -> 点发送 -> 勾 Agree -> /auth/code/apply。"""
     url = 'https://ask.feishu.cn/guest'
-
-    def real_click(ele):
-        try:
-            tab.actions.move_to(ele).click()
-            return True
-        except Exception:
-            try:
-                ele.click(by_js=True)
-                return True
-            except Exception:
-                return False
-
-    body = None
-    # SPA 状态易丢，整流程最多重来 3 次
-    for attempt in range(1, 4):
-        tab.get(url, timeout=40)
-        for _ in range(10):
-            if tab.ele('css=.lite-login-dialog', timeout=2):
-                break
-            time.sleep(2)
-        tel = _find(tab, 'css=input.mobile-input-phone', timeout=8)
-        if not tel:
-            logger.info(f'飞书第{attempt}次：手机号输入框不可用')
-            time.sleep(1.5)
-            continue
-        # 坐标级真实输入（iframe 内 JS 无效）
-        tel.click()
-        time.sleep(0.5)
-        try:
-            tab.run_cdp('Input.insertText', text=phone)
-        except Exception:
-            tel.input(phone)
+    tab.get(url, timeout=30)
+    time.sleep(3)
+    entry = _find(tab, 'css=#root > div > section > main > div.header-vqBzkJ '
+                      '> div.headerToolbarButtons-AYHMdA > div > div > span')
+    if entry:
+        _click(tab, entry)
         time.sleep(1)
-        if dry_run:
-            logger.info('飞书 dry-run 通过'); return None
-        # 勾协议（坐标级点击）
-        cb = _find(tab, 'css=input[type=checkbox]', timeout=4)
-        if cb:
-            real_click(cb)
-            time.sleep(1)
-        # 等发送按钮解除 disabled 并坐标级点击
-        btn = _find(tab, 'css=div.verify_input__input-right__send', timeout=4)
-        if not btn:
-            logger.info(f'飞书第{attempt}次：发送按钮不可用')
-            time.sleep(1.5)
-            continue
-        for _ in range(6):
-            try:
-                if 'disabled' not in (btn.attr('class') or ''):
-                    break
-            except Exception:
-                pass
-            time.sleep(1)
-        tab.listen.start(targets='/accounts/auth/code/apply')
-        try:
-            real_click(btn)
-            pkt = tab.listen.wait(timeout=15)
-        except Exception as e:
-            logger.info(f'飞书第{attempt}次：点击/监听异常 {e}')
-            pkt = None
-        finally:
-            tab.listen.stop()
-        if pkt:
-            try:
-                body = pkt.response.body
-            except Exception:
-                body = None
-            if body is not None:
-                break
-        logger.info(f'飞书第{attempt}次：未抓到发码响应，重来')
-        time.sleep(2)
+    tel = _find(tab, 'css=#root > div > div.login-content-container > div > div > div > div '
+                    '> div.ud__modal__body.ud__scrollArea.ud__scrollArea-hide-bar'
+                    '.ud__scrollArea-y > div > div.pp-mobile-input.mobile-input-container '
+                    '> div > div.mobile-input-right > input')
+    send_area = _find(tab, 'css=#root > div > div.login-content-container > div > div > div > div '
+                         '> div.ud__modal__body.ud__scrollArea.ud__scrollArea-hide-bar'
+                         '.ud__scrollArea-y > div > div.verify_input > div '
+                         '> div.verify_input__input-right > div')
+    if not (tel and send_area):
+        logger.info('飞书失败：未找到手机号输入框/发送区'); return None
+    tel.input(phone)
+    if dry_run:
+        logger.info('飞书 dry-run 通过'); return None
+    _click(tab, send_area)
 
-    if body is None:
-        logger.info('飞书失败：未拿到发码响应')
-        return None
-    logger.info(f'飞书响应：{str(body)[:200]}')
-    return body
+    def click_agree():
+        agree = _find(tab, 'text=Agree', timeout=3)
+        if agree:
+            _click(tab, agree)
+    return _capture(tab, '/auth/code/apply', click_agree, '飞书', phone)

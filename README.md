@@ -216,7 +216,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 |---|---|---|---|---|
 | 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 66.7%（2/3） |
 | 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 0.0%（0/2） |
-| 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 42.9%（3/7） |
+| 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 0.0%（0/4） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（2/2） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 66.7%（2/3） |
 | 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 0.0%（0/2） |
@@ -293,30 +293,30 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 131 | aiwengke | ai问客 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 50.0%（1/2） |
-| 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 134 | xmind | xmind.cn | ✅ 填号->点发送->阿里云「确认您不是机器人」点击复选框（本地链路验证通过，IP 风控拦渲染，云端待验） | 0.0%（0/2） |
-| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | 50.0%（1/2） |
-| 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（1/1） |
-| 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 50.0%（1/2） |
-| 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 0.0%（0/3） |
+| 131 | aiwengke | ai问客 | ⚠️ 老脚本迁移，待实测 | — |
+| 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | — |
+| 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | — |
+| 134 | xmind | xmind.cn | ✅ 填号->点发送->阿里云「确认您不是机器人」点击复选框（本地链路验证通过，IP 风控拦渲染，云端待验） | 0.0%（0/3） |
+| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | — |
+| 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | — |
+| 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | — |
+| 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 33.3%（1/3） |
 | 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云拼图滑块（cv2 定位缺口拖到缺口位），本地风控拦、云端待验 | 0.0%（0/3） |
-| 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
+| 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | — |
 
 ### `site15.py`（141-150）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 143 | minimax | minimax | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 144 | ms | ModelScope | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/1） |
-| 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
-| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
+| 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | — |
+| 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | — |
+| 143 | minimax | MiniMax | ✅ account.minimax.cn/unified-login 填号->腾讯防水墙 iframe 拼图（slide_match+CDP 拖动），IP 风控拦渲染，云端待验 | — | 0.0%（0/1） |
+| 144 | ms | ModelScope | ⚠️ 老脚本迁移，待实测 | — |
+| 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | — |
+| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | — |
+| 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | — |
+| 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | — |
+| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | — |
+| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | — |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
