@@ -317,6 +317,6 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/1） |
 | 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
-| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
+| 150 | feishu | 飞书 | ✅ 登录框自动弹出，iframe 内坐标级真实输入，本地实测链路通（接口 /accounts/auth/code/apply） | 0.0%（0/1） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
