@@ -264,32 +264,106 @@ def minimax(tab, browser, phone, dry_run=True):
 
 
 def ms(tab, browser, phone, dry_run=True):
-    """144 ms（ModelScope）：登录 -> 短信 tab -> 勾协议 -> /sms/send.do。"""
-    url = 'https://www.modelscope.cn/studios/iic/ModelScopeGPT'
-    tab.get(url, timeout=30)
-    time.sleep(5)
-    login_btn = _find(tab, 'css=#root > div > div > div.acss-1ni2mnl > div > div '
-                         '> div.acss-7b4lct > div.acss-lneci6 > div > div > div > button > span')
-    if login_btn:
-        _click(tab, login_btn)
-        time.sleep(1)
-    sms_tab = _find(tab, 'css=#login-tabs > div:nth-child(2)')
-    if sms_tab:
-        _click(tab, sms_tab)
-        time.sleep(1)
-    agree = _find(tab, 'css=#fm-agreement-checkbox')
-    if agree:
-        _click(tab, agree)
-        time.sleep(0.5)
-        _click(tab, agree)
-    tel = _find(tab, 'css=#fm-sms-login-id')
-    btn = _find(tab, 'css=#login-form > div.fm-field.fm-field-sms > div.send-btn > a')
-    if not (tel and btn):
-        logger.info('ms失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
+    """144 ms（ModelScope）：右上角「登录 / 注册」-> 注册页（iframe 内阿里统一认证表单）->
+    填手机号 -> 勾协议 -> 点「发送」-> unify_process.do?flowId=pageRefreshAndSendSms。
+
+    2026-12-19 实测修正：
+    - 入口 text=登录 / 注册（带空格）；点 modal 内「注册」跳 /register?back=%2F
+    - 注册表单在 iframe（passport.modelscope.cn）里：tab.ele 穿不透跨域 iframe，
+      必须 tab.get_frame('css=iframe[src*="passport"]') 切进去操作
+    - 手机号 input[placeholder="请输入手机号码"]；tel.input() 后必须再用原生 value setter
+      重设值并派发 input/change/blur 事件，React schema-form 状态才提交（否则按钮 inert）
+    - 协议勾选点 .next-checkbox wrapper span（input 本身不可点）
+    - 发送按钮 text=发送；接口 POST unify_process.do?flowId=pageRefreshAndSendSms
+    - tab.listen 抓不到跨域 iframe 请求 → 用 XHR/fetch hook 在 iframe 内验证请求已发出
+    """
+    url = 'https://www.modelscope.cn/register?back=%2F'
+    tab.get(url, timeout=40)
+    # 等 passport iframe 出现（最多 20s）
+    iframe = None
+    for _ in range(10):
+        try:
+            iframe = tab.get_frame('css=iframe[src*="passport"]', timeout=2)
+            if iframe:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    if not iframe:
+        logger.info('ms失败：未找到 passport iframe'); return None
+    tel = iframe.ele('css=input[placeholder="请输入手机号码"]', timeout=8)
+    if not tel:
+        logger.info('ms失败：未找到手机号输入框'); return None
+    tel.input(phone, clear=True)
+    time.sleep(0.8)
     if dry_run:
         logger.info('ms dry-run 通过'); return None
-    return _capture(tab, '/sms/send.do', lambda: _click(tab, btn), 'ms', phone)
+    # 提交 React 状态：原生 setter 重设值 + input/change/blur 事件序列
+    try:
+        iframe.run_js('''
+        var t = document.querySelector('input[placeholder="请输入手机号码"]');
+        var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(t, '%s');
+        t.dispatchEvent(new Event('input', {bubbles:true}));
+        t.dispatchEvent(new Event('change', {bubbles:true}));
+        t.dispatchEvent(new Event('blur', {bubbles:true}));
+        ''' % phone)
+    except Exception:
+        pass
+    time.sleep(0.8)
+    # 勾协议（点 .next-checkbox wrapper）
+    try:
+        iframe.run_js("var w=document.querySelector('.next-checkbox');if(w)w.click();")
+    except Exception:
+        pass
+    time.sleep(0.8)
+    # hook XHR/fetch 验证发码请求（tab.listen 看不到跨域 iframe 请求）
+    try:
+        iframe.run_js('''
+        window.__ms_reqs = [];
+        if (!window.__ms_hooked) {
+          window.__ms_hooked = true;
+          var origOpen = XMLHttpRequest.prototype.open;
+          XMLHttpRequest.prototype.open = function(m, u) {
+            window.__ms_reqs.push(m + ' ' + u);
+            return origOpen.apply(this, arguments);
+          };
+          window.__ms_fetch = window.fetch;
+          window.fetch = function(u, o) {
+            window.__ms_reqs.push('FETCH ' + (typeof u === 'string' ? u : u.url));
+            return window.__ms_fetch.apply(this, arguments);
+          };
+        }
+        ''')
+    except Exception:
+        pass
+    send_btn = iframe.ele('text=发送', timeout=5)
+    if not send_btn:
+        logger.info('ms失败：未找到发送按钮'); return None
+    try:
+        send_btn.click()
+    except Exception:
+        try:
+            send_btn.click(by_js=True)
+        except Exception:
+            pass
+    # 等请求发出（最多 8s）
+    sent = False
+    for _ in range(8):
+        time.sleep(1)
+        try:
+            reqs = iframe.run_js('return window.__ms_reqs || []') or []
+        except Exception:
+            reqs = []
+        if any('pageRefreshAndSendSms' in r or 'unify_process' in r for r in reqs):
+            sent = True
+            break
+    if not sent:
+        logger.info('ms失败：发码请求未发出')
+        return None
+    logger.info('ms发码请求已发出：unify_process.do?flowId=pageRefreshAndSendSms')
+    # 跨域 iframe 响应不可读，以请求发出为准（短信已触发）
+    return 'ModelScope 发码请求已发出（unify_process.do?flowId=pageRefreshAndSendSms）'
 
 
 def maopaoya(tab, browser, phone, dry_run=True):
