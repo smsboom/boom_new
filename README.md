@@ -301,7 +301,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（1/1） |
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 50.0%（1/2） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 0.0%（0/3） |
-| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云拼图滑块（cv2 定位缺口拖到缺口位），本地风控拦、云端待验 | 0.0%（0/3） |
+| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 |  0.0%（0/3） |
 | 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 
 ### `site15.py`（141-150）
@@ -311,7 +311,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 143 | minimax | MiniMax | ✅ account.minimax.cn/unified-login 填号->腾讯防水墙 iframe 拼图（slide_match+CDP 拖动），IP 风控拦渲染，云端待验 | 0.0%（0/2） | 0.0%（0/1） |
-| 144 | ms | ModelScope | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
+| 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 |  0.0%（0/1） |
 | 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/1） |
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/1） |
