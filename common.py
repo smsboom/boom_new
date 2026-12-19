@@ -46,7 +46,13 @@ def create_browser():
     co.headless(True)   # 无头模式
     co.set_argument('--no-sandbox')
     co.set_argument('--headless=new')
-    co.set_paths(browser_path="/opt/google/chrome/google-chrome")
+    # 云机帮等站点会被 Chrome 安全浏览拦截成「危险网站」白屏，必须关闭
+    co.set_argument('--disable-features=SafeBrowsingEnhancedProtection,SafeBrowsing')
+    co.set_pref('safebrowsing.enabled', False)
+    co.set_pref('safebrowsing.download_reports_enabled', False)
+    chrome_path = os.environ.get('BROWSER_PATH') or '/opt/google/chrome/google-chrome'
+    if os.path.exists(chrome_path):
+        co.set_paths(browser_path=chrome_path)
     return Chromium(addr_or_opts=co)
 
 logger = logging.getLogger('boom')
