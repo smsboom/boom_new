@@ -75,6 +75,9 @@ def judge_success(res):
     返回 (是否成功, 失败原因)"""
     if res is None:
         return False, '未拿到响应或站点返回失败'
+    # 二进制（图片等）不是接口 JSON，判失败
+    if isinstance(res, (bytes, bytearray)):
+        return False, '响应为二进制（图片），非接口 JSON'
     t = str(res).lower()
 
     # 1. 命中任一失败/风控标志 -> 失败（优先级最高）
@@ -87,6 +90,8 @@ def judge_success(res):
         "'captchaverifyresult': false", '"captchaverifyresult": false',
         # 飞书风控：code 4401「当前账号暂时无法登录」
         "'code': 4401", '"code": 4401', '当前账号暂时无法登录',
+        # 滑块验证失败（百川等）
+        '验证失败', "'code': 503", '"code": 503',
     ]
     for m in fail_marks:
         if m in t:
