@@ -12,6 +12,7 @@ import time
 import requests
 
 from common import logger, mask_phone
+from captcha import decode_img, gen_trajectory
 
 
 def _find(tab, *selectors, timeout=5):
@@ -317,27 +318,153 @@ def xmind(tab, browser, phone, dry_run=True):
     return _capture(tab, 'phone=', lambda: _click(tab, btn), 'xmind', phone)
 
 
+def _yjb_gap(tab):
+    """云机帮 anji-plus 滑块缺口检测：返回 (拖动距离px, 置信度) 或 None。
+
+    DOM：.verify-img-panel img（背景 310x155，1:1 显示）+ .verify-sub-block img
+    （拼图条 47x155，alpha 通道里是拼图块）。CCORR_NORMED + alpha 掩码实测置信度 0.96+。
+    """
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    bg_el = _find(tab, 'css=.verify-img-panel img', timeout=3)
+    pc_el = _find(tab, 'css=.verify-sub-block img', timeout=3)
+    if not (bg_el and pc_el):
+        return None
+    try:
+        bg = decode_img(bg_el.attr('src') or '')
+        piece = decode_img(pc_el.attr('src') or '')
+    except Exception:
+        return None
+    if bg is None or piece is None or piece.ndim < 3 or piece.shape[2] < 4:
+        return None
+    alpha = piece[:, :, 3]
+    ys, xs = np.where(alpha > 128)
+    if not len(xs):
+        return None
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())
+    tpl = piece[y0:y1 + 1, x0:x1 + 1, :3]
+    mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
+    res = cv2.matchTemplate(bg, tpl, cv2.TM_CCORR_NORMED, mask=mask)
+    _, score, _, loc = cv2.minMaxLoc(res)
+    return loc[0] - x0, float(score)
+
+
+def _yjb_drag(tab, dist):
+    """拟人拖动云机帮滑块（复用 captcha.gen_trajectory 轨迹）。"""
+    handle = _find(tab, 'css=.verify-move-block', timeout=3)
+    if not handle:
+        return False
+    ac = tab.actions
+    ac.move_to(handle)
+    time.sleep(random.uniform(0.2, 0.4))
+    ac.hold(handle)
+    time.sleep(random.uniform(0.1, 0.2))
+    for dx, dy, dur in gen_trajectory(dist):
+        ac.move(dx, dy, duration=dur)
+    time.sleep(0.15)
+    ac.release()
+    return True
+
+
 def yunjibang(tab, browser, phone, dry_run=True):
-    """135 云机帮：勾协议 -> 手机号 -> /send-sms-code。"""
+    """135 云机帮：勾协议 -> 手机号 -> 点获取验证码弹 anji-plus 滑块 ->
+    过滑块后服务端自动 POST /api/merchant/auth/send-sms-code。
+
+    2026-12-19 实测：
+    - 页面会被 Chrome 安全浏览拦截成「危险网站」白屏，common.create_browser 已关 SafeBrowsing
+    - 协议勾选框 #opt-in-checkbox（偶发找不到，不影响发码）；手机号 #van-field-1-input；
+      发送按钮 span.code-btn
+    - 滑块 DOM：.verify-img-panel img（背景）/ .verify-sub-block img（拼图条）/
+      .verify-move-block（滑块）/ .verify-refresh（刷新）/ .verify-msg（提示）
+    - 拖动距离 = 背景图缺口 x - 拼图条内拼图块左边界（CCORR_NORMED + alpha 掩码）
+    - check 接口 /api/system/captcha/check repCode=0000 即通过，
+      通过后自动请求 send-sms-code，响应 {'code': 0, ...} 为成功
+    """
     url = 'https://file.yunjibang.cn/h5/login/c21k8vtxb04h8vr89an461b0azxkkhy9'
-    tab.get(url, timeout=30)
-    time.sleep(2)
-    agree = _find(tab, 'css=#app > div > main > div.login-wrapper > div:nth-child(1) '
-                      '> div > form > div.van-cell-group.van-cell-group--inset.smscode-item '
-                      '> div > div > div > i')
+    tab.get(url, timeout=40)
+    tel = btn = None
+    for _ in range(8):
+        tel = _find(tab, 'css=#van-field-1-input', timeout=2)
+        btn = _find(tab, 'css=span.code-btn', timeout=2)
+        if tel and btn:
+            break
+        time.sleep(2)
+    if not (tel and btn):
+        logger.info('云机帮失败：未找到手机号输入框/发送按钮'); return None
+    agree = _find(tab, 'css=#opt-in-checkbox', timeout=2)
     if agree:
         _click(tab, agree)
         time.sleep(0.5)
-    tel = _find(tab, 'css=#van-field-1-input')
-    btn = _find(tab, 'css=#app > div > main > div.login-wrapper > div:nth-child(1) '
-                   '> div > form > div.van-cell-group.van-cell-group--inset.smscode-item '
-                   '> div > div > div > div > span')
-    if not (tel and btn):
-        logger.info('云机帮失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('云机帮 dry-run 通过'); return None
-    return _capture(tab, '/send-sms-code', lambda: _click(tab, btn), '云机帮', phone)
+
+    STATIC = ('.js', '.css', '.png', '.jpg', '.svg', '.woff', '.ico', 'data:image')
+    body = None
+    for attempt in range(1, 4):
+        tab.listen.start()
+        _click(tab, btn)
+        # 等滑块面板出现（按钮可能在倒计时，多试几轮）
+        ready = False
+        for _ in range(16):
+            time.sleep(0.5)
+            if tab.run_js("var b=document.querySelector('.verify-move-block');"
+                          "return !!b && b.getBoundingClientRect().width>0;"):
+                ready = True
+                break
+        if not ready:
+            logger.info(f'云机帮第{attempt}次：滑块未弹出')
+            tab.listen.stop()
+            time.sleep(2)
+            continue
+        gap = _yjb_gap(tab)
+        if not gap:
+            logger.info(f'云机帮第{attempt}次：缺口检测失败'); break
+        dist, score = gap
+        logger.info(f'云机帮缺口 {dist:.0f}px（置信度 {score:.2f}，第{attempt}次）')
+        if not _yjb_drag(tab, dist + random.uniform(-3, 3)):
+            logger.info('云机帮未找到滑块'); break
+        # 滑块通过后服务端自动发码，等 send-sms-code 响应
+        deadline = time.time() + 12
+        got = False
+        while time.time() < deadline:
+            try:
+                pkt = tab.listen.wait(timeout=2)
+            except Exception:
+                continue
+            if not pkt:
+                continue
+            u = pkt.url or ''
+            if any(x in u.lower() for x in STATIC):
+                continue
+            if 'send-sms-code' not in u:
+                continue
+            try:
+                b = pkt.response.body
+            except Exception:
+                continue
+            if b is not None:
+                body = b
+                got = True
+                break
+        tab.listen.stop()
+        if got:
+            break
+        logger.info(f'云机帮第{attempt}次：未抓到发码响应，重试')
+        time.sleep(1.5)
+
+    if body is None:
+        logger.info('云机帮失败：未拿到发码响应')
+        return None
+    s = str(body)
+    logger.info(f'云机帮响应：{s[:200]}')
+    if '频繁' in s or '稍后再试' in s:
+        logger.info('云机帮失败：短信发送过于频繁（风控）')
+        return None
+    return body
 
 
 def jieqinwang(tab, browser, phone, dry_run=True):
