@@ -390,27 +390,27 @@ def taoxinyun(tab, browser, phone, dry_run=True):
 
 
 def zhubajie(tab, browser, phone, dry_run=True):
-    """138 猪八戒：勾协议 -> 手机号 -> /sendregistercode（按钮需点两次）。"""
+    """138 猪八戒：填手机号 -> 勾「我已阅读并同意」-> 点「获取动态码」。
+
+    2026-12-19 实测：控件名未变（#phoneNumber / #protocal / #mobilecode-btn），
+    流程就是填号 + 勾协议 + 点一次发送，接口 /sendregistercode。
+    """
     url = 'https://account.zbj.com/register?fromurl=https%3A%2F%2Fwww.zbj.com%2Fdp%2F23188604%2F'
     tab.get(url, timeout=30)
-    time.sleep(2)
-    agree = _find(tab, 'css=#protocal')
-    if agree:
-        _click(tab, agree)
-        time.sleep(0.5)
+    time.sleep(3)
     tel = _find(tab, 'css=#phoneNumber')
+    agree = _find(tab, 'css=#protocal')
     btn = _find(tab, 'css=#mobilecode-btn')
     if not (tel and btn):
         logger.info('猪八戒失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
+    if agree:
+        _click(tab, agree)
+        time.sleep(0.5)
     if dry_run:
         logger.info('猪八戒 dry-run 通过'); return None
-
-    def click_twice():
-        _click(tab, btn)
-        time.sleep(1)
-        _click(tab, btn)
-    return _capture(tab, '/sendregistercode', click_twice, '猪八戒', phone)
+    return _capture(tab, '/api/register/sendregistercode',
+                    lambda: _click(tab, btn), '猪八戒', phone, timeout=20)
 
 
 def baichuan(tab, browser, phone, dry_run=True):
