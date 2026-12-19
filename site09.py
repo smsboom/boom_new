@@ -200,28 +200,201 @@ def sony(tab, browser, phone, dry_run=True):
 
 
 def alo7(tab, browser, phone, dry_run=True):
-    """83 爱乐奇：登录页点「立即注册」-> 手机号 + 图形验证码 -> /sms_verify_code。
-    注册面板为 SPA 动态切换，选择器随版本变化，按容错尝试。"""
-    tab.get('https://login.alo7.com/#/teacher', timeout=25)
-    time.sleep(3)
+    """Alo7 / 爱乐奇老师端：短信验证码登录（图片验证码 ddddocr 自动识别）。
+
+    全自包含：所有用到的常量和辅助函数都写在函数体内，函数外只传入 tab / browser / phone / dry_run。
+    dry_run=True 只打开登录页 + 取一张图片验证码识别，不发短信。
+    环境变量 SMS_CODE 填了就直接用短信验证码登录（同一次运行里要用掉）。
+    """
+    import base64
+    import json
+    import os
+    import re
+    import time
+
+    BASE = 'https://login.alo7.com'
+    PAGE_URL = BASE + '/#/teacher'
+    ROLE = 'teacher'
+    CAPTCHA_TRIES = 5
+    SMS_TRIES = 6
+
+    # 服务端 400 时返回 {"fail_reason": "..."} 的中文对照
+    FAIL_MSG = {
+        'invalid_captcha': '图片验证码错误',
+        'invalid_mobile_phone': '手机号无效',
+        'unused_mobile_phone': '该手机号尚未注册（要先用注册流程注册）',
+        'invalid_sms_verify_code': '短信验证码无效',
+        'wrong_sms_verify_code': '短信验证码错误',
+        'expired_sms_verify_code': '短信验证码已过期',
+        'sms_verify_code_retry_times_max': '短信验证码错误次数过多，需重新获取',
+        'sms_delivery_unknown': '短信发送状态未知（手机号无效或短信通道异常）',
+        'sms_delivery_fail': '短信发送失败',
+    }
+
+    def log(msg):
+        print(msg, flush=True)
+
+    def mask_phone(p):
+        p = str(p or '')
+        return p[:3] + '****' + p[-4:] if len(p) >= 7 else '***'
+
+    _ocr_box = {}
+
+    def get_ocr():
+        if 'o' not in _ocr_box:
+            import ddddocr
+            _ocr_box['o'] = ddddocr.DdddOcr(show_ad=False)
+        return _ocr_box['o']
+
+    def page_get_captcha_bytes():
+        """在 login.alo7.com 页面里用同步 XHR 取注册/登录图片验证码（Cookie 由浏览器自动带上）。"""
+        js = (
+            "var x = new XMLHttpRequest();"
+            "x.open('GET', arguments[0], false);"
+            "x.overrideMimeType('text/plain; charset=x-user-defined');"
+            "x.send();"
+            "if (x.status !== 200) { return 'ERR|' + x.status; }"
+            "var t = x.responseText || '';"
+            "var s = '';"
+            "for (var i = 0; i < t.length; i++) { s += String.fromCharCode(t.charCodeAt(i) & 255); }"
+            "return 'OK|' + btoa(s);"
+        )
+        url = '/uniform_account/sms_login/captcha?' + str(int(time.time() * 1000))
+        r = tab.run_js(js, url) or ''
+        if not r.startswith('OK|'):
+            raise RuntimeError('GET captcha 失败: %s' % r[:200])
+        return base64.b64decode(r[3:])
+
+    def page_post(path, payload):
+        """在页面里用同步 XHR POST JSON，返回 (status, data_or_{}, raw_text)。"""
+        js = (
+            "var x = new XMLHttpRequest();"
+            "x.open('POST', arguments[0], false);"
+            "x.setRequestHeader('Content-Type', 'application/json');"
+            "x.send(arguments[1]);"
+            "return x.status + '|' + (x.responseText || '');"
+        )
+        raw = tab.run_js(js, path, json.dumps(payload)) or ''
+        status_s, _, text = raw.partition('|')
+        try:
+            status = int(status_s)
+        except ValueError:
+            status = 0
+        try:
+            data = json.loads(text) if text else {}
+            if not isinstance(data, dict):
+                data = {}
+        except ValueError:
+            data = {}
+        return status, data, text
+
+    def recognize_captcha():
+        ocr = get_ocr()
+        last = ''
+        for i in range(1, CAPTCHA_TRIES + 1):
+            try:
+                img = page_get_captcha_bytes()
+            except Exception as e:
+                last = '%s: %s' % (type(e).__name__, e)
+                log('爱乐奇：第%d次取图片验证码失败 %s，重试' % (i, last))
+                time.sleep(0.5)
+                continue
+            text = (ocr.classification(img) or '').strip()
+            if re.fullmatch(r'\d{4}', text):
+                return text
+            last = repr(text)
+            log('爱乐奇：第%d次图片验证码识别异常 %s，换一张重试' % (i, last))
+            time.sleep(0.4)
+        raise RuntimeError('图片验证码识别失败（最后 %s）' % last)
+
+    def send_login_sms():
+        for attempt in range(1, SMS_TRIES + 1):
+            text = recognize_captcha()
+            status, data, raw = page_post(
+                '/uniform_account/sms_login/sms_verify_code',
+                {'mobile_phone': phone, 'captcha': text, 'role': ROLE})
+            if status == 200:
+                log('爱乐奇：第%d次图片验证码 %s 通过，短信验证码已发送到 %s'
+                    % (attempt, text, mask_phone(phone)))
+                return True
+            reason = data.get('fail_reason') or ('http_%s' % status)
+            if reason == 'invalid_captcha':
+                log('爱乐奇：第%d次识别为 %s，图片验证码未通过，换一张重试' % (attempt, text))
+                time.sleep(0.4)
+                continue
+            log('爱乐奇失败：发送短信失败 %s（%s）%s'
+                % (reason, FAIL_MSG.get(reason, ''), (' ' + raw[:200]) if raw else ''))
+            return False
+        log('爱乐奇失败：图片验证码连续 %d 次未通过，放弃发送短信' % SMS_TRIES)
+        return False
+
+    def submit_sms_login(code):
+        status, data, raw = page_post('/uniform_account/login', {
+            'mobile_phone': phone,
+            'sms_verify_code': code,
+            'login_type': 'sms_verify_code',
+            'remember_me': False,
+            'role': ROLE,
+        })
+        if status == 200:
+            return True, data, raw
+        reason = data.get('fail_reason') or ('http_%s' % status)
+        return False, reason, raw
+
+    sms_code = (os.environ.get('SMS_CODE') or '').strip() or None
+
+    # ---- 主流程 ----
+    log('爱乐奇：打开老师登录页 %s' % PAGE_URL)
     try:
-        tab.run_js(r"""const e=document.querySelector('.signup');if(e)e.click();""")
+        tab.get(PAGE_URL)
+    except Exception as e:
+        log('爱乐奇失败：打开页面出错 %s: %s' % (type(e).__name__, e))
+        return None
+    time.sleep(1.5)
+    try:
+        origin = tab.run_js('return location.origin') or ''
+        page_title = tab.title or ''
     except Exception:
-        pass
-    time.sleep(2)
-    tel = _find(tab, 'css=input.tel-num', 'css=input[name=telnum]', timeout=5)
-    if not tel:
-        logger.info('爱乐奇失败：未找到注册表单'); return None
-    tel.input(phone)
-    img = _find(tab, 'css=img[src*=sms]', 'css=.input-group img', timeout=4)
-    cap = _find(tab, 'css=input:not([type=password]):not([type=checkbox])', timeout=4)
-    btn = _find(tab, 'text=获取验证码', 'text=发送验证码', timeout=4)
+        origin, page_title = '', ''
+    log('爱乐奇：页面已打开 origin=%s title=%r' % (origin, page_title))
+
+    # 识图（dry_run 也做：验证取图接口 + ddddocr 可用）
+    try:
+        sample = recognize_captcha()
+    except Exception as e:
+        log('爱乐奇失败：%s: %s' % (type(e).__name__, e))
+        return None
+    log('爱乐奇：图片验证码识别成功（示例 %s，ddddocr 可用）' % sample)
+
     if dry_run:
-        logger.info('爱乐奇 dry-run 通过'); return None
-    if not (img and cap and btn):
-        logger.info('爱乐奇失败：未找到验证码/发送按钮（注册面板未展开）'); return None
-    return _solve_char(tab, img, cap, btn, '爱乐奇', phone, 'sms_verify_code',
-                       ranges=6, timeout=12, attempts=4)
+        log('爱乐奇 dry-run 通过：页面打开 + 图片验证码识别成功，未发送短信')
+        return 'dry-run-ok'
+
+    if not sms_code:
+        if not send_login_sms():
+            return None
+        log('爱乐奇：短信验证码已发送到 %s；本次未提供 SMS_CODE，只发码不登录' % mask_phone(phone))
+        return 'sent'
+
+    log('爱乐奇：提供 SMS_CODE，提交短信验证码登录 ...')
+    ok, info, raw = submit_sms_login(sms_code)
+    if not ok:
+        log('爱乐奇失败：短信验证码登录失败 %s（%s）%s'
+            % (info, FAIL_MSG.get(info, ''), (' ' + str(raw)[:200]) if raw else ''))
+        return None
+    redirect = (info or {}).get('redirect_url') if isinstance(info, dict) else ''
+    log('爱乐奇：短信验证码登录成功，redirect_url=%s' % (redirect or '(空)'))
+    if redirect:
+        try:
+            tab.get(redirect)
+            time.sleep(2)
+            log('爱乐奇：已跳转到老师端 url=%s title=%r' % (tab.url, tab.title))
+            tab.get_screenshot(path='aileqi-after-login.png')
+            log('爱乐奇：已保存截图 aileqi-after-login.png')
+        except Exception as e:
+            log('爱乐奇：跳转老师端/截图出错 %s: %s' % (type(e).__name__, e))
+    log('爱乐奇：登录成功')
+    return 'login-ok'
 
 
 def hstong(tab, browser, phone, dry_run=True):
