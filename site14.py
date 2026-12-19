@@ -361,17 +361,31 @@ def jieqinwang(tab, browser, phone, dry_run=True):
 
 
 def taoxinyun(tab, browser, phone, dry_run=True):
-    """137 桃心云：手机号 -> /GetCode。"""
+    """137 桃心云：手机号 -> 获取验证码（span.form-btn）。
+
+    2026-12-19 实测：页面重定向到 /h5/index.html#/login/index，
+    旧 #app > form > ul 选择器全部失效，新结构：
+    - 手机号 input[placeholder="请输入手机号码"]
+    - 验证码 input[placeholder="请输入验证码"]
+    - 发送按钮 span.form-btn（文本「获取验证码」）
+    - 有协议勾选（「我已阅读并同意」旁）
+    """
     url = 'https://h5.txyunos.com/#/login/index?redirect=/index'
     tab.get(url, timeout=30)
     time.sleep(3)
-    tel = _find(tab, 'css=#app > div > div > form > ul > li:nth-child(1) > div > input[type=text]')
-    btn = _find(tab, 'css=#app > div > div > form > ul > li:nth-child(3) > div > span')
+    tel = _find(tab, 'css=input[placeholder="请输入手机号码"]')
+    btn = _find(tab, 'css=span.form-btn')
     if not (tel and btn):
         logger.info('桃心云失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('桃心云 dry-run 通过'); return None
+    # 勾协议（页面有「我已阅读并同意」条款）
+    try:
+        tab.run_js("var c=document.querySelector('input[type=checkbox]');"
+                   "if(c&&!c.checked) c.click();")
+    except Exception:
+        pass
     return _capture(tab, '/GetCode', lambda: _click(tab, btn), '桃心云', phone)
 
 
