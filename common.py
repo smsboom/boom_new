@@ -85,6 +85,8 @@ def judge_success(res):
         '发送失败', '发送验证码失败', '验证码发送失败', '频次限制', '超过当天频次', '次数已超过上限', "'rsp_code': '6006'",
         "'success': false", "'status': false",
         "'captchaverifyresult': false", '"captchaverifyresult": false',
+        # 飞书风控：code 4401「当前账号暂时无法登录」
+        "'code': 4401", '"code": 4401', '当前账号暂时无法登录',
     ]
     for m in fail_marks:
         if m in t:
