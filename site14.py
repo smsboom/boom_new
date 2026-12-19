@@ -297,24 +297,103 @@ def ppword(tab, browser, phone, dry_run=True):
 
 
 def xmind(tab, browser, phone, dry_run=True):
-    """134 xmind：注册页手机号 -> 点验证码框触发发送 -> phone=。"""
+    """134 xmind：注册页填手机号 -> 点「获取验证码」-> 阿里云「确认您不是机器人」
+    点击复选框（#aliyunCaptcha-checkbox-body）-> 验证通过后服务端发码。
+
+    2026-12-19 实测：页面改版，旧 #ssf 深层选择器失效，新结构：
+    - 手机号 input[placeholder="输入手机号"]（type=tel）
+    - 发送按钮 button.btn.btn-primary（「获取验证码」）
+    - 点发送弹阿里云 captcha 弹窗（「请完成安全验证」），里面是点击式复选框
+      #aliyunCaptcha-checkbox-body（文本「确认您不是机器人」），点一下就通过
+    - captcha 渲染有抖动（偶发 30s 内不渲染），轮询等渲染
+    """
     url = 'https://xmind.cn/signup/?next=https://xmind.cn/account/#phone'
     tab.get(url, timeout=30)
-    time.sleep(3)
-    tel = _find(tab, 'css=#ssf > div > div > div > div > div > div > div > div.signup-core '
-                    '> div.signin-layout__tab-content > div > form '
-                    '> div.signin-layout__form-inputs > div > div > div '
-                    '> div.xm-uikit-input.form-input.was-validated > div > input')
-    btn = _find(tab, 'css=#ssf > div > div > div > div > div > div > div > div.signup-core '
-                   '> div.signin-layout__tab-content > div > form '
-                   '> div.signin-layout__form-inputs > div > div > div '
-                   '> div.xm-uikit-input.verify-code-input.was-validated > div > div > div')
+    time.sleep(4)
+    tel = None
+    for _ in range(6):
+        tel = _find(tab, 'css=input[placeholder="输入手机号"]', timeout=3)
+        if tel:
+            break
+        time.sleep(2)
+    btn = _find(tab, 'xpath://button[contains(text(),"获取验证码")]', timeout=6)
     if not (tel and btn):
-        logger.info('xmind失败：未找到手机号输入框/验证码发送区'); return None
+        logger.info('xmind失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('xmind dry-run 通过'); return None
-    return _capture(tab, 'phone=', lambda: _click(tab, btn), 'xmind', phone)
+
+    body = None
+    for rnd in range(1, 6):
+        tab.listen.start()
+        _click(tab, btn)
+        # 等阿里云复选框渲染（最多 15 秒；渲染有抖动，没出来就补点按钮）
+        checkbox = None
+        for _ in range(15):
+            time.sleep(1)
+            checkbox = _find(tab, '#aliyunCaptcha-checkbox-body', timeout=1)
+            if checkbox:
+                try:
+                    if checkbox.rect.width > 0:
+                        break
+                except Exception:
+                    pass
+                checkbox = None
+            if _ % 8 == 0:  # 8 秒还没渲染，补点一次按钮触发 captcha
+                try:
+                    tab.run_js("var b=document.querySelector('button.btn-primary');"
+                               "if(b&&b.click) b.click();")
+                except Exception:
+                    pass
+        if not checkbox:
+            tab.listen.stop()
+            logger.info(f'xmind第{rnd}轮：阿里云复选框未渲染（captcha 加载抖动），重载重试')
+            if rnd < 5:
+                tab.get(url, timeout=30)
+                time.sleep(4)
+                tel = _find(tab, 'css=input[placeholder="输入手机号"]', timeout=6)
+                btn = _find(tab, 'xpath://button[contains(text(),"获取验证码")]', timeout=6)
+                if tel:
+                    tel.input(phone)
+                continue
+            break
+        _click(tab, checkbox)
+        logger.info('xmind：已点击「确认您不是机器人」复选框')
+        time.sleep(1)
+        # 验证通过后服务端发码：只认 xmind.cn 域名的响应（captcha/alicdn/
+        # cloudauth/google-analytics 的初始化包全部跳过）
+        pkt = None
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            pkt = tab.listen.wait(timeout=2)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url
+            except Exception:
+                continue
+            if 'xmind.cn' in u:
+                break
+            pkt = None
+        tab.listen.stop()
+        if pkt:
+            try:
+                body = pkt.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                logger.info(f'----xmind{mask_phone(phone)}----：{body}')
+                return body
+        logger.info(f'xmind第{rnd}轮：验证后未抓到发码响应，重载重试')
+        if rnd < 5:
+            tab.get(url, timeout=30)
+            time.sleep(4)
+            tel = _find(tab, 'css=input[placeholder="输入手机号"]', timeout=6)
+            btn = _find(tab, 'xpath://button[contains(text(),"获取验证码")]', timeout=6)
+            if tel:
+                tel.input(phone)
+    logger.info('xmind失败：5 轮均未完成阿里云点击验证')
+    return body
 
 
 def yunjibang(tab, browser, phone, dry_run=True):
