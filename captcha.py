@@ -43,8 +43,10 @@ def decode_img(s):
 
 
 def detect_gap(bg_img, piece_img):
-    """边缘形状匹配, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素"""
-    bgr = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.shape[2] == 4 else bg_img
+    """缺口定位, 返回 (缺口左边缘x, 拼图形状左偏移x), 均为原生像素.
+    主用 alpha 掩码 CCORR_NORMED（实测置信度 0.9+，稳），
+    置信度过低时回退 Canny 边缘形状匹配。"""
+    bgr = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.ndim == 3 and bg_img.shape[2] == 4 else bg_img
     alpha = piece_img[:, :, 3]
     x0, y0, x1, y1 = 0, 0, piece_img.shape[1] - 1, piece_img.shape[0] - 1
     # 有些站点的拼图素材是长条 sprite，真正拼图块只占其中一小块；
@@ -58,6 +60,15 @@ def detect_gap(bg_img, piece_img):
             x0, y0, x1, y1 = bx, by, bx + bw - 1, by + bh - 1
     tpl = cv2.cvtColor(piece_img[y0:y1 + 1, x0:x1 + 1], cv2.COLOR_BGRA2BGR)
     mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
+    # 主方法：alpha 掩码 CCORR_NORMED
+    try:
+        res = cv2.matchTemplate(bgr, tpl, cv2.TM_CCORR_NORMED, mask=mask)
+        _, score, _, loc = cv2.minMaxLoc(res)
+        if score >= 0.5:
+            return int(loc[0]), int(x0)
+    except Exception:
+        pass
+    # 回退：Canny 边缘形状匹配
     tpl_edge = cv2.bitwise_and(cv2.Canny(tpl, 100, 200), cv2.Canny(tpl, 100, 200), mask=mask)
     res = cv2.matchTemplate(cv2.Canny(bgr, 100, 200), tpl_edge, cv2.TM_CCOEFF_NORMED)
     _, _, _, ml = cv2.minMaxLoc(res)
@@ -200,17 +211,32 @@ def _passed(tab, captcha_sel, success_text, btn_text):
     return False
 
 
-def _do_drag(tab, handle, distance):
-    """执行一次拟人拖动"""
+def _do_drag(tab, handle, distance, handle_sel=None):
+    """执行一次拟人拖动。handle 引用可能因弹窗重渲染失效（NoRectError），
+    带 handle_sel 时移动/按住失败会等 0.8s 重新查找元素，最多重试 3 次。"""
     ac = tab.actions
-    ac.move_to(handle)
-    time.sleep(random.uniform(0.2, 0.4))
-    ac.hold(handle)
+    moved = False
+    for _ in range(3):
+        try:
+            ac.move_to(handle)
+            ac.hold(handle)
+            moved = True
+            break
+        except Exception:
+            if not handle_sel:
+                return False
+            time.sleep(0.8)
+            handle = _find_handle(tab, handle_sel)
+            if not handle:
+                return False
+    if not moved:
+        return False
     time.sleep(random.uniform(0.1, 0.2))
     for dx, dy, dur in gen_trajectory(distance):
         ac.move(dx, dy, duration=dur)
     time.sleep(0.15)
     ac.release()
+    return True
 
 
 # ---------- 通用入口 ----------
