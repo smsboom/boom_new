@@ -190,7 +190,7 @@ def _passed(tab, captcha_sel, success_text, btn_text):
                 cls = cap.attr('class') or ''
         except Exception:
             still = False
-        success_cls = any(k in cls.lower() for k in ('success', 'binding'))
+        success_cls = any(k in cls.lower() for k in ('success', 'binding', 'hidden'))
         success_txt = False
         try:
             for kw in success_text:
