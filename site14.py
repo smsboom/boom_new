@@ -583,81 +583,108 @@ return {bg:bg.src, pc:pc.src, bodyW: body?Math.round(body.getBoundingClientRect(
 
 
 def baichuan(tab, browser, phone, dry_run=True):
-    """139 百川：右上角「登录」-> 手机号 -> 获取验证码 -> 阿里云拼图滑块 -> /api/sms/send。
+    """139 百川：点登录 -> 填手机号 -> 点获取验证码弹阿里云滑块 ->
+    过滑块后站点自动发码 -> /send。
 
-    2026-12-19 实测：登录按钮 button.login，弹窗内
-    - 手机号 input.phone-input（placeholder 请输入手机号）
-    - 发送按钮 button.captcha-btn（「获取验证码」）
-    - 点发送弹阿里云**拼图**滑块（#aliyunCaptcha-img 背景 + #aliyunCaptcha-puzzle
-      拼图块，shadow/back 图），要拖到缺口位（不是拖到底）
-    - 过验证后 POST /api/sms/send 发码
-    风控触发时点击会被静默丢弃（captcha 不渲染、零网络包），需重试或换时段。
+    2026-12-19 实测修正：
+    - 登录入口 text=登录；手机号 input.phone-input；发送按钮 button.captcha-btn
+      （旧选择器 #headlessui-dialog-panel-\\:r2\\: 已失效）
+    - 点发送后弹阿里云滑块：#aliyunCaptcha-img（背景）/#aliyunCaptcha-puzzle（拼图）/
+      #aliyunCaptcha-sliding-slider（滑块），复用 captcha.solve_slider
+    - 滑块通过后服务端自动发码，监听非静态包抓响应
     """
     url = 'https://www.baichuan-ai.com/home'
-
-    def open_modal():
-        tab.get(url, timeout=30)
-        time.sleep(4)
-        entry = _find(tab, 'css=button.login', timeout=8)
-        if entry:
-            _click(tab, entry)
-            time.sleep(2)
-        tel = _find(tab, 'css=input.phone-input', timeout=6)
-        btn = _find(tab, 'css=button.captcha-btn', timeout=6)
-        return tel, btn
-
-    tel, btn = open_modal()
+    tab.get(url, timeout=40)
+    time.sleep(4)
+    entry = _find(tab, 'text=登录', timeout=5)
+    if entry:
+        _click(tab, entry)
+        time.sleep(2)
+    tel = _find(tab, 'css=input.phone-input', timeout=5)
+    btn = _find(tab, 'css=button.captcha-btn', timeout=5)
     if not (tel and btn):
         logger.info('百川失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('百川 dry-run 通过'); return None
 
-    body = None
-    for rnd in range(1, 4):
-        tab.listen.start(targets='/api/sms/send')
+    STATIC = ('.js', '.css', '.png', '.jpg', '.svg', '.woff', '.ico', 'data:')
+    tab.listen.start()
+    _click(tab, btn)
+    # 等阿里云滑块弹出（最多 15s）
+    for _ in range(15):
+        if tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
+            break
+        time.sleep(1)
+
+    def popup_hidden():
+        """弹窗明确隐藏（window-hidden 类或不可见）才算滑块真通过，
+        避免 SPA 重渲染瞬间元素查不到造成的假阳性。"""
         try:
-            _click(tab, btn)
+            pop = tab.ele('#aliyunCaptcha-window-popup', timeout=1)
         except Exception:
-            tab.run_js("var b=document.querySelector('button.captcha-btn');"
-                       "if(b&&b.click) b.click();")
-        # 等拼图滑块渲染（最多 20 秒；元素存在但 0x0 说明 captcha 脚本还在加载，继续等）
-        slider = None
-        for _ in range(20):
-            time.sleep(1)
-            slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=1)
-            if slider:
-                try:
-                    if slider.rect.width > 0:
-                        break
-                except Exception:
-                    pass
-                slider = None
-        if slider:
-            _aliyun_puzzle_drag(tab, phone, '百川')
-            time.sleep(3)
-            pkt = tab.listen.wait(timeout=12)
-            tab.listen.stop()
-            if pkt:
-                try:
-                    body = pkt.response.body
-                except Exception:
-                    body = None
-                if body is not None:
-                    logger.info(f'----百川{mask_phone(phone)}----：{body}')
-                    return body
-        else:
-            tab.listen.stop()
-            logger.info(f'百川第{rnd}轮：点击后阿里云 captcha 未渲染'
-                        f'（风控静默丢弃点击，零网络包）')
-        if rnd < 3:
-            logger.info(f'百川第{rnd}轮未发码，重载页面重试')
-            tel, btn = open_modal()
-            if not (tel and btn):
-                break
-            tel.input(phone)
-    logger.info('百川失败：3 轮均未通过阿里云拼图滑块'
-                '（站点对今日高频测试 IP/号码风控拦截，换时段重试可放行）')
+            pop = None
+        if pop is None:
+            return False
+        try:
+            if 'hidden' in (pop.attr('class') or '').lower():
+                return True
+            if pop.states.is_displayed is False:
+                return True
+        except Exception:
+            pass
+        return False
+
+    # 过滑块（最多 3 轮；弹窗未隐藏就刷新重试）
+    ok = False
+    for round_no in range(1, 4):
+        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img',
+                          handle_sel='#aliyunCaptcha-sliding-slider',
+                          captcha_sel='#aliyunCaptcha-window-popup',
+                          success_text=('验证成功',), btn_text='获取验证码')
+        if ok and popup_hidden():
+            break
+        logger.info(f'百川第{round_no}轮：滑块未真通过，刷新重试')
+        try:
+            tab.ele('#aliyunCaptcha-btn-refresh', timeout=2).click(by_js=True)
+        except Exception:
+            pass
+        time.sleep(1.5)
+    if not (ok and popup_hidden()):
+        logger.info('百川失败：滑块未通过')
+        tab.listen.stop()
+        return None
+    logger.info('百川滑块通过，等发码响应')
+    # 滑块通过后服务端自动发码，等 /send 响应
+    body = None
+    deadline = time.time() + 12
+    while time.time() < deadline:
+        try:
+            pkt = tab.listen.wait(timeout=2)
+        except Exception:
+            continue
+        if not pkt:
+            continue
+        u = pkt.url or ''
+        if any(x in u.lower() for x in STATIC):
+            continue
+        if '/send' not in u and 'sms' not in u.lower() and 'code' not in u.lower():
+            continue
+        try:
+            b = pkt.response.body
+        except Exception:
+            continue
+        # 只认 JSON 文本响应（GIF/PNG 等二进制是验证码刷新图，不是发码接口）
+        if isinstance(b, (bytes, bytearray)):
+            continue
+        if b is not None:
+            body = b
+            break
+    tab.listen.stop()
+    if body is None:
+        logger.info('百川失败：滑块已过但未抓到发码响应')
+        return None
+    logger.info(f'百川响应：{str(body)[:200]}')
     return body
 
 
