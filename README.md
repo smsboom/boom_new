@@ -28,6 +28,8 @@ pip install -r requirements.txt
 | `site11.py` | 站点函数 101-110 |
 | `site12.py` | 站点函数 111-120 |
 | `site13.py` | 站点函数 121-130 |
+| `site14.py` | 站点函数 131-140 |
+| `site15.py` | 站点函数 141-150 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -52,11 +54,13 @@ python main.py 19934565544 --scope 91-100       # 跑第 91 到 100 个
 python main.py 19934565544 --scope 101-110      # 跑第 101 到 110 个
 python main.py 19934565544 --scope 111-120      # 跑第 111 到 120 个
 python main.py 19934565544 --scope 121-130      # 跑第 121 到 130 个
+python main.py 19934565544 --scope 131-140      # 跑第 131 到 140 个
+python main.py 19934565544 --scope 141-150      # 跑第 141 到 150 个
 python main.py 19934565544 --scope tyyp         # 按站点名跑一个
 python main.py 19934565544 --scope tyyp,baidu   # 跑多个
 ```
 
-`--scope` 支持：`all`（默认，全部 130 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
+`--scope` 支持：`all`（默认，全部 150 个）、单个序号、范围 `a-b`、站点名、逗号分隔多个（序号 / 范围 / 名字可混用，自动去重）。本地不加 `--confirm` 时只检查页面元素，不会发送短信。
 
 ## GitHub Actions
 
@@ -212,7 +216,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 |---|---|---|---|---|
 | 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 66.7%（2/3） |
 | 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 0.0%（0/2） |
-| 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 33.3%（2/6） |
+| 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 0.0%（0/4） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（2/2） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 66.7%（2/3） |
 | 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 0.0%（0/2） |
@@ -282,5 +286,37 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 128 | xcar | 爱卡 | ❌ 云端未抓到 check.php 发码响应（本地号被占用） | 0.0%（0/5） |
 | 129 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 60.0%（3/5） |
 | 130 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 0.0%（0/3） |
+
+### `site14.py`（131-140）
+
+> 老脚本迁移，dry-run 实测元素定位。
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|------|------|------|--------|
+| 131 | aiwengke | ai问客 | ⚠️ 老脚本迁移，待实测 | — |
+| 132 | kimi | KIMI | ⚠️ 老脚本迁移，待实测 | — |
+| 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | — |
+| 134 | xmind | xmind | ⚠️ 老脚本迁移，待实测 | — |
+| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | — |
+| 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | — |
+| 137 | taoxinyun | 桃心云 | ⚠️ 老脚本迁移，待实测 | — |
+| 138 | zhubajie | 猪八戒 | ⚠️ 老脚本迁移，待实测 | — |
+| 139 | baichuan | 百川 | ⚠️ 老脚本迁移，待实测 | — |
+| 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | — |
+
+### `site15.py`（141-150）
+
+| # | 函数 | 站点 | 状态 | 成功率 |
+|---|------|------|------|--------|
+| 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | — |
+| 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | — |
+| 143 | minimax | minimax | ⚠️ 老脚本迁移，待实测 | — |
+| 144 | ms | ModelScope | ⚠️ 老脚本迁移，待实测 | — |
+| 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | — |
+| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | — |
+| 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | — |
+| 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | — |
+| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | — |
+| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | — |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。

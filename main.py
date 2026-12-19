@@ -18,8 +18,12 @@ from site12 import (ccf, ysw, yunshu, tjbb, ydl,
                     bacaoo, bce, ziyi, yunda, fila)
 from site13 import (wutong58, bookschina, yougou, pinduoduo, kongfz,
                     jiuwo, ahm, xcar, hua, meifeiyi)
+from site14 import (aiwengke, kimi, ppword, xmind, yunjibang,
+                    jieqinwang, taoxinyun, zhubajie, baichuan, qingting)
+from site15 import (businessai, luca, minimax, ms, maopaoya,
+                    shangliao, mijiazhi, tongyi, zaomeng, feishu)
 
-# 按序号排列的完整清单：每 10 个一个文件 site01~site13
+# 按序号排列的完整清单：每 10 个一个文件 site01~site15
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
          doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
          leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz,
@@ -32,7 +36,9 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool,
          wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, yuewen, hhax,
          ccf, ysw, yunshu, tjbb, ydl, bacaoo, bce, ziyi, yunda, fila,
-         wutong58, bookschina, yougou, pinduoduo, kongfz, jiuwo, ahm, xcar, hua, meifeiyi]
+         wutong58, bookschina, yougou, pinduoduo, kongfz, jiuwo, ahm, xcar, hua, meifeiyi,
+         aiwengke, kimi, ppword, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
+         businessai, luca, minimax, ms, maopaoya, shangliao, mijiazhi, tongyi, zaomeng, feishu]
 
 
 def select_tasks(scope):
