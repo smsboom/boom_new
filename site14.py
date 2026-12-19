@@ -645,6 +645,14 @@ def baichuan(tab, browser, phone, dry_run=True):
         logger.info('百川失败：滑块未通过')
         tab.listen.stop()
         return None
+    logger.info('百川滑块通过，手动点发送触发发码')
+    # 站点 JS 在云端不一定自动发码，滑块通过后手动点发送按钮
+    try:
+        btn2 = _find(tab, 'css=button.captcha-btn', timeout=5)
+        if btn2:
+            _click(tab, btn2)
+    except Exception:
+        pass
     logger.info('百川滑块通过，等发码响应')
     # 滑块通过后服务端自动发码，等 /send 响应
     body = None
