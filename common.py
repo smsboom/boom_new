@@ -86,6 +86,8 @@ def judge_success(res):
         'risk_control', "'isrisk': 1", '"isrisk": 1', '请先进行验证',
         '安全限制', '安全验证', '请求异常', '被拦截',
         '发送失败', '发送验证码失败', '验证码发送失败', '频次限制', '超过当天频次', '次数已超过上限', "'rsp_code': '6006'",
+        # 联通云盘等：6008 短信发送过于频繁（不能当成功）
+        '发送过于频繁', '稍后再获取', "'code': '6008'", '"code": "6008"',
         "'success': false", "'status': false",
         "'captchaverifyresult': false", '"captchaverifyresult": false',
         # 飞书风控：code 4401「当前账号暂时无法登录」

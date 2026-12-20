@@ -1,3 +1,4 @@
+import os
 import time
 import json,re
 from common import logger
@@ -188,15 +189,208 @@ def fenghuang(tab, browser, phone, dry_run=True):
     res = tab.listen.wait(timeout=10).response.body
     logger.info(f'----凤凰网----：{res}'); return res
 
+def _ltyp_click_send(tab):
+    """点可见的「发送验证码」。页面成功后会显示倒计时，需按文本定位。"""
+    try:
+        el = tab.ele('xpath://div[contains(@class,"change-code") and '
+                     'contains(.,"发送验证码")]', timeout=4)
+        if not el:
+            return False
+        try:
+            el.click()
+        except Exception:
+            el.click(by_js=True)
+        return True
+    except Exception:
+        return False
+
+
+def _ltyp_ocr(raw):
+    """联通云盘图形验证码（60x22 JPEG）识别，兼容 ddddocr 1.5.5。"""
+    if not raw:
+        return ''
+    try:
+        import cv2
+        import numpy as np
+        import ddddocr
+    except Exception as ex:
+        logger.info(f'联通云盘 OCR 跳过：{type(ex).__name__}: {ex}')
+        return ''
+    try:
+        im = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        if im is None:
+            return ''
+        # 原图 60x22 很小，放大 3 倍识别更稳
+        im = cv2.resize(im, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+        ok, buf = cv2.imencode('.png', im)
+        if not ok:
+            return ''
+        ocr = ddddocr.DdddOcr(show_ad=False)
+        r = ocr.classification(buf.tobytes())
+        if isinstance(r, dict):        # 1.5.5 probability=True 的返回
+            try:
+                r = ''.join(r['charsets'][i.index(max(i))] for i in r['probability'])
+            except Exception:
+                r = ''
+        return ''.join(ch for ch in str(r) if ch.isalnum())
+    except Exception as ex:
+        logger.info(f'联通云盘 OCR 失败：{type(ex).__name__}: {ex}')
+        return ''
+
+
+def _ltyp_meta_code(body):
+    if isinstance(body, dict):
+        return str((body.get('meta') or {}).get('code', ''))
+    try:
+        return str((json.loads(body) or {}).get('meta', {}).get('code', ''))
+    except Exception:
+        return ''
+
+
+def _ltyp_cap_img(tab, timeout=8):
+    """取当前可见的短信登录图形验证码元素（#pane-2 内，避免拿到隐藏的账号登录图）。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            el = tab.ele('css=#pane-2 img.code-img', timeout=1)
+            if el and el.states.is_displayed:
+                return el, el.attr('src') or ''
+        except Exception:
+            pass
+        time.sleep(0.3)
+    return None, ''
+
+
+def _ltyp_cap_bytes(el):
+    try:
+        return el.get_screenshot(as_bytes=True)
+    except Exception:
+        pass
+    try:
+        p = el.get_screenshot()
+        if isinstance(p, bytes):
+            return p
+        if isinstance(p, str) and os.path.exists(p):
+            with open(p, 'rb') as f:
+                raw = f.read()
+            try: os.remove(p)
+            except Exception: pass
+            return raw
+    except Exception:
+        pass
+    return None
+
+
+def _ltyp_click_refresh(tab):
+    try:
+        el = tab.ele('xpath://div[contains(@class,"change-code") and '
+                     'contains(.,"换一张")]', timeout=3)
+        if el:
+            el.click()
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def ltyp(tab, browser, phone, dry_run=True):
-    tab.get('https://pan.wo.cn/login')
-    tab.ele('css=#pane-2 > form > div:nth-child(1) > div > div > input').input(phone)
+    """4 联通云盘：手机号 -> 发送验证码 -> 图形验证码 OCR -> 再发送。
+
+    2026-12-20 实测：
+    - 登录页 https://pan.wo.cn/login，手机号 input[placeholder="请输入手机号码"]；
+    - 发码接口是 POST /api-user/v2/sms/sendMessageCode（旧代码监听
+      sendMessageCodeBase，永远抓不到包，随后 False.response 触发
+      'bool' object has no attribute 'response'）；
+    - 第一次点击返回 meta.code=6006「图形验证码未输入或缺失参数！」，
+      页面出现 input[placeholder="请输入图形验证码"] 和 img.code-img
+      （GET /api-user/getverifycode?uuid=...，60x22 JPEG）；
+    - ddddocr 识别后填入，再点一次「发送验证码」，返回
+      {'meta': {'code': '200', 'message': 'OK'}, 'result': {...}} 即发码成功。
+    """
+    tab.get('https://pan.wo.cn/login', timeout=40)
+    tel = None
+    for _ in range(10):
+        tel = tab.ele('css=input[placeholder="请输入手机号码"]', timeout=2)
+        if tel:
+            break
+        time.sleep(1)
+    if not tel:
+        logger.info('联通云盘失败：未找到手机号输入框'); return None
+    tel.input(phone)
     if dry_run:
         logger.info('联通云盘 dry-run 通过'); return None
-    tab.listen.start(targets='sendMessageCodeBase')
-    tab.ele('css=#pane-2 > form > div:nth-child(2) > div > div > div > span > span > div > div:nth-child(1)').click()
-    res = tab.listen.wait(timeout=10).response.body
-    logger.info(f'----联通云盘----：{res}'); return res
+
+    def wait_send(timeout=15):
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                pkt = tab.listen.wait(timeout=1)
+            except Exception:
+                continue
+            if not pkt:
+                continue
+            try:
+                if 'sendMessageCode' not in (pkt.request.url or ''):
+                    continue
+                return pkt.response.body
+            except Exception:
+                continue
+        return None
+
+    tab.listen.start(targets='sendMessageCode')
+    try:
+        if not _ltyp_click_send(tab):
+            logger.info('联通云盘失败：未找到发送验证码按钮'); return None
+        body = wait_send()
+
+        if _ltyp_meta_code(body) == '200':
+            logger.info(f'----联通云盘****{phone[-4:]}----：{body}')
+            return body
+        if _ltyp_meta_code(body) == '6008':
+            logger.info('联通云盘失败：短信发送过于频繁（6008），本次跳过'); return body
+
+        if not tab.ele('css=input[placeholder="请输入图形验证码"]', timeout=8):
+            logger.info('联通云盘失败：图形验证码输入框未出现'); return body
+
+        # 每次错误后页面会自动换一张；最多识别 6 次
+        for attempt in range(1, 7):
+            el, src = _ltyp_cap_img(tab, timeout=8)
+            if not el:
+                logger.info('联通云盘失败：未找到图形验证码图片'); return body
+            code = _ltyp_ocr(_ltyp_cap_bytes(el))
+            logger.info(f'联通云盘图形验证码第{attempt}次 OCR：{code!r}')
+            if not code:
+                _ltyp_click_refresh(tab)
+                time.sleep(1)
+                continue
+
+            cap_inp = tab.ele('css=input[placeholder="请输入图形验证码"]', timeout=3)
+            if not cap_inp:
+                logger.info('联通云盘失败：图形验证码输入框消失'); return body
+            cap_inp.input(code)
+            time.sleep(0.2)
+            tab.listen.clear()
+            if not _ltyp_click_send(tab):
+                break
+            body = wait_send()
+            if body is not None:
+                logger.info(f'----联通云盘****{phone[-4:]}----：{body}')
+                if _ltyp_meta_code(body) == '200':
+                    return body
+                if _ltyp_meta_code(body) in ('6006', '6007'):
+                    # 6007 时页面会自动 getSmsVerifyCode() 换图，等 src 变化
+                    for _ in range(24):
+                        time.sleep(0.25)
+                        el2, src2 = _ltyp_cap_img(tab, timeout=1)
+                        if el2 and src2 and src2 != src:
+                            break
+                    continue
+                return body
+            logger.info(f'联通云盘第{attempt}次未抓到发码响应')
+        return body
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
 
 def tyyp(tab, browser, phone, dry_run=True):
     tab.get('https://cloud.189.cn/web/login.html')
@@ -455,5 +649,3 @@ def shuidichou(tab, browser, phone, dry_run=True):
             pass
     logger.info(f'----水滴筹----：{body}')
     return body
-
-
