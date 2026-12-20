@@ -593,51 +593,66 @@ def tuxi(tab, browser, phone, dry_run=True):
     logger.info(f'----兔喜----：{res}'); return res
 
 def shuidichou(tab, browser, phone, dry_run=True):
-    # 真正的登录页；首页那个表单是「筹款登记」，不是登录入口
-    tab.get('https://www.shuidichou.com/login')
-    time.sleep(3)
+    """10 水滴筹：首页 https://www.shuidichou.com/ 的筹款登记弹窗。
 
-    inp = tab.ele('css=input.field-input[placeholder="请输入手机号"]', timeout=3)
-    if not inp:
-        logger.info('水滴筹失败：手机号输入框未找到'); return None
-    inp.clear()
-    inp.input(phone)
+    2026-12-20 实测：
+    - 腾讯云 WAF 会按 HeadlessChrome UA 直接 403，必须先覆盖成普通 Chrome UA；
+    - 页面里有两个「请输入手机号码」：.registration 里的隐藏，
+      真正可见的是 .popup-body 里的那个；
+    - 协议 .popup-body img.chooseImgs：src 从 no-choose-3.png 变 choose-3.png；
+    - 点 .popup-body button.code-btn，接口 POST
+      passport.shuidihuzhu.com/api/account/v3/verify-code-send，返回 code:0。
+    """
+    try:
+        tab.run_cdp('Network.setUserAgentOverride', userAgent=(
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'))
+    except Exception:
+        pass
+    tab.get('https://www.shuidichou.com/', timeout=40)
+
+    tel = btn = None
+    for _ in range(12):
+        tel = tab.ele('css=.popup-body input[placeholder="请输入手机号码"]', timeout=2)
+        btn = tab.ele('css=.popup-body button.code-btn', timeout=2)
+        if tel and btn:
+            try:
+                if tel.states.is_displayed and tel.rect.size[0] > 0:
+                    break
+            except Exception:
+                pass
+        time.sleep(1)
+    if not (tel and btn):
+        logger.info('水滴筹失败：未找到首页弹窗手机号输入框/获取验证码按钮'); return None
+    tel.input(phone)
     time.sleep(0.5)
+    if (tel.value or '') != phone:
+        logger.info('水滴筹失败：手机号输入未生效'); return None
 
-    # 协议必须勾选，否则点「点击获取」不发出任何请求。
-    # wrapper 的 class 恒定不变，状态只能靠图片 src 判断
-    agree = tab.ele('css=img.chooseImgs', timeout=3)
+    agree = tab.ele('css=.popup-body img.chooseImgs', timeout=3)
     if not agree:
         logger.info('水滴筹失败：协议勾选框未找到'); return None
     if 'no-choose' in (agree.attr('src') or ''):
-        agree.click()          # 点圆圈图片本身，点文字会打开协议页
-        time.sleep(1)
+        agree.click()
+        time.sleep(0.5)
     if 'no-choose' in (agree.attr('src') or ''):
         logger.info('水滴筹失败：协议勾选未生效'); return None
 
     if dry_run:
         logger.info('水滴筹 dry-run 通过'); return None
 
-    # targets 是 URL 子串匹配：/api/account/v3/verify-code-send
     tab.listen.start('verify-code-send')
-    btn = tab.ele('css=div.get-code', timeout=3)     # 文字「点击获取」，不是 <button>
-    if not btn:
-        logger.info('水滴筹失败：获取验证码按钮未找到'); return None
-    btn.click()                                     # 真实点击，不用 by_js
-    pkt = tab.listen.wait(timeout=15)
-    tab.listen.stop()
-
+    try:
+        try:
+            btn.click()
+        except Exception:
+            btn.click(by_js=True)
+        pkt = tab.listen.wait(timeout=15)
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
     if not pkt:
-        gc = tab.ele('css=div.get-code', timeout=2)
-        if gc and '重试' in (gc.text or ''):
-            why = f'接口已调用过，按钮冷却中（{gc.text}）'
-        elif tab.ele('css=[class*="geetest"]', timeout=1):
-            why = '触发极验滑块'
-        elif tab.ele('css=[class*="captcha"]', timeout=1):
-            why = '触发图形验证码'
-        else:
-            why = '协议未勾选或接口路径变更'
-        logger.info(f'水滴筹失败：未抓到发送接口（{why}）'); return None
+        logger.info('水滴筹失败：未抓到 verify-code-send 响应'); return None
 
     body = pkt.response.body
     if isinstance(body, bytes):
