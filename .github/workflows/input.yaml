@@ -103,9 +103,9 @@ jobs:
               echo "push ok"
               exit 0
             fi
-            echo "push rejected (attempt ), pull --rebase and retry"
+            echo "push rejected (attempt $i), pull --rebase and retry"
             git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }
-            sleep 0
+            sleep $((i * 5))
           done
           echo "push failed after 5 attempts"
           exit 1
