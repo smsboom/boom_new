@@ -1,6 +1,6 @@
 import time, re,os
 from common import logger, capture, mask_phone
-from captcha import solve_slider, HAS_CV2
+from captcha import solve_slider, HAS_CV2, decode_img, gen_trajectory
 
 def doubao(tab, browser, phone, dry_run=True):
     res = "错误"
@@ -393,15 +393,140 @@ def nfby(tab, browser, phone, dry_run=True):
     return None
 
 
+def _yd_gap_contrast(bg_img, pc_img):
+    """阿里云拼图缺口：拼图 alpha 形状内/外平均亮度对比（CCORR 易偏 15~25px）。"""
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    if bg_img is None or pc_img is None or pc_img.ndim < 3 or pc_img.shape[2] < 4:
+        return None
+    alpha = pc_img[:, :, 3]
+    ys, xs = np.where(alpha > 128)
+    if not len(xs):
+        return None
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())
+    m = alpha[y0:y1 + 1, x0:x1 + 1] > 128
+    if not m.any() or m.all():
+        return None
+    gray = cv2.cvtColor(bg_img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    h, w = m.shape
+    if h >= gray.shape[0] or w >= gray.shape[1]:
+        return None
+    best = (-1e9, 0)
+    for y in range(max(0, y0 - 4), min(gray.shape[0] - h, y0 + 4) + 1):
+        for x in range(0, gray.shape[1] - w + 1):
+            reg = gray[y:y + h, x:x + w]
+            score = abs(float(reg[m].mean() - reg[~m].mean()))
+            if score > best[0]:
+                best = (score, x)
+    if best[0] < 8:
+        return None
+    return best[1], x0, best[0]
+
+
+def _yd_solve_aliyun(tab):
+    """移动云盘阿里云滑块：亮度对比找缺口 + 非线性鼠标->拼图位移 + 残差补拖。"""
+    if not HAS_CV2:
+        return False
+    try:
+        bg = decode_img(tab.run_js(
+            "return document.querySelector('#aliyunCaptcha-img').src") or '')
+        pc = decode_img(tab.run_js(
+            "return document.querySelector('#aliyunCaptcha-puzzle').src") or '')
+    except Exception as ex:
+        logger.info(f'移动云盘取图失败：{type(ex).__name__}: {ex}')
+        return False
+    res = _yd_gap_contrast(bg, pc)
+    if not res:
+        logger.info('移动云盘：缺口对比定位失败'); return False
+    gap, px0, score = res
+    m = tab.run_js(
+        "var bg=document.querySelector('#aliyunCaptcha-img'),"
+        "pc=document.querySelector('#aliyunCaptcha-puzzle');"
+        "if(!bg||!pc)return null;var b=bg.getBoundingClientRect(),"
+        "p=pc.getBoundingClientRect();"
+        "return {bx:b.x,bw:b.width,pw:p.width,px:p.x};")
+    if not m:
+        return False
+    scale = m['bw'] / float(bg.shape[1])
+    pscale = m['pw'] / float(pc.shape[1])
+    piece_start = (m['px'] - m['bx']) + px0 * pscale
+    target = gap * scale
+    want = target - piece_start
+    if want <= 10:
+        return False
+    # 先验：阿里云鼠标位移 m 与拼图位移 p 近似 p ≈ 0.003863 * m²（300px 宽实测）
+    m_est = max(8.0, min(268.0, (want / 0.003863) ** 0.5))
+    handle = tab.ele('#aliyunCaptcha-sliding-slider', timeout=4)
+    if not handle:
+        logger.info('移动云盘：未找到阿里云滑块'); return False
+    ac = tab.actions
+    try:
+        ac.move_to(handle); time.sleep(0.25)
+        ac.hold(handle); time.sleep(0.15)
+        for dx, dy, dur in gen_trajectory(m_est):
+            ac.move(dx, dy, duration=dur)
+        time.sleep(0.6)
+
+        def rel_x():
+            try:
+                return float(tab.run_js(
+                    "var b=document.querySelector('#aliyunCaptcha-img').getBoundingClientRect().x;"
+                    "var p=document.querySelector('#aliyunCaptcha-puzzle').getBoundingClientRect().x;"
+                    "return p-b") or 0)
+            except Exception:
+                return 0.0
+
+        p_now = rel_x()
+        total_m = m_est
+        for _ in range(2):
+            resid = target - p_now
+            if abs(resid) <= 0.8:
+                break
+            slope = max(0.5, min(3.0, 2.0 * max(p_now, 1.0) / max(total_m, 1.0)))
+            extra = max(-70.0, min(70.0, resid / slope))
+            if abs(extra) < 0.25:
+                break
+            for dx, dy, dur in gen_trajectory(abs(extra)):
+                ac.move(dx * (1 if extra >= 0 else -1), dy, duration=dur)
+            total_m += extra
+            time.sleep(0.6)
+            p_now = rel_x()
+        ac.release()
+    except Exception as ex:
+        logger.info(f'移动云盘滑块拖动异常：{type(ex).__name__}: {ex}')
+        try: ac.release()
+        except Exception: pass
+        return False
+    time.sleep(1.5)
+    try:
+        passed = bool(tab.run_js(
+            "var p=document.getElementById('aliyunCaptcha-window-popup');"
+            "return !p || getComputedStyle(p).display==='none' "
+            "|| (p.className||'').indexOf('hidden')>=0;"))
+    except Exception:
+        passed = False
+    logger.info(f'移动云盘阿里云滑块：gap={gap} px0={px0} score={score:.0f} '
+                f'want={want:.1f} passed={passed}')
+    return passed
+
+
 def ydyp(tab, browser, phone, dry_run=True):
-    """移动云盘: 填手机号 -> 触发滑块 -> 求解 -> 发短信.
-    阿里云滑块通过通用 captcha.solve_slider 求解.
-    缺 cv2/numpy 时不影响其他站点, 仅 ydyp 报错."""
+    """19 移动云盘：https://yun.139.com/w/#/ -> 手机号 -> 获取验证码 ->
+    勾选协议 -> 阿里云拼图滑块 -> /user/sms/getSmsCode。
+
+    2026-12-20 实测：滑块已改为阿里云新版，通用 solve_slider 的 1:1 拖动对
+    非线性鼠标->拼图位移无效。改为亮度对比找缺口 + p≈c*m² 拟合 + 残差补拖；
+    滑块通过后站点自动再次 POST getSmsCode（加密响应），必须抓到这次响应，
+    旧代码只返回 {'solved': True} 是误判。
+    """
     if not HAS_CV2:
         logger.info('移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy')
         return None
-    tab.get('https://yun.139.com/w/#/')
-    time.sleep(5)
+    tab.get('https://yun.139.com/w/#/', timeout=40)
+    time.sleep(6)
     tel = tab.ele('css=input.code-phone-input', timeout=8)
     if not tel:
         logger.info('移动云盘失败：未找到手机号输入框'); return None
@@ -412,17 +537,57 @@ def ydyp(tab, browser, phone, dry_run=True):
         logger.info('移动云盘失败：手机号输入未生效'); return None
     if dry_run:
         logger.info('移动云盘 dry-run 通过'); return None
-    # 触发: 获取验证码 -> 勾选并获取验证码 (弹出阿里云滑块)
-    tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1)
-    confirm = tab.ele('text=勾选并获取验证码', timeout=5)
-    if confirm:
-        confirm.click(); time.sleep(2)
-    # 通用滑块求解 (阿里云 DOM: 背景图 #aliyunCaptcha-img, 滑块 .slider-move, 容器 .aliyun-captcha)
-    ok = solve_slider(tab,
-                      bg_sel='#aliyunCaptcha-img',
-                      handle_sel='.slider-move',
-                      captcha_sel='.aliyun-captcha')
-    return {'solved': True} if ok else None
+
+    tab.listen.start(targets='getSmsCode')
+    try:
+        tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1.5)
+        confirm = tab.ele('text=勾选并获取验证码', timeout=5)
+        if confirm:
+            confirm.click()
+
+        # 第一次 getSmsCode 是滑块前的「需图形验证」，先消费掉
+        first = None
+        end = time.time() + 12
+        while time.time() < end:
+            pkt = tab.listen.wait(timeout=1)
+            if pkt and 'getSmsCode' in (pkt.request.url or ''):
+                try: first = pkt.response.body
+                except Exception: first = None
+                break
+        logger.info(f'移动云盘首次 getSmsCode 响应已到：{str(first)[:120]}')
+
+        for _ in range(20):
+            if tab.ele('#aliyunCaptcha-img', timeout=1):
+                break
+            time.sleep(0.5)
+        if not tab.ele('#aliyunCaptcha-img', timeout=2):
+            logger.info('移动云盘失败：阿里云滑块未弹出'); return None
+
+        if not _yd_solve_aliyun(tab):
+            logger.info('移动云盘失败：阿里云滑块未通过'); return None
+
+        # 滑块通过后站点自动第二次 POST getSmsCode，这次才是发码响应
+        body = None
+        end = time.time() + 15
+        while time.time() < end:
+            pkt = tab.listen.wait(timeout=1)
+            if not pkt:
+                continue
+            if 'getSmsCode' not in (pkt.request.url or ''):
+                continue
+            try:
+                body = pkt.response.body
+            except Exception:
+                continue
+            if body is not None:
+                break
+        if body is None:
+            logger.info('移动云盘失败：滑块通过但未抓到第二次 getSmsCode'); return None
+        logger.info(f'----移动云盘{mask_phone(phone)}----：{str(body)[:300]}')
+        return body
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
 
 
 def yiche(tab, browser, phone, dry_run=True):
