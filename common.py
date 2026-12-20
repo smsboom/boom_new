@@ -41,7 +41,7 @@ def capture(tab, site, phone, target, click_fn, *, timeout=12, ok=None,
     logger.info(f'{site} 失败：响应未满足成功条件')
     return None
 
-def create_browser(proxy=None):
+def create_browser(proxy=None, proxy_bypass=None):
     co = ChromiumOptions().auto_port()
     co.headless(True)   # 无头模式
     co.set_argument('--no-sandbox')
@@ -55,16 +55,20 @@ def create_browser(proxy=None):
         co.set_paths(browser_path=chrome_path)
     if proxy:
         co.set_argument(f'--proxy-server={proxy}')
+        if proxy_bypass:
+            co.set_argument(f'--proxy-bypass-list={proxy_bypass}')
     return Chromium(addr_or_opts=co)
 
 
 _GUHAI_PROXIES = [
-    'http://111.201.101.131:8888',
-    'http://123.112.214.167:9000',
     'http://123.112.246.65:9000',
+    'http://123.112.214.167:9000',
+    'http://111.201.101.131:8888',
     'http://123.139.36.11:8118',
     'http://180.125.216.109:8118',
 ]
+
+_GUHAI_BYPASS = '*.geetest.com,*.geevisit.com,*.geetest.cn'
 
 
 def _pick_proxy(site):
@@ -168,7 +172,9 @@ def safe_execute(func, phone, dry_run=True):
     try:
         if not dry_run:
             check_phone(phone)
-        browser = create_browser(proxy=_pick_proxy(func.__name__))
+        _proxy = _pick_proxy(func.__name__)
+        browser = create_browser(proxy=_proxy,
+                                 proxy_bypass=_GUHAI_BYPASS if _proxy else None)
         tab = browser.latest_tab
         tab.set.window.max()
         tab.set.auto_handle_alert()
