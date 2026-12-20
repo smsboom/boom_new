@@ -675,49 +675,119 @@ def haier(tab, browser, phone, dry_run=True):
 
 
 def abiz(tab, browser, phone, dry_run=True):
-    """77 百卓 ERP：注册页 #mobilePhone -> 点 #sendMobileCode -> 百度滑块 fcaptcha
-    -> 接口 sendMobileCodeV2。滑块风控，云端基本无法过。"""
-    tab.get('https://erp.abiz.com/register?source=&mobile=', timeout=25)
-    time.sleep(2)
-    tel = _find(tab, '#mobilePhone', timeout=5)
+    """77 百卓 ERP：注册页 #mobilePhone -> #sendMobileCode -> 百度 fcaptcha
+    blockPuzzle 滑块 -> POST /mobilecode/sendMobileCodeV2（{'retCode':'0'}）。
+
+    2026-12-20 实测：
+    - 原 solve_slider(detect_gap=CCORR) 在 fcaptcha 的竖条拼图上会误匹配
+      （背景 310x155 显示 338，CCORR 常给出错误 x），应改用 ddddocr
+      slide_match；实测它给出的缺口 x 与正确拖动位置一致；
+    - 背景显示宽 338，不是旧代码写死的 298；
+    - 拖动距离 = gap_x * (338 / 背景自然宽) - (拼图块显示 x - 背景显示 x)；
+    - 用 gen_trajectory 拖动 .fcaptcha-verify-move-block，验证通过后
+      站点才发 sendMobileCodeV2。
+    """
+    try:
+        import ddddocr as _ddddocr
+        import cv2
+        import numpy as np
+        from captcha import gen_trajectory
+    except Exception as ex:
+        logger.info(f'百卓失败：缺少 ddddocr/cv2 依赖 {ex}'); return None
+
+    tab.get('https://erp.abiz.com/register?source=&mobile=', timeout=40)
+    time.sleep(4)
+    tel = _find(tab, '#mobilePhone', timeout=6)
     if not tel:
         logger.info('百卓失败：未找到手机号输入框'); return None
-    tel.input(phone)
+    tel.input(phone); time.sleep(0.4)
+    if re.sub(r'\D', '', tel.value or '') != phone:
+        tel.input(phone); time.sleep(0.3)
+    if re.sub(r'\D', '', tel.value or '') != phone:
+        logger.info('百卓失败：手机号输入未生效'); return None
     btn = _find(tab, '#sendMobileCode', timeout=4)
-    if dry_run:
-        logger.info('百卓 dry-run 通过'); return None
     if not btn:
         logger.info('百卓失败：未找到发送按钮'); return None
+    if dry_run:
+        logger.info('百卓 dry-run 通过'); return None
+
     tab.listen.start(targets='sendMobileCodeV2')
-    pkt = None
     try:
         _click(btn)
-        time.sleep(2)
-        # 百度拼图滑块：背景 fcaptcha-backImg + 竖条拼图 fcaptcha-bock-backImg + 滑块 fcaptcha-verify-move-block
-        if tab.ele('css=.fcaptcha-verify-move-block', timeout=3):
-            if not (solve_slider and HAS_CV2):
-                logger.info('百卓失败：滑块缺 cv2 依赖'); return None
-            ok = solve_slider(tab, bg_sel='img.fcaptcha-backImg',
-                              handle_sel='.fcaptcha-verify-move-block',
-                              captcha_sel='#fcaptchaDiv', display_w=298,
-                              attempts=3, success_text=('验证成功', '成功'),
-                              btn_text='获取验证码')
-            if not ok:
-                logger.info('百卓失败：百度滑块未通过')
-        pkt = tab.listen.wait(timeout=12)
+        meta = None
+        for _ in range(20):
+            time.sleep(0.5)
+            meta = tab.run_js(
+                "var bg=document.querySelector('img.fcaptcha-backImg'),"
+                "pc=document.querySelector('img.fcaptcha-bock-backImg'),"
+                "h=document.querySelector('.fcaptcha-verify-move-block'),"
+                "t=document.querySelector('.fcaptcha-verify-bar-area');"
+                "if(!bg||!pc||!h||!t)return null;"
+                "var br=bg.getBoundingClientRect(),pr=pc.getBoundingClientRect(),"
+                "hr=h.getBoundingClientRect(),tr=t.getBoundingClientRect();"
+                "return {bg:bg.src,pc:pc.src,bgw:br.width,bgx:br.x,pcx:pr.x,"
+                "pw:pr.width,hx:hr.x,hw:hr.width,tw:tr.width};")
+            if meta:
+                break
+        if not meta:
+            logger.info('百卓失败：百度滑块未弹出'); return None
+        try:
+            hdr = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://erp.abiz.com/'}
+            r1 = requests.get(meta['bg'], headers=hdr, timeout=15)
+            r2 = requests.get(meta['pc'], headers=hdr, timeout=15)
+            bg_raw, pc_raw = r1.content, r2.content
+            bg_img = cv2.imdecode(np.frombuffer(bg_raw, np.uint8),
+                                  cv2.IMREAD_UNCHANGED)
+            if bg_img is None or not pc_raw:
+                raise ValueError('background/piece download or decode failed')
+            ocr = _ddddocr.DdddOcr(det=False, ocr=False, show_ad=False)
+            res = ocr.slide_match(pc_raw, bg_raw, simple_target=True)
+            target = res.get('target') if isinstance(res, dict) else None
+            if not target:
+                raise ValueError(f'slide_match no target: {res}')
+            gap_x = int(target[0])
+            scale = meta['bgw'] / float(bg_img.shape[1])
+            dist = gap_x * scale - (meta['pcx'] - meta['bgx'])
+            max_dist = meta['tw'] - meta['hw']
+            dist = max(5.0, min(dist, max_dist - 2))
+            logger.info(f'百卓 gap_x={gap_x} 显示宽={meta["bgw"]:.0f} '
+                        f'拖动={dist:.1f}px')
+        except Exception as ex:
+            logger.info(f'百卓失败：滑块定位异常 {type(ex).__name__}: {ex}')
+            return None
+
+        hnd = tab.ele('css=.fcaptcha-verify-move-block', timeout=3)
+        if not hnd:
+            logger.info('百卓失败：未找到滑块手柄'); return None
+        try:
+            ac = tab.actions
+            ac.move_to(hnd); time.sleep(0.3)
+            ac.hold(hnd); time.sleep(0.15)
+            for dx, dy, dur in gen_trajectory(dist):
+                ac.move(dx, dy, duration=dur)
+            time.sleep(0.2); ac.release()
+        except Exception as ex:
+            logger.info(f'百卓失败：滑块拖动异常 {type(ex).__name__}: {ex}')
+            return None
+
+        pkt = tab.listen.wait(timeout=15)
     except Exception as ex:
         logger.info(f'百卓失败：{type(ex).__name__}: {ex}')
+        pkt = None
     finally:
         try: tab.listen.stop()
         except Exception: pass
     if not pkt:
-        logger.info('百卓失败：未抓到响应'); return None
+        logger.info('百卓失败：滑块后未抓到 sendMobileCodeV2'); return None
     try:
         body = pkt.response.body
     except Exception:
         return None
     logger.info(f'----百卓{mask_phone(phone)}----：{body}')
-    return body
+    if isinstance(body, dict) and str(body.get('retCode')) == '0':
+        return body
+    logger.info('百卓失败：接口未返回 retCode 0')
+    return None
 
 
 def _canvas_png(tab, sel):
