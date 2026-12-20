@@ -3493,3 +3493,12 @@
 2026-12-20 20:30:40,340 - INFO - 结果文件：result.csv
 2026-12-20 20:30:40,347 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-20 20:30:40,541 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-20 20:56:35 ==========
+2026-12-20 20:56:56,238 - INFO - 跨越速运 sendSmsCode 响应：{'code': 264587, 'msg': '错误次数太多，请稍后重试', 'data': {'ruleId': 25, 'type': 4, 'strategyCode': 'passwordSmsLogin', 'msg': None, 'priority': 2}, 'traceId': None, 'success': False}
+2026-12-20 20:56:58,057 - INFO - 跨越速运第1次：gap_x=320 拖动 132.6px
+2026-12-20 20:57:03,375 - INFO - ----跨越速运****4544----：{'code': 0, 'msg': '成功', 'data': {'msg': '验证码已发送至您的手机，请注意查收'}, 'traceId': None, 'success': True}
+2026-12-20 20:57:04,363 - INFO - kye 成功
+2026-12-20 20:57:05,458 - INFO - 结果文件：result.csv
+2026-12-20 20:57:05,487 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-20 20:57:05,664 - INFO - README 站点成功率无需更新
