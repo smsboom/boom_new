@@ -804,15 +804,17 @@ def baichuan(tab, browser, phone, dry_run=True):
                    (175.0, 122.2), (210.0, 172.7), (245.0, 231.9)]
     PRIOR_WIDTH = 300.0
 
-    def js_rect(ele):
+    def js_rect(sel):
+        # 选择器级查询：元素引用可能因弹窗重渲染失效（rect 全 0）
         r = tab.run_js(
-            'const e=arguments[0]; if(!e) return null;'
+            "const e=document.querySelector('" + sel + "');"
+            'if(!e) return null;'
             'const r=e.getBoundingClientRect();'
-            'return [r.x, r.y, r.width, r.height];', ele)
+            'return [r.x, r.y, r.width, r.height];')
         return [float(v) for v in r] if r else None
 
-    def rel_x(piece, bg):
-        return js_rect(piece)[0] - js_rect(bg)[0]
+    def rel_x():
+        return js_rect('#aliyunCaptcha-puzzle')[0] - js_rect('#aliyunCaptcha-img')[0]
 
     def predict_mouse(target, table):
         pts = [(0.0, 0.0)] + sorted(table)
@@ -944,7 +946,9 @@ def baichuan(tab, browser, phone, dry_run=True):
         rendered = False
         for _ in range(8):
             try:
-                if bg.rect.width > 0 and btn_el.rect.width > 0:
+                bg_r = js_rect('#aliyunCaptcha-img')
+                btn_r = js_rect('#aliyunCaptcha-sliding-slider')
+                if bg_r and bg_r[2] > 50 and btn_r and btn_r[2] > 0:
                     rendered = True
                     break
             except Exception:
@@ -956,20 +960,25 @@ def baichuan(tab, browser, phone, dry_run=True):
 
         # 量坐标 + 算目标鼠标位移
         try:
-            bg_r = js_rect(bg)
+            bg_r = js_rect('#aliyunCaptcha-img')
             natural_w = float(tab.run_js(
-                'return arguments[0].naturalWidth || arguments[0].width', bg)
-                or bg_r[2])
+                'return document.querySelector("#aliyunCaptcha-img").naturalWidth'
+                ' || document.querySelector("#aliyunCaptcha-img").width') or bg_r[2])
             scale = bg_r[2] / natural_w if natural_w else 1.0
-            piece_start = js_rect(piece)[0] - bg_r[0]
             # 缺口定位：captcha.detect_gap（CCORR_NORMED alpha 掩码）
             import cv2
             import numpy as np
             from captcha import decode_img, detect_gap
-            bg_img = decode_img(bg.attr('src') or '')
-            pc_img = decode_img(piece.attr('src') or '')
+            bg_img = decode_img(tab.run_js(
+                "return document.querySelector('#aliyunCaptcha-img').src") or '')
+            pc_img = decode_img(tab.run_js(
+                "return document.querySelector('#aliyunCaptcha-puzzle').src") or '')
             if bg_img is not None and pc_img is not None:
-                gap_x, _x0 = detect_gap(bg_img, pc_img)
+                gap_x, piece_x0 = detect_gap(bg_img, pc_img)
+                # 拼图块在拼图条内的显示偏移（拼图条可能有自己的缩放：宽 sprite 显示在窄元素里）
+                pc_r = js_rect('#aliyunCaptcha-puzzle')
+                piece_scale = pc_r[2] / float(pc_img.shape[1]) if pc_img.shape[1] else 1.0
+                piece_start = (pc_r[0] - bg_r[0]) + piece_x0 * piece_scale
                 target_rel = gap_x * scale
                 want_move = target_rel - piece_start
                 logger.info(f'百川第{round_no}轮：scale={scale:.3f} '
@@ -980,8 +989,8 @@ def baichuan(tab, browser, phone, dry_run=True):
             logger.info(f'百川第{round_no}轮：坐标/定位失败 {type(ex).__name__}: {ex}')
             want_move = None
 
-        if want_move is None or abs(want_move) < 1:
-            logger.info(f'百川第{round_no}轮：缺口定位无效，重开重试')
+        if want_move is None or abs(want_move) < 1 or want_move < 30:
+            logger.info(f'百川第{round_no}轮：缺口定位无效（want_move={want_move}），重开重试')
             try:
                 tab.ele('#aliyunCaptcha-btn-refresh').click(by_js=True)
                 time.sleep(2)
@@ -1002,7 +1011,7 @@ def baichuan(tab, browser, phone, dry_run=True):
             m_est = max(8.0, min(m_est, 268.0))
             drag_like_human(btn_el, m_est)
             time.sleep(0.75)
-            p_now = rel_x(piece, bg)
+            p_now = rel_x()
             resid0 = target_rel - p_now
             calib.append((m_est, p_now - piece_start))
             logger.info(f'百川第{round_no}轮：按{table_src}表拖 {m_est:.1f}px -> '
@@ -1023,7 +1032,7 @@ def baichuan(tab, browser, phone, dry_run=True):
                     cur_drag += dx
                 moved_total = m_est + cur_drag
                 time.sleep(0.75)
-                p_now = rel_x(piece, bg)
+                p_now = rel_x()
                 calib.append((moved_total, p_now - piece_start))
                 logger.info(f'百川第{round_no}轮：补拖 {extra:.1f}px -> '
                            f'残差={target_rel - p_now:.1f}')
@@ -1036,19 +1045,19 @@ def baichuan(tab, browser, phone, dry_run=True):
                 drag_like_human(btn_el, min(step, want_move - moved))
                 moved += step
                 time.sleep(0.6)
-                p_now = rel_x(piece, bg)
+                p_now = rel_x()
                 calib.append((moved, p_now - piece_start))
                 logger.info(f'百川分段实测：鼠标 {moved:.0f}px -> 拼图 '
                            f'{p_now - piece_start:.1f}px')
             if abs(want_move - moved) > 3 and calib:
-                resid = target_rel - rel_x(piece, bg)
+                resid = target_rel - rel_x()
                 extra = max(-70.0, min(70.0, resid / local_slope()))
                 if abs(extra) >= 1.5:
                     for dx, dy, dur in _gen_traj(abs(extra)):
                         tab.actions.move(offset_x=dx * (1 if extra >= 0 else -1),
                                     offset_y=dy, duration=dur)
                     time.sleep(0.75)
-                    p_now = rel_x(piece, bg)
+                    p_now = rel_x()
                     calib.append((moved + extra, p_now - piece_start))
 
         tab.actions.release()
