@@ -424,22 +424,121 @@ def pdfjm(tab, browser, phone, dry_run=True):
 
 
 def meike(tab, browser, phone, dry_run=True):
-    """58 美刻云直播：机构入驻页 #register_name/#register_phone -> .getCaptcha，
-    有滑块安全验证（CertifyId），云端可能被拦。"""
-    tab.get('https://uc.mk.metcom.com.cn/orga-register/meike', timeout=25)
-    time.sleep(2)
-    name = _find(tab, '#register_name', timeout=4)
-    tel = _find(tab, '#register_phone', timeout=4)
+    """58 美刻云直播：
+    https://uc.mk.metcom.com.cn/orga-register/meike
+    姓名「张三」+ 手机号 -> 勾选协议 -> 点「获取验证码」-> 阿里云
+    SLIDING 滑块（不是拼图，按住拖到最右边）-> 验证通过后自动
+    GET /api/org/registration/phone-code -> {'code':200,'msg':'发送成功'}。
+
+    2026-12-20 实测：
+    - 机构入驻页无需选身份 radio，填姓名/手机号即可触发发码；
+    - 阿里云滑块被全屏 mask 盖住，但用 16 段 x 20px 的真实鼠标拖动可过；
+      轨迹用 gen_trajectory 的缓动/回拉反而失败，必须是匀速拖到 320px；
+    - 发码请求在滑块验证通过后才发出，必须监听并等到 phone-code。
+    """
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://uc.mk.metcom.com.cn/orga-register/meike', timeout=40)
+    time.sleep(5)
+    name = _find(tab, '#register_name', timeout=6)
+    tel = _find(tab, '#register_phone', timeout=6)
     if not (name and tel):
         logger.info('美刻云失败：未找到注册表单'); return None
-    name.input('测试用户')
-    tel.input(phone)
-    for sel in ['tag=radio', 'tag=checkbox']:
-        e = _find(tab, sel, timeout=2)
-        if e: _click(e)
+    name.input('张三'); time.sleep(0.2)
+    tel.input(phone); time.sleep(0.4)
+    if (tel.value or '') != phone:
+        tel.input(phone); time.sleep(0.3)
+    if (tel.value or '') != phone:
+        logger.info('美刻云失败：手机号输入未生效'); return None
+
+    # 页面默认协议未勾选；不勾会影响后续注册
+    try:
+        tab.run_js(
+            "var c=document.querySelector('input.ant-checkbox-input');"
+            "if(c&&!c.checked)c.click();")
+        time.sleep(0.3)
+    except Exception:
+        pass
+
     if dry_run:
         logger.info('美刻云 dry-run 通过'); return None
-    return _send(tab, '美刻云', phone, 'registration', 'text=获取验证码', timeout=14)
+
+    btn = _find(tab, 'css=button.getCaptcha', timeout=5)
+    if not btn:
+        logger.info('美刻云失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start()
+    try:
+        _click(btn)
+        hnd = None
+        end = time.time() + 20
+        while time.time() < end:
+            for e in tab.eles('css=.aliyunCaptcha-sliding-slider'):
+                try:
+                    if e.rect.size[0] > 0:
+                        hnd = e; break
+                except Exception:
+                    pass
+            if hnd:
+                break
+            time.sleep(0.5)
+        if not hnd:
+            logger.info('美刻云失败：阿里云滑动验证码未弹出'); return None
+        time.sleep(0.5)
+
+        geom = tab.run_js(
+            "var s=document.querySelector('.aliyunCaptcha-sliding-slider');"
+            "var t=document.querySelector('[class*=sliding-text-box]')"
+            "||document.querySelector('.aliyun-captcha');"
+            "if(!s||!t)return null;var sr=s.getBoundingClientRect(),"
+            "tr=t.getBoundingClientRect();"
+            "return {x:sr.x,w:sr.width,right:tr.right};")
+        if not geom:
+            logger.info('美刻云失败：取滑块/轨道位置失败'); return None
+        dist = geom['right'] - (geom['x'] + geom['w'])
+        if dist <= 20:
+            logger.info(f'美刻云失败：滑块拖动距离异常 {dist:.0f}'); return None
+
+        ac = tab.actions
+        ac.move_to(hnd); time.sleep(0.3)
+        ac.hold(hnd); time.sleep(0.2)
+        steps = 16
+        step = dist / steps
+        for _ in range(steps):
+            ac.move(step, 0, duration=0.05)
+        time.sleep(0.2); ac.release()
+
+        pkt = None
+        end = time.time() + 15
+        while time.time() < end:
+            p = tab.listen.wait(timeout=1)
+            if not p:
+                continue
+            try:
+                u = p.request.url or ''
+            except Exception:
+                continue
+            if 'phone-code' in u:
+                pkt = p; break
+    except Exception as e:
+        logger.info(f'美刻云失败：{type(e).__name__}: {e}'); pkt = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not pkt:
+        logger.info('美刻云失败：滑块后未抓到 phone-code 发码响应'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        logger.info('美刻云失败：响应体读取失败'); return None
+    logger.info(f'----美刻云{mask_phone(phone)}----：{body}')
+    if isinstance(body, dict) and body.get('code') == 200 and '发送成功' in str(body.get('msg', '')):
+        return body
+    logger.info('美刻云失败：phone-code 未返回发送成功')
+    return None
 
 
 def souyun(tab, browser, phone, dry_run=True):
