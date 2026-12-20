@@ -1025,10 +1025,17 @@ def _rm(path):
 
 def guhai(tab, browser, phone, dry_run=True):
     """78 股海网：注册页 #mobile -> 勾协议 -> 极验滑块（canvas_fullbg/canvas_bg 像素差
-    求缺口 + 拟人轨迹拖动）-> 点 #smsCodeBtn -> 接口 sendsmscodepc。
-    注：guhai 在 GitHub Actions 海外 IP 下 TCP 443 连接超时（requests 实测 ConnectTimeout），
-    云端必然失败，仅本地可跑通。"""
-    tab.get('https://www.guhai.com.cn/register.html', timeout=25)
+    求缺口 + 拟人轨迹拖动）-> 点 #smsCodeBtn「免费获取验证码」->
+    POST /front/member/sscpc -> {'msg':'发送成功'}。
+
+    2026-12-20 实测：
+    - 极验组件的加载比页面主文档慢；先等 .geetest_radar_btn 出现，否则直接
+      _geetest_slide 会误报「未找到极验雷达按钮」；
+    - 滑块成功后 geetest 的 onSuccess 会把 challenge/validate/seccode 写进
+      三个隐藏 input；必须等三个字段都非空再点发送，否则前端直接 return；
+    - 旧代码监听 sendsmscodepc 是错的，实际接口是 /front/member/sscpc。
+    """
+    tab.get('https://www.guhai.com.cn/register.html', timeout=40)
     tel = None
     for _ in range(3):
         tel = _find(tab, '#mobile', timeout=5)
@@ -1047,10 +1054,42 @@ def guhai(tab, browser, phone, dry_run=True):
         logger.info('股海 dry-run 通过'); return None
     if not btn:
         logger.info('股海失败：未找到发送按钮'); return None
+
+    # 等极验组件加载完成（页面主体到得早，gt.js/全屏验证可能晚几秒）
+    radar = None
+    for _ in range(30):
+        radar = _find(tab, 'css=.geetest_radar_btn',
+                      'css=.geetest_radar_tip_content', timeout=1)
+        if radar:
+            break
+        time.sleep(1)
+    if not radar:
+        logger.info('股海失败：等30秒仍未加载出极验验证按钮')
+        return None
+
     # 先过极验（点「点击按钮进行验证」触发 /slice/），通过后再点发送按钮
-    _geetest_slide(tab, '股海')
-    time.sleep(1)
-    return _send(tab, '股海', phone, 'sendsmscodepc', lambda: _click(btn), timeout=14)
+    if not _geetest_slide(tab, '股海'):
+        logger.info('股海失败：极验滑块未通过'); return None
+
+    # geetest onSuccess 把三个 token 写进隐藏 input，按钮 handler 会检查它们
+    tokens = []
+    for _ in range(20):
+        tokens = tab.run_js(
+            "return ['challenge','validate','seccode'].map("
+            "id=>document.getElementById(id)?(document.getElementById(id).value||''):'');")
+        if tokens and all(tokens):
+            break
+        time.sleep(0.5)
+    if not tokens or not all(tokens):
+        logger.info(f'股海失败：极验通过后隐藏 token 未写入 ({tokens})')
+        return None
+
+    body = _send(tab, '股海', phone, '/front/member/sscpc',
+                 lambda: _click(btn), timeout=14)
+    if body is not None and '发送成功' in str(body):
+        return body
+    logger.info('股海失败：sscpc 未返回发送成功')
+    return None
 
 
 def todesk(tab, browser, phone, dry_run=True):
