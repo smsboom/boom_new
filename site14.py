@@ -1109,14 +1109,72 @@ def baichuan(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('百川 dry-run 通过'); return None
 
-    STATIC = ('.js', '.css', '.png', '.jpg', '.svg', '.woff', '.ico', 'data:')
-    tab.listen.start()
-    _click(tab, btn)
-    # 等阿里云滑块弹出（最多 15s）
-    for _ in range(15):
-        if tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
+    # Actions 海外网络下阿里云验证脚本可能更慢；等 initAliyunCaptcha 就绪
+    ready = False
+    for _ in range(25):
+        try:
+            ready = bool(tab.run_js(
+                "return typeof window.initAliyunCaptcha==='function' "
+                "&& !!document.querySelector('#captcha-btn');"))
+        except Exception:
+            ready = False
+        if ready:
             break
         time.sleep(1)
+    logger.info(f'百川：阿里云验证组件 ready={ready}')
+
+    # React 受控 input：确认「获取验证码」已启用；必要时用原生 setter + input 事件推状态
+    st = None
+    for _ in range(12):
+        try:
+            st = tab.run_js(
+                "var b=document.querySelector('button.captcha-btn');"
+                "var i=document.querySelector('input.phone-input');"
+                "return {disabled:b?!!b.disabled:null,text:b?b.innerText:null,val:i?i.value:null};")
+        except Exception:
+            st = None
+        if st and st.get('disabled') is False:
+            break
+        try:
+            tab.run_js(
+                "var i=document.querySelector('input.phone-input');if(i){"
+                "var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
+                "s.call(i,arguments[0]);"
+                "i.dispatchEvent(new Event('input',{bubbles:true}));"
+                "i.dispatchEvent(new Event('change',{bubbles:true}));}", phone)
+        except Exception:
+            pass
+        time.sleep(0.5)
+    logger.info(f'百川：发送按钮状态 {st}')
+
+    STATIC = ('.js', '.css', '.png', '.jpg', '.svg', '.woff', '.ico', 'data:')
+    tab.listen.start()
+    if st and st.get('disabled'):
+        logger.info('百川：发送按钮仍 disabled，改点隐藏 #captcha-btn')
+        tab.run_js("var b=document.querySelector('#captcha-btn');if(b)b.click();")
+    else:
+        _click(tab, btn)
+    # 等阿里云滑块弹出（最多 25s）
+    slider_found = False
+    for _ in range(25):
+        if tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
+            slider_found = True
+            break
+        time.sleep(1)
+    if not slider_found:
+        try:
+            diag = tab.run_js("""
+var b=document.querySelector('button.captcha-btn');
+return {disabled:b?!!b.disabled:null,text:b?b.innerText:null,
+  init:typeof window.initAliyunCaptcha, phone:(document.querySelector('input.phone-input')||{}).value,
+  mask:!!document.getElementById('aliyunCaptcha-mask'),
+  popup:!!document.getElementById('aliyunCaptcha-window-popup'),
+  slider:!!document.getElementById('aliyunCaptcha-sliding-slider'),
+  body:document.body.innerText.slice(-200)};
+""")
+            logger.info(f'百川：滑块未弹出诊断 {diag}')
+        except Exception as ex:
+            logger.info(f'百川：滑块未弹出诊断失败 {type(ex).__name__}: {ex}')
 
     # 过滑块（校准方案，移植自 site04 aihaoji——阿里云拼图块起步几乎不动，
     # 鼠标位移与拼图位移非线性映射，朴素 1:1 拖动块落不进缺口，服务端判 503）
