@@ -632,11 +632,20 @@ def baichuan(tab, browser, phone, dry_run=True):
                     time.sleep(1)
             except Exception:
                 pass
+        # 实测渲染宽度传入 display_w（默认 300 可能与实际不符，拖动距离换算偏差服务端判废）
+        disp_w = 300
+        try:
+            disp_w = tab.run_js(
+                "var e=document.querySelector('#aliyunCaptcha-img');"
+                "return e?Math.round(e.getBoundingClientRect().width):300") or 300
+        except Exception:
+            pass
+        logger.info(f'百川：阿里云背景图渲染宽度 {disp_w}px')
         ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img',
                           handle_sel='#aliyunCaptcha-sliding-slider',
                           captcha_sel='#aliyunCaptcha-window-popup',
                           success_text=('验证成功',), btn_text='获取验证码',
-                          bias=0)
+                          display_w=disp_w, bias=0)
         if ok:
             break
         logger.info(f'百川第{round_no}轮：滑块未通过，重开重试')
@@ -645,18 +654,10 @@ def baichuan(tab, browser, phone, dry_run=True):
         logger.info('百川失败：滑块未通过')
         tab.listen.stop()
         return None
-    logger.info('百川滑块通过，手动点发送触发发码')
-    # 站点 JS 在云端不一定自动发码，滑块通过后手动点发送按钮
-    try:
-        btn2 = _find(tab, 'css=button.captcha-btn', timeout=5)
-        if btn2:
-            _click(tab, btn2)
-    except Exception:
-        pass
-    logger.info('百川滑块通过，等发码响应')
-    # 滑块通过后服务端自动发码，等 /send 响应
+    logger.info('百川滑块通过，站点自动发码（探查证实：滑块后 cloudauth verify -> /api/sms/send）')
+    # 滑块通过后服务端自动发码，等 /send 响应（不再手动点发送，避免二次触发 captcha）
     body = None
-    deadline = time.time() + 12
+    deadline = time.time() + 15
     while time.time() < deadline:
         try:
             pkt = tab.listen.wait(timeout=2)
