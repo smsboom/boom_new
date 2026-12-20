@@ -299,7 +299,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 83.3%（5/6） |
 | 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
 | 134 | xmind | xmind.cn | ✅ 阿里云点击复选框（run_js rect 修复），本地实测发码成功 | 33.3%（2/6） | 20.0%（1/5） |
-| 135 | yunjibang | 云机帮 | ✅ anji-plus 拼图滑块（captcha.solve_slider），Actions 实测 code:0 | 28.6%（2/7） |
+| 135 | yunjibang | 云机帮 | ✅ anji-plus 拼图滑块（captcha.solve_slider），Actions 实测 code:0 | 37.5%（3/8） |
 | 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（5/5） |
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 83.3%（5/6） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 28.6%（2/7） |
