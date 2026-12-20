@@ -459,6 +459,8 @@ def _yd_solve_aliyun(tab):
         return False
     # 先验：阿里云鼠标位移 m 与拼图位移 p 近似 p ≈ 0.003863 * m²（300px 宽实测）
     m_est = max(8.0, min(268.0, (want / 0.003863) ** 0.5))
+    logger.info(f'移动云盘拖动：gap={gap} px0={px0} score={score:.0f} '
+                f'want={want:.1f} m_est={m_est:.1f}')
     handle = tab.ele('#aliyunCaptcha-sliding-slider', timeout=4)
     if not handle:
         logger.info('移动云盘：未找到阿里云滑块'); return False
@@ -480,6 +482,7 @@ def _yd_solve_aliyun(tab):
                 return 0.0
 
         p_now = rel_x()
+        logger.info(f'移动云盘第一次拖动后 p={p_now:.1f} resid={target - p_now:.1f}')
         total_m = m_est
         for _ in range(2):
             resid = target - p_now
@@ -494,22 +497,26 @@ def _yd_solve_aliyun(tab):
             total_m += extra
             time.sleep(0.6)
             p_now = rel_x()
+            logger.info(f'移动云盘补拖 {extra:.1f} 后 p={p_now:.1f} resid={target - p_now:.1f}')
         ac.release()
     except Exception as ex:
         logger.info(f'移动云盘滑块拖动异常：{type(ex).__name__}: {ex}')
         try: ac.release()
         except Exception: pass
         return False
-    time.sleep(1.5)
+    time.sleep(2.0)
     try:
         passed = bool(tab.run_js(
             "var p=document.getElementById('aliyunCaptcha-window-popup');"
             "return !p || getComputedStyle(p).display==='none' "
             "|| (p.className||'').indexOf('hidden')>=0;"))
+        pop_txt = tab.run_js(
+            "var p=document.getElementById('aliyunCaptcha-window-popup');"
+            "return p?((p.className||'')+'|'+(p.innerText||'').slice(-120)):null;")
     except Exception:
         passed = False
-    logger.info(f'移动云盘阿里云滑块：gap={gap} px0={px0} score={score:.0f} '
-                f'want={want:.1f} passed={passed}')
+        pop_txt = None
+    logger.info(f'移动云盘阿里云滑块：passed={passed} popup={pop_txt}')
     return passed
 
 
@@ -538,56 +545,73 @@ def ydyp(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('移动云盘 dry-run 通过'); return None
 
-    tab.listen.start(targets='getSmsCode')
-    try:
-        tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1.5)
-        confirm = tab.ele('text=勾选并获取验证码', timeout=5)
-        if confirm:
-            confirm.click()
+    for attempt in range(1, 4):
+        if attempt > 1:
+            logger.info(f'移动云盘第{attempt}次尝试：重新加载页面')
+            tab.get('https://yun.139.com/w/#/', timeout=40)
+            time.sleep(6)
+        tel = tab.ele('css=input.code-phone-input', timeout=8)
+        if not tel:
+            logger.info(f'移动云盘第{attempt}次：未找到手机号输入框'); continue
+        tel.input(phone, clear=True); time.sleep(0.5)
+        if tel.value != phone:
+            tel.input(phone, clear=True); time.sleep(0.4)
+        if tel.value != phone:
+            logger.info(f'移动云盘第{attempt}次：手机号输入未生效'); continue
 
-        # 第一次 getSmsCode 是滑块前的「需图形验证」，先消费掉
-        first = None
-        end = time.time() + 12
-        while time.time() < end:
-            pkt = tab.listen.wait(timeout=1)
-            if pkt and 'getSmsCode' in (pkt.request.url or ''):
-                try: first = pkt.response.body
-                except Exception: first = None
-                break
-        logger.info(f'移动云盘首次 getSmsCode 响应已到：{str(first)[:120]}')
+        tab.listen.start(targets='getSmsCode')
+        try:
+            tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1.5)
+            confirm = tab.ele('text=勾选并获取验证码', timeout=5)
+            if confirm:
+                confirm.click()
 
-        for _ in range(20):
-            if tab.ele('#aliyunCaptcha-img', timeout=1):
-                break
-            time.sleep(0.5)
-        if not tab.ele('#aliyunCaptcha-img', timeout=2):
-            logger.info('移动云盘失败：阿里云滑块未弹出'); return None
+            # 第一次 getSmsCode 是滑块前的「需图形验证」，先消费掉
+            first = None
+            end = time.time() + 12
+            while time.time() < end:
+                pkt = tab.listen.wait(timeout=1)
+                if pkt and 'getSmsCode' in (pkt.request.url or ''):
+                    try: first = pkt.response.body
+                    except Exception: first = None
+                    break
+            logger.info(f'移动云盘第{attempt}次首次响应：{str(first)[:120]}')
 
-        if not _yd_solve_aliyun(tab):
-            logger.info('移动云盘失败：阿里云滑块未通过'); return None
+            for _ in range(20):
+                if tab.ele('#aliyunCaptcha-img', timeout=1):
+                    break
+                time.sleep(0.5)
+            if not tab.ele('#aliyunCaptcha-img', timeout=2):
+                logger.info(f'移动云盘第{attempt}次：阿里云滑块未弹出'); continue
 
-        # 滑块通过后站点自动第二次 POST getSmsCode，这次才是发码响应
-        body = None
-        end = time.time() + 15
-        while time.time() < end:
-            pkt = tab.listen.wait(timeout=1)
-            if not pkt:
-                continue
-            if 'getSmsCode' not in (pkt.request.url or ''):
-                continue
-            try:
-                body = pkt.response.body
-            except Exception:
-                continue
-            if body is not None:
-                break
-        if body is None:
-            logger.info('移动云盘失败：滑块通过但未抓到第二次 getSmsCode'); return None
-        logger.info(f'----移动云盘{mask_phone(phone)}----：{str(body)[:300]}')
-        return body
-    finally:
-        try: tab.listen.stop()
-        except Exception: pass
+            if not _yd_solve_aliyun(tab):
+                logger.info(f'移动云盘第{attempt}次：阿里云滑块未通过'); continue
+
+            # 滑块通过后站点自动第二次 POST getSmsCode，这次才是发码响应
+            body = None
+            end = time.time() + 15
+            while time.time() < end:
+                pkt = tab.listen.wait(timeout=1)
+                if not pkt:
+                    continue
+                if 'getSmsCode' not in (pkt.request.url or ''):
+                    continue
+                try:
+                    body = pkt.response.body
+                except Exception:
+                    continue
+                if body is not None:
+                    break
+            if body is None:
+                logger.info(f'移动云盘第{attempt}次：滑块通过但未抓到第二次 getSmsCode'); continue
+            logger.info(f'----移动云盘{mask_phone(phone)}----：{str(body)[:300]}')
+            return body
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        time.sleep(1.5)
+    logger.info('移动云盘失败：3 次均未拿到发码响应')
+    return None
 
 
 def yiche(tab, browser, phone, dry_run=True):
