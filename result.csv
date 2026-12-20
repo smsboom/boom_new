@@ -1139,3 +1139,4 @@
 2026-12-20 18:09:03,****2344,ltyp,❌ 失败,10.95,"{'meta': {'code': '6008', 'message': '验证码发送过于频繁，稍后再获取'}, 'result': None}"
 2026-12-20 18:27:02,****4544,zhubajie,✅ 成功,30.23,"{'data': True, 'description': 'success', 'code': '0', 'success': True, 'sid': None}"
 2026-12-20 18:56:09,****4544,baichuan,❌ 失败,196.79,未拿到响应或站点返回失败
+2026-12-20 19:04:30,****4544,baichuan,✅ 成功,53.83,"{'message': 'ok', 'code': 200, 'data': {'result': True}}"
