@@ -583,6 +583,182 @@ return {bg:bg.src, pc:pc.src, bodyW: body?Math.round(body.getBoundingClientRect(
     return True
 
 
+def _baichuan_slider(tab, phone):
+    """百川阿里云滑块：CCORR 缺口检测 + 分段校准拖动（site04 同款方案）。
+
+    一次拖动鼠标位移和拼图位移不是 1:1，直接拖会差几 px 被站点级校验拒。
+    方案：按住后每 35px 拖一小段、停 0.45s 读拼图实际 x，建立「鼠标位移->拼图位移」
+    映射；接近目标后按局部斜率把残差压到 3px 内再松手。release() 不带参数。
+    """
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return False
+
+    def js_rect(sel):
+        """按选择器查 rect（传元素参数会拿到失效引用返回全 0）。"""
+        r = tab.run_js('const e=document.querySelector(\'' + sel + '\');'
+                       'if(!e) return null;'
+                       'const r=e.getBoundingClientRect();'
+                       'return [r.x, r.y, r.width, r.height];')
+        return [float(v) for v in r] if r else None
+
+    def rel_x():
+        return js_rect('#aliyunCaptcha-puzzle')[0] - js_rect('#aliyunCaptcha-img')[0]
+
+    def glide(dist):
+        sign = 1.0 if dist >= 0 else -1.0
+        for dx, dy, dur in gen_trajectory(abs(dist)):
+            tab.actions.move(offset_x=sign * dx, offset_y=dy, duration=dur)
+
+    bg = piece = btn = None
+    for _ in range(4):
+        try:
+            bg = tab.ele('#aliyunCaptcha-img', timeout=5)
+            piece = tab.ele('#aliyunCaptcha-puzzle', timeout=5)
+            btn = tab.ele('#aliyunCaptcha-sliding-slider', timeout=5)
+            # rect 有效性校验：元素引用可能失效（rect 全 0），退化就重找
+            r = js_rect('#aliyunCaptcha-img')
+            if r and r[2] > 50 and r[3] > 50:
+                break
+        except Exception:
+            pass
+        bg = piece = btn = None
+        time.sleep(1.2)
+    if not (bg and piece and btn):
+        logger.info('百川滑块：元素没找全')
+        return False
+
+    # 缺口定位（CCORR alpha 掩码）
+    try:
+        bg_img = decode_img(bg.attr('src') or '')
+        pc_img = decode_img(piece.attr('src') or '')
+    except Exception:
+        return False
+    if bg_img is None or pc_img is None or pc_img.ndim < 3 or pc_img.shape[2] < 4:
+        return False
+    alpha = pc_img[:, :, 3]
+    ys, xs = np.where(alpha > 128)
+    if not len(xs):
+        return False
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())
+    logger.info(f'百川滑块：piece shape={pc_img.shape} alpha bbox x[{x0},{x1}] y[{y0},{y1}]')
+    tpl = pc_img[y0:y1 + 1, x0:x1 + 1, :3]
+    mask = (alpha[y0:y1 + 1, x0:x1 + 1] > 128).astype(np.uint8) * 255
+    bg3 = cv2.cvtColor(bg_img, cv2.COLOR_BGRA2BGR) if bg_img.shape[2] == 4 else bg_img
+    try:
+        res = cv2.matchTemplate(bg3, tpl, cv2.TM_CCORR_NORMED, mask=mask)
+        _, score, _, loc = cv2.minMaxLoc(res)
+    except Exception:
+        return False
+    logger.info(f'百川滑块：CCORR best native={loc[0]} score={score:.2f}')
+    if score < 0.6:
+        logger.info('百川滑块：置信度不足，判失败')
+        return False
+
+    natural_w = float(bg_img.shape[1])
+    # 弹窗动画未结束时元素坐标是瞬态，等 settle 后读两次取一致值
+    time.sleep(1.2)
+    bg_r, pc_r, btn_r = js_rect('#aliyunCaptcha-img'), js_rect('#aliyunCaptcha-puzzle'), js_rect('#aliyunCaptcha-sliding-slider')
+    scale = bg_r[2] / natural_w if natural_w else 1.0
+    # 拼图块在拼图条内的显示偏移（拼图条可能有自己的缩放：宽 sprite 显示在窄元素里）
+    piece_scale = pc_r[2] / float(pc_img.shape[1]) if pc_img.shape[1] else 1.0
+    target_rel = loc[0] * scale
+    piece_start = (pc_r[0] - bg_r[0]) + x0 * piece_scale
+    want_move = target_rel - piece_start
+    # 守卫：缺口必须在拼图起始位右侧至少 30px，否则坐标读取异常或检测假阳性
+    if want_move < 30:
+        time.sleep(1.5)
+        bg_r2, pc_r2 = js_rect('#aliyunCaptcha-img'), js_rect('#aliyunCaptcha-puzzle')
+        piece_start2 = (pc_r2[0] - bg_r2[0]) + x0 * piece_scale
+        want_move2 = target_rel - piece_start2
+        if abs(want_move2 - want_move) < 1.0:
+            logger.info(f'百川滑块：检测异常 want_move={want_move:.1f}（缺口不在右侧），判失败')
+            return False
+        want_move = want_move2
+        piece_start = piece_start2
+        logger.info(f'百川滑块：坐标重读修正 want_move={want_move:.1f}')
+    logger.info(f'百川滑块：缺口 native={loc[0]} score={score:.2f} '
+                f'want_move={want_move:.1f}')
+
+    # 按下
+    ac = tab.actions
+    for _ in range(3):
+        try:
+            ac.move_to(btn)
+            time.sleep(random.uniform(0.25, 0.45))
+            ac.hold(btn)
+            time.sleep(random.uniform(0.12, 0.25))
+            break
+        except Exception:
+            time.sleep(0.8)
+            btn = tab.ele('#aliyunCaptcha-sliding-slider', timeout=3)
+            if not btn:
+                return False
+
+    # 分段拖：35px 一段，读拼图位置建映射，接近目标后修正残差
+    calib = []
+    moved = 0.0
+    p_now = piece_start
+    while moved < want_move + 40:
+        chunk = 35.0
+        glide(chunk)
+        moved += chunk
+        time.sleep(0.45)
+        p_now = rel_x()
+        calib.append((moved, p_now - piece_start))
+        if p_now >= target_rel - 5.0:
+            break
+        if len(calib) >= 2 and (p_now - piece_start) - calib[-2][1] < 1.5 and moved > 60:
+            break
+
+    # 修正残差到 3px 内
+    for _ in range(3):
+        resid = target_rel - p_now
+        if abs(resid) <= 3.0:
+            break
+        slope = 1.3
+        pts = [(m, p) for m, p in calib if p > 0]
+        if len(pts) >= 2:
+            (m1, p1), (m2, p2) = pts[-2], pts[-1]
+            if m2 > m1 + 2 and p2 > p1 + 1:
+                s = (p2 - p1) / (m2 - m1)
+                if 0.15 <= s <= 3.0:
+                    slope = s
+        extra = max(-60.0, min(60.0, resid / slope))
+        if abs(extra) < 1.5:
+            break
+        glide(extra)
+        moved += extra
+        time.sleep(0.65)
+        p_now = rel_x()
+        calib.append((moved, p_now - piece_start))
+
+    time.sleep(random.uniform(0.2, 0.4))
+    logger.info(f'百川滑块：松手前拼图偏移={p_now - piece_start:.1f} '
+                f'目标={want_move:.1f} 残差={target_rel - p_now:.1f}')
+    try:
+        ac.release()   # 不带参数！带元素会先 move_to 回来，滑块弹回起点
+    except Exception:
+        pass
+    time.sleep(random.uniform(2.5, 3.5))
+
+    # 判定通过：弹窗 hidden 或消失
+    try:
+        pop = tab.ele('#aliyunCaptcha-window-popup', timeout=2)
+        if pop is None:
+            return True
+        cls = (pop.attr('class') or '')
+        if 'hidden' in cls.lower():
+            return True
+        if pop.states.is_displayed is False:
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def baichuan(tab, browser, phone, dry_run=True):
     """139 百川：点登录 -> 填手机号 -> 点获取验证码弹阿里云滑块 ->
     过滑块后站点自动发码 -> /send。
