@@ -283,28 +283,127 @@ def paikev(tab, browser, phone, dry_run=True):
 
 
 def ppt001(tab, browser, phone, dry_run=True):
-    """56 灵感严选：首页登录浮层的按钮在无头浏览器里 rect 全 0（不可见），
-    必须用 JS click 触发弹窗；再点「验证码登录」，弹窗里手机号框有 3 个重复，
-    取第一个可见的。占位符是「请输入手机号码」（多了"号"字）。"""
-    tab.get('https://www.001ppt.com/', timeout=25)
-    time.sleep(3)
-    # JS 强制点击登录按钮（元素在浮层里 rect=0，物理点击无效）
-    tab.run_js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='登录');if(b)b.click()")
-    time.sleep(2)
-    tab.run_js("const b=[...document.querySelectorAll('*')].find(x=>x.textContent.trim()==='验证码登录'&&x.children.length===0);if(b)b.click()")
-    time.sleep(1)
-    tel = _find(tab, 'css=input[placeholder="请输入手机号码"]', timeout=4)
+    """56 灵感严选：https://www.001ppt.com/
+    右上角「快速登录」-> 弹窗右上角小电脑图标（img login-badge-pc.png，
+    .login-box-header-icon.absolute）-> 验证码登录表单 -> 手机号 ->
+    勾选可见协议 -> 点 .verify-code-btn「获取验证码」。
+
+    2026-12-20 实测：
+    - 默认窄视口是移动布局，需用 CDP 设为 1440x1000 才会出现右上角入口；
+    - 弹窗里手机号输入框有 3 个重复，必须取 rect 宽度 > 0 的那个；
+    - 发码先 GET .../sendValidateCode/nonce，再 GET .../sendValidateCode?
+      isRegister=true&mobile=...&nonce=...&signature=...；
+      必须等待带 mobile= 的第二个包，nonce 包也是 {'code':1,'msg':'操作成功'}；
+    - 页面提示「发送成功」并进入 58s 倒计时。
+    """
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://www.001ppt.com/', timeout=40)
+    time.sleep(5)
+
+    clicked = False
+    try:
+        clicked = bool(tab.run_js(
+            "var es=[...document.querySelectorAll('*')].filter(e=>{"
+            "var r=e.getBoundingClientRect();return r.width>0&&r.height>0"
+            "&&(e.innerText||'').trim()==='快速登录';});"
+            "if(es.length){es[0].click();return true}return false;"))
+    except Exception:
+        clicked = False
+    if not clicked:
+        logger.info('灵感严选失败：未找到快速登录入口'); return None
+    time.sleep(2.5)
+
+    try:
+        pc_clicked = bool(tab.run_js(
+            "var e=document.querySelector('.login-box-header-icon.absolute')"
+            "||document.querySelector('.login-box-header-icon');"
+            "if(e){e.click();return true}return false;"))
+    except Exception:
+        pc_clicked = False
+    if not pc_clicked:
+        logger.info('灵感严选失败：未找到弹窗右上角小电脑切换图标'); return None
+    time.sleep(1.5)
+
+    tel = None
+    for e in tab.eles('css=input[placeholder="请输入手机号码"]'):
+        try:
+            if e.rect.size[0] > 0:
+                tel = e; break
+        except Exception:
+            pass
     if not tel:
-        logger.info('灵感严选失败：弹窗未找到手机号输入框'); return None
-    tel.input(phone)
+        logger.info('灵感严选失败：弹窗未找到可见手机号输入框'); return None
+    tel.input(phone); time.sleep(0.5)
+    if (tel.value or '') != phone:
+        logger.info('灵感严选失败：手机号输入未生效'); return None
+
+    checked = False
+    try:
+        for _ in range(3):
+            checked = bool(tab.run_js(
+                "var lbs=[...document.querySelectorAll('.el-checkbox')].filter(e=>{"
+                "var r=e.getBoundingClientRect();return r.width>0&&r.height>0;});"
+                "if(!lbs.length)return false;var c=lbs[0].querySelector('input[type=checkbox]');"
+                "if(c&&!c.checked)lbs[0].click();"
+                "return !!(c&&c.checked);"))
+            if checked:
+                break
+            time.sleep(0.4)
+    except Exception:
+        checked = False
+    if not checked:
+        logger.info('灵感严选失败：可见协议复选框勾选未生效'); return None
+
     if dry_run:
         logger.info('灵感严选 dry-run 通过'); return None
-    chk = tab.ele('css=.el-checkbox__original', timeout=2)
-    if chk:
-        try: chk.click(by_js=True)
+
+    btn = None
+    for e in tab.eles('css=.verify-code-btn'):
+        try:
+            if e.rect.size[0] > 0:
+                btn = e; break
+        except Exception:
+            pass
+    if not btn:
+        logger.info('灵感严选失败：未找到获取验证码按钮'); return None
+
+    tab.listen.start(targets='sendValidateCode')
+    try:
+        _click(btn)
+        pkt = None
+        end = time.time() + 15
+        while time.time() < end:
+            p = tab.listen.wait(timeout=1)
+            if not p:
+                continue
+            try:
+                u = p.request.url or ''
+            except Exception:
+                continue
+            # 跳过 /sendValidateCode/nonce，只认真正带 mobile= 的发码请求
+            if 'sendValidateCode' in u and 'mobile=' in u and 'nonce' not in u.split('?')[0].split('/')[-1]:
+                pkt = p
+                break
+    except Exception as e:
+        logger.info(f'灵感严选失败：{type(e).__name__}: {e}'); pkt = None
+    finally:
+        try: tab.listen.stop()
         except Exception: pass
-    return _send(tab, '灵感严选', phone, 'sendValidateCode',
-                 lambda: _click(_find(tab, 'text=获取验证码', timeout=4)), timeout=12)
+    if not pkt:
+        logger.info('灵感严选失败：未抓到实际发码请求'); return None
+    try:
+        body = pkt.response.body
+    except Exception:
+        logger.info('灵感严选失败：响应体读取失败'); return None
+    logger.info(f'----灵感严选{mask_phone(phone)}----：{body}')
+    if isinstance(body, dict) and body.get('code') == 1 and body.get('msg') == '操作成功':
+        return body
+    logger.info('灵感严选失败：接口未返回操作成功')
+    return None
 
 
 def pdfjm(tab, browser, phone, dry_run=True):
