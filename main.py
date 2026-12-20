@@ -22,6 +22,7 @@ from site14 import (aiwengke, kimi, ppword, xmind, yunjibang,
                     jieqinwang, taoxinyun, zhubajie, baichuan, qingting)
 from site15 import (businessai, luca, minimax, ms, maopaoya,
                     shangliao, mijiazhi, tongyi, zaomeng, feishu)
+from site16 import mathtool
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site15
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
@@ -38,7 +39,8 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          ccf, ysw, yunshu, tjbb, ydl, bacaoo, bce, ziyi, yunda, fila,
          wutong58, bookschina, yougou, pinduoduo, kongfz, jiuwo, ahm, xcar, hua, meifeiyi,
          aiwengke, kimi, ppword, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
-         businessai, luca, minimax, ms, maopaoya, shangliao, mijiazhi, tongyi, zaomeng, feishu]
+         businessai, luca, minimax, ms, maopaoya, shangliao, mijiazhi, tongyi, zaomeng, feishu,
+         mathtool]
 
 
 def select_tasks(scope):
