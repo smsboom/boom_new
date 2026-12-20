@@ -304,7 +304,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 83.3%（5/6） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 37.5%（3/8） |
 | 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 11.1%（2/18） |
-| 140 | qingting | 蜻蜓 | ✅ 登录弹窗左上角电脑图标→注册 tab→填表单发码（errorno:0），Actions 实测成功 | 16.7%（1/6） |
+| 140 | qingting | 蜻蜓 | ✅ 登录弹窗左上角电脑图标→注册 tab→填表单发码（errorno:0），Actions 实测成功 | 28.6%（2/7） |
 
 ### `site15.py`（141-150）
 
@@ -318,7 +318,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/5） |
 | 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
-| 149 | zaomeng | 造梦次元 | ✅ dreama.fun/mine 登录→range 拼图滑块（value=gap_x-piece_x0），Actions 实测 code:0 | 14.3%（1/7） |
+| 149 | zaomeng | 造梦次元 | ✅ dreama.fun/mine 登录→range 拼图滑块（value=gap_x-piece_x0），Actions 实测 code:0 | 25.0%（2/8） |
 | 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
 | 151 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 100.0%（2/2） |
 
