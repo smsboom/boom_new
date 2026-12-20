@@ -96,6 +96,55 @@ def _ocr(raw, ranges=0):
         return ''
 
 
+def _fanli_ocr(raw):
+    """返利网 4 位英文/数字验证码：ddddocr 原图 + 2/3/4 倍放大，
+    默认字符集与 ranges=6 各跑一遍，按多数票取 4 位结果。
+    2 倍结果参与平票裁决（实测 mFc3/m5c3、A3Eb/A3EB 这类歧义时更稳）。"""
+    if not raw or not ddddocr:
+        return ''
+    try:
+        import cv2
+        import numpy as np
+        from collections import Counter
+    except Exception:
+        return ''
+    im = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED)
+    if im is None:
+        return ''
+    variants = []
+    for scale in (1, 2, 3, 4):
+        arr = im if scale == 1 else cv2.resize(
+            im, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        ok, buf = cv2.imencode('.png', arr)
+        if ok:
+            variants.append((scale, buf.tobytes()))
+    votes = Counter()
+    x2 = Counter()
+    for ranges in (0, 6):
+        try:
+            o = ddddocr.DdddOcr(show_ad=False)
+            if ranges:
+                o.set_ranges(ranges)
+        except Exception:
+            continue
+        for scale, buf in variants:
+            try:
+                s = ''.join(ch for ch in str(o.classification(buf)) if ch.isalnum())
+            except Exception:
+                continue
+            if len(s) == 4:
+                votes[s] += 1
+                if scale == 2:
+                    x2[s] += 1
+    if not votes:
+        return ''
+    top = max(votes.values())
+    cands = [s for s, v in votes.items() if v == top]
+    if len(cands) > 1:
+        cands.sort(key=lambda s: (-x2[s], -votes[s]))
+    return cands[0]
+
+
 def _img_bytes(tab, img_el):
     """取验证码图片 bytes：优先页面内 fetch src 转 base64（对隐藏元素有效），
     失败再退回元素截图。"""
@@ -275,25 +324,89 @@ def gapc(tab, browser, phone, dry_run=True):
 
 
 def fanli(tab, browser, phone, dry_run=True):
-    """73 返利网：注册页 #J_reg_tel_number -> 图形验证码 -> #J_reg_img_code
-    -> #J_reg_get_ver 获取校验码，JSONP `({...})` 里 status:1 成功。"""
-    tab.get('https://passport.fanli.com/reg?action=yes&go_url=https%3A%2F%2Fwww.fanli.com', timeout=25)
-    time.sleep(2)
-    tel = _find(tab, '#J_reg_tel_number', timeout=5)
+    """73 返利网：注册页 #J_reg_tel_number -> 4 位英文/数字图形验证码
+    -> #J_reg_img_code -> #J_reg_get_ver 获取校验码。
+
+    2026-12-20 实测：
+    - 图形验证码用 ddddocr 原图 + 2/3/4 倍放大、默认/ranges=6 多票裁决；
+      原图偶尔把 F/5 认错，单纯 ranges=6 不够稳；
+    - 点一次「获取校验码」偶尔不发包，等 3 秒再点一次即可（不刷新验证码）；
+    - 错误响应是 JSONP `{"info":"验证码错误","data":"verify","status":20006}`，
+      此时站点会自动换图，必须重新抓图识别；
+    - 真正成功是 JSONP 里的 `"status":1`，才返回给 judge_success。
+    """
+    tab.get('https://passport.fanli.com/reg?action=yes&go_url=https%3A%2F%2Fwww.fanli.com',
+            timeout=40)
+    time.sleep(4)
+    tel = _find(tab, '#J_reg_tel_number', timeout=6)
     if not tel:
         logger.info('返利网失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    img = _find(tab, 'css=#J_reg_img_box img', timeout=4)
-    cap = _find(tab, '#J_reg_img_code', timeout=4)
-    btn = _find(tab, '#J_reg_get_ver', timeout=4)
-    if not (img and cap and btn):
-        logger.info('返利网失败：未找到验证码/发送按钮'); return None
+    tel.input(phone); time.sleep(0.3)
+    if (tel.value or '') != phone:
+        tel.input(phone); time.sleep(0.3)
+    if (tel.value or '') != phone:
+        logger.info('返利网失败：手机号输入未生效'); return None
     if dry_run:
         logger.info('返利网 dry-run 通过'); return None
-    # 严格判定：JSONP 里 status:1 才是发码成功，status:20006 是验证码错误（不能算成功）
-    return _solve_char(tab, img, cap, btn, '返利网', phone, 'passport.fanli.com',
-                       ranges=6, timeout=20, attempts=5,
-                       ok=lambda b: '"status":1' in str(b).replace(' ', '') or '"info":"succes' in str(b))
+
+    for attempt in range(1, 9):
+        img = _find(tab, 'css=#J_reg_img_box img', timeout=4)
+        cap = _find(tab, '#J_reg_img_code', timeout=4)
+        btn = _find(tab, '#J_reg_get_ver', timeout=4)
+        if not (img and cap and btn):
+            logger.info('返利网失败：未找到验证码/发送按钮'); return None
+        if attempt > 1:
+            _refresh_cap(img)
+            time.sleep(0.5)
+            img = _find(tab, 'css=#J_reg_img_box img', timeout=4)
+            cap = _find(tab, '#J_reg_img_code', timeout=4)
+            btn = _find(tab, '#J_reg_get_ver', timeout=4)
+            if not (img and cap and btn):
+                continue
+
+        raw = _img_bytes(tab, img)
+        code = _fanli_ocr(raw)
+        logger.info(f'返利网第{attempt}次 OCR={code!r}')
+        if not code:
+            continue
+        try:
+            cap.clear()
+        except Exception:
+            pass
+        cap.input(code); time.sleep(0.3)
+
+        tab.listen.start(targets='ajaxMobileFastReg')
+        try:
+            _click(btn)
+            pkt = tab.listen.wait(timeout=3)
+            if not pkt:
+                # 用户实测：第一次点击有时不发包，等 3 秒再点一次
+                logger.info('返利网：第一次点击未发包，等3秒再点一次')
+                _click(btn)
+                pkt = tab.listen.wait(timeout=8)
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        if not pkt:
+            logger.info(f'返利网第{attempt}次：两次点击均未抓到响应')
+            continue
+        try:
+            body = pkt.response.body
+        except Exception:
+            body = None
+        if isinstance(body, bytes):
+            body = body.decode('utf-8', 'replace')
+        logger.info(f'----返利网{mask_phone(phone)}----：{str(body)[:300]}')
+        m = re.search(r'"status"\s*:\s*(\d+)', str(body))
+        status = int(m.group(1)) if m else None
+        if status == 1:
+            return body
+        if status == 20006:
+            logger.info('返利网：图形验证码错误，刷新重试')
+            continue
+        logger.info(f'返利网：返回异常 status={status}')
+    logger.info('返利网失败：多次图形验证码未通过')
+    return None
 
 
 def lifevc(tab, browser, phone, dry_run=True):
