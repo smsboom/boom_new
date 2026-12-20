@@ -278,7 +278,8 @@ def solve_slider(tab, *, bg_sel, handle_sel, captcha_sel,
         handle = _find_handle(tab, handle_sel)
         if not handle:
             return False
-        _do_drag(tab, handle, distance)
+        if not _do_drag(tab, handle, distance, handle_sel=handle_sel):
+            return False
         _save_debug(tab, f'att{attempt}_after')
         if _passed(tab, captcha_sel, success_text, btn_text):
             return True
