@@ -176,7 +176,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 53 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 50.0%（3/6） |
 | 54 | eventwang | 活动汪 | ✅ 右上角登录→手机短信登录→阿里云滑块→`POST /User/getRegistMobileVerify` | 66.7%（4/6） |
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/3） |
-| 56 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 0.0%（0/3） |
+| 56 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 25.0%（1/4） |
 | 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 100.0%（3/3） |
 | 58 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 0.0%（0/3） |
 | 59 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（3/3） |
