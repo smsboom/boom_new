@@ -463,26 +463,133 @@ def tongyi(tab, browser, phone, dry_run=True):
 
 
 def zaomeng(tab, browser, phone, dry_run=True):
-    """149 造梦次元：登录/注册 -> 手机号登录 tab -> /sms?phone。"""
-    url = 'https://ciyuan.ideaflow.pro/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录/注册')
+    """149 造梦次元：dreama.fun/mine -> 登录造梦次元 -> 手机号 -> 获取验证码 -> 拼图滑块。
+
+    2026-12-20 实测：
+    - 入口 https://dreama.fun/mine，点「登录造梦次元」打开登录弹窗；
+    - 手机号 #dreama-login-phone；发送按钮 .dreama-login__code-control button；
+    - 首次 POST /cutebox/phone/smsV3 返回 code=390「需图形验证」，
+      出现 .risk-challenge：背景 img.risk-challenge__background（310x155）、
+      拼图条 img.risk-challenge__piece（47x155）；
+    - 滑块是原生 input[type=range] min=0 max=274，value 单位是原图像素；
+      目标 value = detect_gap 的 gap_x - piece_x0；
+    - 用原生 setter 写 value 并派发 input/change/pointerup，组件会自动验证并
+      重发 /smsV3；响应 {'code': 0, 'msg': 'success'} 即发码成功。
+    """
+    try:
+        from captcha import decode_img, detect_gap
+    except Exception:
+        decode_img = detect_gap = None
+    url = 'https://dreama.fun/mine'
+    tab.get(url, timeout=40)
+    time.sleep(5)
+    entry = _find(tab, 'text=登录造梦次元', timeout=8)
     if entry:
         _click(tab, entry)
-        time.sleep(1)
-    phone_tab = _find(tab, 'text=手机号登录')
-    if phone_tab:
-        _click(tab, phone_tab)
-        time.sleep(1)
-    tel = _find(tab, 'css=body > div.login > div > div:nth-child(3) > input')
-    btn = _find(tab, 'css=body > div.login > div > div:nth-child(3) > button')
+        time.sleep(2)
+    tel = _find(tab, 'css=#dreama-login-phone', timeout=8)
+    btn = _find(tab, 'css=.dreama-login__code-control button', timeout=6)
     if not (tel and btn):
         logger.info('造梦次元失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
+    time.sleep(0.3)
+    try:
+        tab.run_js("var c=document.querySelector('.dreama-login input[type=checkbox]');"
+                   "if(c&&!c.checked)c.click();")
+    except Exception:
+        pass
     if dry_run:
         logger.info('造梦次元 dry-run 通过'); return None
-    return _capture(tab, '/sms?phone', lambda: _click(tab, btn), '造梦次元', phone)
+
+    tab.listen.start(targets=['smsV3', 'captcha/get'])
+    try:
+        _click(tab, btn)
+        for attempt in range(1, 4):
+            # 等滑块出现
+            range_el = None
+            end = time.time() + 15
+            while time.time() < end:
+                range_el = _find(tab, 'css=.risk-challenge__slider input[type=range]',
+                                 timeout=1)
+                if range_el:
+                    break
+                time.sleep(0.3)
+            if not range_el:
+                logger.info(f'造梦次元第{attempt}次：滑块未出现'); break
+
+            meta = tab.run_js(
+                "var q=s=>document.querySelector(s);"
+                "var bg=q('.risk-challenge__background'),pc=q('.risk-challenge__piece'),"
+                "r=q('.risk-challenge__slider input[type=range]');"
+                "if(!bg||!pc||!r)return null;"
+                "return {bg:bg.src,pc:pc.src,max:+r.max};")
+            if not meta or not (meta.get('bg') or '').startswith('data:image') \
+                    or not (meta.get('pc') or '').startswith('data:image'):
+                logger.info(f'造梦次元第{attempt}次：滑块图片未就绪')
+                time.sleep(1)
+                continue
+            try:
+                bg_img = decode_img(meta['bg'])
+                pc_img = decode_img(meta['pc'])
+                gap_x, piece_x0 = detect_gap(bg_img, pc_img)
+                val = int(round(gap_x - piece_x0))
+                val = max(0, min(int(meta['max']), val))
+                logger.info(f'造梦次元第{attempt}次：gap={gap_x} piece_x0={piece_x0} '
+                            f'-> range value={val}/{meta["max"]}')
+            except Exception as ex:
+                logger.info(f'造梦次元第{attempt}次：缺口定位失败 {type(ex).__name__}: {ex}')
+                val = None
+            if not val:
+                rf = _find(tab, 'css=.risk-challenge__refresh', timeout=2)
+                if rf:
+                    _click(tab, rf)
+                time.sleep(1.5)
+                continue
+
+            # 原生 range 受控输入：写 value + input/change/pointerup
+            tab.run_js(
+                "var r=document.querySelector('.risk-challenge__slider input[type=range]');"
+                "var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
+                "s.call(r,arguments[0]);"
+                "r.dispatchEvent(new Event('input',{bubbles:true}));"
+                "r.dispatchEvent(new Event('change',{bubbles:true}));"
+                "r.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));"
+                "r.closest('.risk-challenge__slider').dispatchEvent("
+                "new PointerEvent('pointerup',{bubbles:true}));", val)
+
+            # 等 /smsV3 code=0（先到的 390 需图形验证要忽略）
+            end = time.time() + 12
+            while time.time() < end:
+                pkt = tab.listen.wait(timeout=1)
+                if not pkt:
+                    continue
+                try:
+                    u = pkt.request.url or ''
+                except Exception:
+                    continue
+                if 'smsV3' not in u:
+                    continue
+                try:
+                    b = pkt.response.body
+                except Exception:
+                    continue
+                code = str(b.get('code', '')) if isinstance(b, dict) else ''
+                if code == '0':
+                    logger.info(f'----造梦次元{mask_phone(phone)}----：{b}')
+                    return b
+                if code not in ('390',):
+                    logger.info(f'造梦次元发码失败：{b}')
+                    return b
+            logger.info(f'造梦次元第{attempt}次：验证未通过，刷新重试')
+            rf = _find(tab, 'css=.risk-challenge__refresh', timeout=2)
+            if rf:
+                _click(tab, rf)
+            time.sleep(1.5)
+        logger.info('造梦次元失败：滑块未通过/未拿到发码响应')
+        return None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
 
 
 def feishu(tab, browser, phone, dry_run=True):
