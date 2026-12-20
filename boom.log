@@ -3465,3 +3465,12 @@
 2026-12-20 20:00:23,288 - INFO - 结果文件：result.csv
 2026-12-20 20:00:23,290 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-20 20:00:23,477 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-20 20:17:08 ==========
+2026-12-20 20:17:50,550 - INFO - 移动云盘首次 getSmsCode 响应已到：PqciQq2gtBZ65eJh2JlXHS61e/WJ/WXEcqy+xj5S7vLbPaep0c7748qAoimTMKpD0mA2lQekDelEW/GJo5A84qA03VcKcgrUqcTGhz7bTLvz/S+b1B6znDwX
+2026-12-20 20:18:05,470 - INFO - 移动云盘阿里云滑块：gap=225 px0=2 score=63 want=226.0 passed=False
+2026-12-20 20:18:05,470 - INFO - 移动云盘失败：阿里云滑块未通过
+2026-12-20 20:18:05,814 - INFO - ydyp 失败: 未拿到响应或站点返回失败
+2026-12-20 20:18:06,828 - INFO - 结果文件：result.csv
+2026-12-20 20:18:06,830 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-20 20:18:07,046 - INFO - README 站点成功率无需更新
