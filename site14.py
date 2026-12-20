@@ -921,16 +921,31 @@ def baichuan(tab, browser, phone, dry_run=True):
                     time.sleep(1)
             except Exception:
                 pass
-        # 强制显示弹窗 + 等渲染（captcha 有时渲染成 display:none）
-        try:
-            tab.run_js(
-                "['aliyunCaptcha-mask','aliyunCaptcha-window-popup']"
-                ".forEach(id=>{const e=document.getElementById(id);"
-                "if(e){e.classList.remove('aliyunCaptcha-hidden');"
-                "e.style.display='block';}})")
-            time.sleep(1.2)
-        except Exception:
-            pass
+        # 等弹窗自然渲染（最多 5s）；仍不可见才兜底强显
+        # （强显会打乱 widget 状态机：验证通过后 widget 自隐藏，
+        #   提前强显可能导致回调令牌失效，sms/send 拿不到有效 captcha token）
+        vis = False
+        for _ in range(5):
+            try:
+                st = tab.run_js(
+                    "var p=document.querySelector('#aliyunCaptcha-window-popup');"
+                    "return p?getComputedStyle(p).display:'none';")
+                if st == 'block':
+                    vis = True
+                    break
+            except Exception:
+                pass
+            time.sleep(1)
+        if not vis:
+            try:
+                tab.run_js(
+                    "['aliyunCaptcha-mask','aliyunCaptcha-window-popup']"
+                    ".forEach(id=>{const e=document.getElementById(id);"
+                    "if(e){e.classList.remove('aliyunCaptcha-hidden');"
+                    "e.style.display='block';}})")
+                time.sleep(1.2)
+            except Exception:
+                pass
         bg = piece = btn_el = None
         try:
             bg = tab.ele('#aliyunCaptcha-img', timeout=5)
@@ -1061,7 +1076,7 @@ def baichuan(tab, browser, phone, dry_run=True):
                     calib.append((moved + extra, p_now - piece_start))
 
         tab.actions.release()
-        time.sleep(1.5)
+        time.sleep(3.0)
         if popup_passed():
             ok = True
             break
