@@ -6,6 +6,7 @@
 - dry_run=True 只检查关键元素是否存在，不点发送
 - 真实运行时 tab.listen 抓发码接口响应，响应体字符串交给 common.judge_success 判定
 """
+import os
 import random
 import time
 
@@ -1491,24 +1492,87 @@ return {disabled:b?!!b.disabled:null,text:b?b.innerText:null,
 
 
 def qingting(tab, browser, phone, dry_run=True):
-    """140 蜻蜓：登录 -> 注册 tab -> 手机号 -> send。"""
+    """140 蜻蜓：右上角登录 -> 弹窗左上角电脑图标 -> 注册 tab -> 填表单 -> 发码。
+
+    2026-12-20 实测流程：
+    - 点右上角「登录」弹二维码登录窗；
+    - 点左上角 `.login-root.qrcode-login .login-type`（小电脑图标）切到账号登录/注册；
+    - 点 `.btn.reg`「注册」进入「注册蜻蜓FM账号」表单；
+    - 表单需要用户名 #register-username、手机号 #register-phone、
+      验证码 #register-auth、两次密码 #register-password1/2、协议勾选；
+    - 点 `.auth_btn`「发送验证码」，接口 POST appcommon.qtfm.cn/common/v1/sms/send，
+      返回 {'errorno': 0, 'errormsg': '', 'data': 'success'} 即发码成功；
+    - 若环境变量 SMS_CODE 有值，则填验证码并点 `.account-root .btn` 完成注册。
+    """
     url = 'https://www.qtfm.cn/podcasters/59c810eaedd81f8f73b45936bc533376/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录')
+    tab.get(url, timeout=40)
+    time.sleep(5)
+    entry = _find(tab, 'text=登录', timeout=8)
     if entry:
         _click(tab, entry)
-        time.sleep(1)
-    reg = _find(tab, 'text=注册')
+        time.sleep(2)
+    icon = _find(tab, 'css=.login-root.qrcode-login .login-type', timeout=8)
+    if not icon:
+        logger.info('蜻蜓失败：未找到登录弹窗左上角电脑图标'); return None
+    _click(tab, icon)
+    time.sleep(2)
+    reg = _find(tab, 'css=.btn.reg', timeout=5) or _find(tab, 'text=注册', timeout=3)
     if reg:
         _click(tab, reg)
         time.sleep(1)
-    tel = _find(tab, 'css=#register-phone')
-    btn = _find(tab, 'css=#app > div > div.navigator > div > div.overlay.prompt '
-                   '> div.account-root > div.body > div.auth_field > div.auth_btn')
+    tel = _find(tab, 'css=#register-phone', timeout=5)
+    btn = _find(tab, 'css=.account-root .auth_btn', timeout=5)
     if not (tel and btn):
         logger.info('蜻蜓失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
+
+    # 注册表单：用户名/手机号/两次密码 + 协议（验证码先不填）
+    username = 'qt' + phone[-4:] + str(random.randint(1000, 9999))
+    password = 'Aa12345678'
+    for sel, val in (('#register-username', username),
+                     ('#register-phone', phone),
+                     ('#register-password1', password),
+                     ('#register-password2', password)):
+        el = _find(tab, 'css=' + sel, timeout=3)
+        if el:
+            el.input(val)
+            time.sleep(0.2)
+    try:
+        tab.run_js("var c=document.querySelector('.account-root .confirm input[type=checkbox]');"
+                   "if(c&&!c.checked)c.click();")
+    except Exception:
+        pass
     if dry_run:
         logger.info('蜻蜓 dry-run 通过'); return None
-    return _capture(tab, 'send', lambda: _click(tab, btn), '蜻蜓', phone)
+
+    body = _capture(tab, 'common/v1/sms/send', lambda: _click(tab, btn), '蜻蜓', phone)
+
+    # 可选：同一次运行里提供 SMS_CODE 就继续完成注册
+    sms_code = (os.environ.get('SMS_CODE') or '').strip()
+    if body is not None and sms_code:
+        auth = _find(tab, 'css=#register-auth', timeout=3)
+        reg_btn = _find(tab, 'css=.account-root .btn', timeout=3)
+        if auth and reg_btn:
+            auth.input(sms_code)
+            time.sleep(0.4)
+            tab.listen.start()
+            try:
+                _click(tab, reg_btn)
+                end = time.time() + 15
+                while time.time() < end:
+                    pkt = tab.listen.wait(timeout=1)
+                    if not pkt:
+                        continue
+                    u = (pkt.request.url or '').lower()
+                    if any(k in u for k in ('register', 'signup', 'sign_up', 'user/register')):
+                        try:
+                            b = pkt.response.body
+                        except Exception:
+                            continue
+                        if b is not None:
+                            logger.info(f'----蜻蜓注册{mask_phone(phone)}----：{b}')
+                            body = b
+                            break
+            finally:
+                try: tab.listen.stop()
+                except Exception: pass
+    return body
