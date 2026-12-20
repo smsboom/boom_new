@@ -102,7 +102,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 7 | xueqiu | 雪球 | ✅ | 62.5%（5/8） |
 | 8 | juliang | 巨量 | ✅ | 62.5%（5/8） |
 | 9 | tuxi | 兔喜 | ✅ | 85.7%（6/7） |
-| 10 | shuidichou | 水滴筹 | ✅ | 44.4%（4/9） |
+| 10 | shuidichou | 水滴筹 | ✅ 首页弹窗填号+勾协议+获取验证码（verify-code-send），Actions 实测 code:0 | 44.4%（4/9） |
 
 ### `site02.py`（11-20）
 
