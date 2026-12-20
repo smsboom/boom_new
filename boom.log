@@ -3521,3 +3521,33 @@
 2026-12-20 21:08:57,757 - INFO - 结果文件：result.csv
 2026-12-20 21:08:57,759 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-20 21:08:57,961 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-20 21:10:32 ==========
+2026-12-20 21:11:11,110 - INFO - 移动云盘第1次：协议已勾选
+2026-12-20 21:11:19,391 - INFO - 移动云盘第1次首次响应：O2Al7zCXm7uYldsS/IUWv9DSJyURTvzdQZx5FLXIt4AtDnv2/Wi0yrIwmuMhHvb/1sR8cfIHAyNDNxRiwUr/KknbB0n/XRYgywxMaoQGW7wKGYyOCIKZzGks
+2026-12-20 21:11:19,511 - INFO - 移动云盘拖动：gap=134 px0=2 score=63 want=133.8 m_est=186.1
+2026-12-20 21:11:23,655 - INFO - 移动云盘第一次拖动后 p=137.1 resid=-1.3
+2026-12-20 21:11:25,079 - INFO - 移动云盘补拖 -0.9 后 p=135.7 resid=0.1
+2026-12-20 21:11:27,207 - INFO - 移动云盘阿里云滑块：passed=False popup=window-show|请完成安全验证
+
+
+
+拖动滑块完成拼图
+2026-12-20 21:11:27,207 - INFO - 移动云盘第1次：阿里云滑块未通过
+2026-12-20 21:11:28,205 - INFO - 移动云盘第2次尝试：重新加载页面
+2026-12-20 21:11:36,734 - INFO - 移动云盘第2次：协议已勾选
+2026-12-20 21:11:57,240 - INFO - 移动云盘第2次首次响应：None
+2026-12-20 21:12:00,128 - INFO - 移动云盘第2次：阿里云滑块未通过
+2026-12-20 21:12:00,855 - INFO - 移动云盘第3次尝试：重新加载页面
+2026-12-20 21:12:09,383 - INFO - 移动云盘第3次：协议已勾选
+2026-12-20 21:12:17,615 - INFO - 移动云盘第3次首次响应：7mqolCzDWZOsh0dpwMtITif3LLwsMV7XNbTCLDlSnQG/RGOEeEHRnrQnh4stl5qZOmgv0KbvipCwET8cE49dmb4+zOFbJnYdTkHZM8guzHJAtQbMrF/lDh19
+2026-12-20 21:12:17,745 - INFO - 移动云盘拖动：gap=229 px0=2 score=102 want=230.1 m_est=244.1
+2026-12-20 21:12:22,474 - INFO - 移动云盘第一次拖动后 p=230.1 resid=2.0
+2026-12-20 21:12:23,939 - INFO - 移动云盘补拖 1.0 后 p=231.9 resid=0.2
+2026-12-20 21:12:26,029 - INFO - 移动云盘阿里云滑块：passed=True popup=window-hidden|                                                                   验证通过!              
+      CertifyId: bAH9RIfDjq    
+2026-12-20 21:12:26,029 - INFO - ----移动云盘****4544----：9DcO4c43/eym5zU6URpAuTQIWb+K4/flr8obWodtVP0NzjTiMcHYZrGbUyFCmYKZYduTHjWIcoN/GVSnlqs/WdZgzk4T04z1faO6hs6UbjNgwJcs/sbbuWIGyilBgF1pMEfJzNCSZbVPdcJJ8vgQX9gV8SHKIwRfmmuDHVc46CkpVvRUFsWpyAkN+xVjkpW0DRK9DICoPK+wWWZ6iUDdb63uJFXotPAf9FJmF8dubOz5Dw/NCh1n6zfSfU5KAl5M
+2026-12-20 21:12:27,008 - INFO - ydyp 成功
+2026-12-20 21:12:28,022 - INFO - 结果文件：result.csv
+2026-12-20 21:12:28,024 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-20 21:12:28,268 - INFO - README 站点成功率无需更新
