@@ -776,17 +776,12 @@ def ydyp(tab, browser, phone, dry_run=True):
         logger.info('移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy')
         return None
     tab.get('https://yun.139.com/w/#/', timeout=40)
-    time.sleep(6)
-    tel = tab.ele('css=input.code-phone-input', timeout=8)
-    if not tel:
-        logger.info('移动云盘失败：未找到手机号输入框'); return None
-    tel.input(phone, clear=True); time.sleep(0.5)
-    if tel.value != phone:
-        tel.input(phone, clear=True); time.sleep(0.4)
-    if tel.value != phone:
-        logger.info('移动云盘失败：手机号输入未生效'); return None
-    if dry_run:
-        logger.info('移动云盘 dry-run 通过'); return None
+    time.sleep(8)
+    # Actions 上页面偶发加载慢，先最多等 12s 让输入框挂载
+    for _ in range(12):
+        if tab.ele('css=input.code-phone-input', timeout=1):
+            break
+        time.sleep(1)
 
     def check_agreement():
         try:
@@ -813,15 +808,19 @@ def ydyp(tab, browser, phone, dry_run=True):
         if attempt > 1:
             logger.info(f'移动云盘第{attempt}次尝试：重新加载页面')
             tab.get('https://yun.139.com/w/#/', timeout=40)
-            time.sleep(6)
-        tel = tab.ele('css=input.code-phone-input', timeout=8)
+            time.sleep(8)
+        tel = tab.ele('css=input.code-phone-input', timeout=12)
         if not tel:
-            logger.info(f'移动云盘第{attempt}次：未找到手机号输入框'); continue
+            logger.info(f'移动云盘第{attempt}次：未找到手机号输入框 '
+                        f'url={tab.url} title={tab.title} html={len(tab.html)}')
+            continue
         tel.input(phone, clear=True); time.sleep(0.5)
         if tel.value != phone:
             tel.input(phone, clear=True); time.sleep(0.4)
         if tel.value != phone:
             logger.info(f'移动云盘第{attempt}次：手机号输入未生效'); continue
+        if dry_run:
+            logger.info('移动云盘 dry-run 通过'); return None
         if not check_agreement():
             logger.info(f'移动云盘第{attempt}次：协议勾选未生效'); continue
         logger.info(f'移动云盘第{attempt}次：协议已勾选')
