@@ -429,26 +429,82 @@ def xmind(tab, browser, phone, dry_run=True):
 
 
 def yunjibang(tab, browser, phone, dry_run=True):
-    """135 云机帮：勾协议 -> 手机号 -> /send-sms-code。"""
+    """135 云机帮：手机号 -> 获取验证码 -> anji-plus blockPuzzle 滑块 -> 自动发码。
+
+    2026-12-20 实测：
+    - 页面是 SPA，首屏需 8s+ 才渲染出表单；Actions 冷启动更慢，必须轮询等待，
+      不能像旧代码那样 sleep(2) 后直接找元素（boom.log 里多次「未找到手机号输入框」）。
+    - 手机号 #van-field-1-input；发送按钮 .sms-code-input .code-btn / span.code-btn。
+    - 点发送后弹 AJ-Captcha 拼图：.verify-img-panel img（背景 310x155）/
+      .verify-sub-block img（47x155 alpha 拼图条）/ .verify-move-block（滑块）。
+    - 复用 captcha.solve_slider：alpha 掩码定位缺口 + 拟人轨迹拖动，310 显示宽度 1:1。
+    - 滑块通过后前端自动 POST /api/merchant/auth/send-sms-code，响应 code:0 即发码成功。
+    """
     url = 'https://file.yunjibang.cn/h5/login/c21k8vtxb04h8vr89an461b0azxkkhy9'
-    tab.get(url, timeout=30)
-    time.sleep(2)
-    agree = _find(tab, 'css=#app > div > main > div.login-wrapper > div:nth-child(1) '
-                      '> div > form > div.van-cell-group.van-cell-group--inset.smscode-item '
-                      '> div > div > div > i')
-    if agree:
-        _click(tab, agree)
-        time.sleep(0.5)
-    tel = _find(tab, 'css=#van-field-1-input')
-    btn = _find(tab, 'css=#app > div > main > div.login-wrapper > div:nth-child(1) '
-                   '> div > form > div.van-cell-group.van-cell-group--inset.smscode-item '
-                   '> div > div > div > div > span')
+    tab.get(url, timeout=45)
+
+    tel = btn = None
+    for _ in range(15):                 # 最多等 30s 首屏渲染
+        tel = _find(tab, 'css=#van-field-1-input', timeout=2)
+        btn = _find(tab, 'css=.sms-code-input .code-btn', timeout=2)
+        if not btn:
+            btn = _find(tab, 'css=span.code-btn', timeout=2)
+        if tel and btn:
+            break
+        time.sleep(2)
     if not (tel and btn):
         logger.info('云机帮失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
     if dry_run:
         logger.info('云机帮 dry-run 通过'); return None
-    return _capture(tab, '/send-sms-code', lambda: _click(tab, btn), '云机帮', phone)
+
+    tab.listen.start(targets='send-sms-code')
+    try:
+        _click(tab, btn)
+
+        # 等滑块面板真正渲染出来（宽高 > 0）
+        ready = False
+        for _ in range(30):
+            time.sleep(0.5)
+            if tab.run_js("var b=document.querySelector('.verify-move-block');"
+                          "return !!b && b.getBoundingClientRect().width>0;"):
+                ready = True
+                break
+        if not ready:
+            logger.info('云机帮失败：点击后滑块未弹出')
+            return None
+
+        if not solve_slider(tab, bg_sel='.verify-img-panel img',
+                            handle_sel='.verify-move-block',
+                            captcha_sel='.verifybox',
+                            display_w=310, attempts=5, bias=0, jitter=1):
+            logger.info('云机帮失败：滑块验证未通过')
+            return None
+
+        # 滑块通过后前端自动发码，等 send-sms-code 响应（过滤 -logging 上报）
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            pkt = tab.listen.wait(timeout=2)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url or ''
+            except Exception:
+                u = ''
+            if not u.split('?')[0].rstrip('/').endswith('/send-sms-code'):
+                continue
+            try:
+                body = pkt.response.body
+            except Exception:
+                continue
+            if body is not None:
+                logger.info(f'----云机帮{mask_phone(phone)}----：{body}')
+                return body
+        logger.info('云机帮失败：滑块通过但未抓到发码响应')
+        return None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
 
 
 def jieqinwang(tab, browser, phone, dry_run=True):
