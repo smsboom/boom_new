@@ -1040,6 +1040,46 @@ def _baichuan_slider(tab, phone):
     return False
 
 
+def _bc_gap_contrast(bg_img, pc_img):
+    """百川阿里云拼图缺口：拼图块 alpha 形状在背景上的亮度对比。
+
+    2026-12-20 实测：原来的 captcha.detect_gap（CCORR 模板匹配）会把缺口定位
+    偏 15~25px（背景里的纹理干扰），导致拖到位置仍判失败。阿里云缺口是亮色
+    拼图形状，用「拼图 alpha 内平均亮度 - 同 bbox 内 alpha 外平均亮度」找最大
+    对比更准；y 只需在拼图 bbox 的 y0 附近搜索。
+    """
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    if bg_img is None or pc_img is None or pc_img.ndim < 3 or pc_img.shape[2] < 4:
+        return None
+    alpha = pc_img[:, :, 3]
+    ys, xs = np.where(alpha > 128)
+    if not len(xs):
+        return None
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())
+    m = alpha[y0:y1 + 1, x0:x1 + 1] > 128
+    if not m.any() or m.all():
+        return None
+    gray = cv2.cvtColor(bg_img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    h, w = m.shape
+    if h >= gray.shape[0] or w >= gray.shape[1]:
+        return None
+    best = (-1e9, 0, 0)
+    for y in range(max(0, y0 - 4), min(gray.shape[0] - h, y0 + 4) + 1):
+        for x in range(0, gray.shape[1] - w + 1):
+            reg = gray[y:y + h, x:x + w]
+            # 缺口可能是亮色，也可能是暗色；取绝对对比，避免白底/暗底漏检
+            score = abs(float(reg[m].mean() - reg[~m].mean()))
+            if score > best[0]:
+                best = (score, x, y)
+    if best[0] < 8:
+        return None
+    return best[1], x0, best[0]
+
+
 def baichuan(tab, browser, phone, dry_run=True):
     """139 百川：点登录 -> 填手机号 -> 点获取验证码弹阿里云滑块 ->
     过滑块后站点自动发码 -> /send。
@@ -1250,12 +1290,24 @@ def baichuan(tab, browser, phone, dry_run=True):
             import cv2
             import numpy as np
             from captcha import decode_img, detect_gap
-            bg_img = decode_img(tab.run_js(
-                "return document.querySelector('#aliyunCaptcha-img').src") or '')
-            pc_img = decode_img(tab.run_js(
-                "return document.querySelector('#aliyunCaptcha-puzzle').src") or '')
+            bg_src = pc_src = ''
+            for _ in range(20):
+                bg_src = tab.run_js(
+                    "return document.querySelector('#aliyunCaptcha-img').src") or ''
+                pc_src = tab.run_js(
+                    "return document.querySelector('#aliyunCaptcha-puzzle').src") or ''
+                if bg_src.startswith('data:image') and pc_src.startswith('data:image'):
+                    break
+                time.sleep(0.3)
+            bg_img = decode_img(bg_src)
+            pc_img = decode_img(pc_src)
             if bg_img is not None and pc_img is not None:
-                gap_x, piece_x0 = detect_gap(bg_img, pc_img)
+                contrast = _bc_gap_contrast(bg_img, pc_img)
+                if contrast:
+                    gap_x, piece_x0, contrast_score = contrast
+                    logger.info(f'百川缺口对比定位 x={gap_x} (score={contrast_score:.0f})')
+                else:
+                    gap_x, piece_x0 = detect_gap(bg_img, pc_img)
                 # 拼图块在拼图条内的显示偏移（拼图条可能有自己的缩放：宽 sprite 显示在窄元素里）
                 pc_r = js_rect('#aliyunCaptcha-puzzle')
                 piece_scale = pc_r[2] / float(pc_img.shape[1]) if pc_img.shape[1] else 1.0
@@ -1288,6 +1340,16 @@ def baichuan(tab, browser, phone, dry_run=True):
             use_table = [(m * k_w, p * k_w) for m, p in PRIOR_CALIB]
             table_src = '先验'
         m_est = predict_mouse(target_rel, use_table) if use_table else None
+        if m_est is None and use_table:
+            # 两点表 predict_mouse 会返回 None；按 p ≈ c*m² 反推鼠标位移
+            pts = [(m, p) for m, p in use_table if m > 0 and p > 0]
+            if pts:
+                m_last, p_last = pts[-1]
+                c = p_last / (m_last * m_last)
+                if c > 0:
+                    m_est = (max(target_rel, 1.0) / c) ** 0.5
+        if m_est is None:
+            m_est = (max(target_rel, 1.0) / 0.003863) ** 0.5
         if m_est is not None:
             m_est = max(8.0, min(m_est, 268.0))
             drag_like_human(btn_el, m_est)
@@ -1301,10 +1363,13 @@ def baichuan(tab, browser, phone, dry_run=True):
             # 残差修正（最多两轮，局部斜率补拖）
             for _ in range(2):
                 resid = target_rel - p_now
-                if abs(resid) <= 3.0:
+                if abs(resid) <= 0.6:
                     break
-                extra = max(-70.0, min(70.0, resid / local_slope()))
-                if abs(extra) < 1.5:
+                # p≈c*m² 的导数作为局部斜率，比默认 1.3 更准
+                p_move = max(p_now - piece_start, 1.0)
+                slope = max(0.5, min(3.0, 2.0 * p_move / max(m_est, 1.0)))
+                extra = max(-70.0, min(70.0, resid / slope))
+                if abs(extra) < 0.25:
                     break
                 cur_drag = 0.0
                 for dx, dy, dur in _gen_traj(abs(extra)):
@@ -1318,28 +1383,9 @@ def baichuan(tab, browser, phone, dry_run=True):
                 logger.info(f'百川第{round_no}轮：补拖 {extra:.1f}px -> '
                            f'残差={target_rel - p_now:.1f}')
         else:
-            # 无校准表：分段实测（每 35px 读一次拼图位置）
-            logger.info(f'百川第{round_no}轮：先验表不可用，分段实测映射')
-            moved = 0.0
-            step = 35.0
-            while moved < want_move - 5 and moved < 268:
-                drag_like_human(btn_el, min(step, want_move - moved))
-                moved += step
-                time.sleep(0.6)
-                p_now = rel_x()
-                calib.append((moved, p_now - piece_start))
-                logger.info(f'百川分段实测：鼠标 {moved:.0f}px -> 拼图 '
-                           f'{p_now - piece_start:.1f}px')
-            if abs(want_move - moved) > 3 and calib:
-                resid = target_rel - rel_x()
-                extra = max(-70.0, min(70.0, resid / local_slope()))
-                if abs(extra) >= 1.5:
-                    for dx, dy, dur in _gen_traj(abs(extra)):
-                        tab.actions.move(offset_x=dx * (1 if extra >= 0 else -1),
-                                    offset_y=dy, duration=dur)
-                    time.sleep(0.75)
-                    p_now = rel_x()
-                    calib.append((moved + extra, p_now - piece_start))
+            # 不再做慢速分段实测：先验表/二次曲线都推不出来就换一张重来
+            logger.info(f'百川第{round_no}轮：无法预测鼠标位移，换图重试')
+            continue
 
         tab.actions.release()
         time.sleep(1.5)
