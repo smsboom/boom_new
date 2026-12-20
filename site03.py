@@ -1,4 +1,5 @@
 import time
+import re
 from common import logger, capture, mask_phone
 
 # lmt/znz 同站点：缓存最近一次成功结果，供紧随其后的 znz 复用（避免 IP 频控）
@@ -300,51 +301,84 @@ def wyyyx(tab, browser, phone, dry_run=True):
 
 
 def wjs(tab, browser, phone, dry_run=True):
-    """网经社：登录页 -> 忘记密码 -> 找回密码，触发短信。
-    原注册页对已注册手机号固定返回「用户名已经存在！」，改走找回密码可重复发送。"""
-    tab.get('https://www.100ec.cn/Index/dsb-login.html')
-    time.sleep(3)
-    forgot = tab.ele('css=#forgetPw', timeout=8)
-    if not forgot:
-        forgot = tab.ele('text=忘记密码', timeout=4)
-    if not forgot:
-        logger.info('网经社失败：未找到忘记密码入口'); return None
-    try:
-        forgot.click()
-    except Exception:
-        forgot.click(by_js=True)
-    time.sleep(1.5)
+    """27 网经社（电数宝）会员注册：
+    https://www.100ec.cn/Index/dsb-reg.html
+    手机号 + 邮箱 2323233277@qq.com -> 勾选 #agreeBtn ->
+    提交 .dsb-submit-btn -> 弹「请确认提交注册信息」点 #checkInfo ->
+    POST /Index/register.html，响应 JS 里写
+    msg='注册成功！密码已经发送到您的手机，请注意查收！' 才算成功。
+    """
+    email = '2323233277@qq.com'
+    tab.get('https://www.100ec.cn/Index/dsb-reg.html', timeout=40)
+    time.sleep(5)
 
-    # 登录面板和找回面板都有 id=phone，必须用 name 定位可见的找回输入框
-    tel = tab.ele('css=input[name="forget_mobile"]', timeout=8)
+    tel = tab.ele('css=input[name="register_mobile"]', timeout=10)
     if not tel:
-        logger.info('网经社失败：未找到找回密码手机号输入框'); return None
-    tel.input(phone)
+        logger.info('网经社失败：未找到手机号输入框'); return None
+    tel.input(phone); time.sleep(0.3)
+    if (tel.value or '') != phone:
+        tel.input(phone); time.sleep(0.3)
+    if (tel.value or '') != phone:
+        logger.info('网经社失败：手机号输入未生效'); return None
+
+    em = tab.ele('css=input[name="email"]', timeout=5)
+    if not em:
+        logger.info('网经社失败：未找到邮箱输入框'); return None
+    em.input(email); time.sleep(0.3)
+    if (em.value or '') != email:
+        em.input(email); time.sleep(0.3)
+    if (em.value or '') != email:
+        logger.info('网经社失败：邮箱输入未生效'); return None
+
+    checked = False
+    for _ in range(3):
+        checked = bool(tab.run_js(
+            "var c=document.querySelector('#agreeBtn');"
+            "if(c&&!c.checked)c.click();"
+            "return c?c.checked:false;"))
+        if checked:
+            break
+        time.sleep(0.4)
+    if not checked:
+        logger.info('网经社失败：协议勾选未生效'); return None
+
     if dry_run:
         logger.info('网经社 dry-run 通过'); return None
 
-    send = None
-    for e in tab.eles('text=找回密码', timeout=5):
-        if '找回密码' in (e.text or ''):
-            send = e
-            break
-    if not send:
-        logger.info('网经社失败：未找到找回密码按钮'); return None
+    btn = tab.ele('css=.dsb-submit-btn', timeout=5)
+    if not btn:
+        logger.info('网经社失败：未找到提交按钮'); return None
+    try:
+        btn.click()
+    except Exception:
+        btn.click(by_js=True)
 
-    tab.listen.start(targets='Index/forget.html')
+    confirm = None
+    for _ in range(20):
+        confirm = tab.ele('css=#checkInfo', timeout=1)
+        if confirm:
+            try:
+                if confirm.states.is_displayed:
+                    break
+            except Exception:
+                pass
+        time.sleep(0.3)
+    if not confirm:
+        logger.info('网经社失败：未弹出确认信息'); return None
+
+    tab.listen.start(targets='Index/register.html')
     try:
         try:
-            send.click()
+            confirm.click()
         except Exception:
-            send.click(by_js=True)
+            confirm.click(by_js=True)
         pkt = tab.listen.wait(timeout=12)
-    except Exception as e:
-        logger.info(f'网经社失败：{type(e).__name__}: {e}')
-        pkt = None
     finally:
-        tab.listen.stop()
+        try: tab.listen.stop()
+        except Exception: pass
     if not pkt:
-        logger.info('网经社失败：未拿到响应'); return None
+        logger.info('网经社失败：未抓到注册响应'); return None
+
     try:
         body = pkt.response.body
     except Exception as e:
@@ -352,10 +386,13 @@ def wjs(tab, browser, phone, dry_run=True):
     if isinstance(body, bytes):
         body = body.decode('utf-8', 'replace')
     body = str(body)
-    logger.info(f'----网经社{mask_phone(phone)}----：{body[:200]}')
-    if '密码已经发送到您的手机' in body or '密码已发送到您的手机' in body:
-        return {'site': '网经社', 'msg': '密码已经发送到您的手机，请注意查收！'}
-    logger.info('网经社失败：站点返回失败')
+    m = re.search(r"var\s+msg\s*=\s*['\"]([^'\"]+)", body)
+    msg = m.group(1) if m else ''
+    logger.info(f'----网经社{mask_phone(phone)}----：{msg or body[:200]}')
+    if '注册成功' in body and ('密码已经发送' in body or '密码已发送' in body):
+        return {'site': '网经社', 'email': email,
+                'msg': msg or '注册成功！密码已经发送到您的手机，请注意查收！'}
+    logger.info('网经社失败：站点未返回注册成功')
     return None
 
 
