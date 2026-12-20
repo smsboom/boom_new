@@ -1212,12 +1212,23 @@ def todesk(tab, browser, phone, dry_run=True):
                     return None
                 x0, y0 = h
                 try:
-                    mouse_dispatch('mouseMoved', x0, y0, 0); time.sleep(0.08)
-                    mouse_dispatch('mousePressed', x0, y0, 1); time.sleep(0.08)
-                    for k in range(1, 41):
-                        mouse_dispatch('mouseMoved', x0 + i * k / 40, y0, 1)
-                        time.sleep(0.012)
-                    time.sleep(0.12)
+                    mouse_dispatch('mouseMoved', x0, y0, 0); time.sleep(0.15)
+                    mouse_dispatch('mousePressed', x0, y0, 1); time.sleep(0.2)
+                    # 腾讯/滑块类风控会看轨迹；匀速直线轨迹容易被判机器。
+                    # 用 ease-in-out + y 抖动 + 轻微过冲回正，实测可过。
+                    steps = 55
+                    for k in range(1, steps + 1):
+                        q = k / steps
+                        ease = q * q * (3 - 2 * q)
+                        mouse_dispatch('mouseMoved', x0 + i * ease,
+                                       y0 + random.uniform(-1.3, 1.3), 1)
+                        time.sleep(random.uniform(0.012, 0.03))
+                    mouse_dispatch('mouseMoved', x0 + i + 3, y0, 1)
+                    time.sleep(0.15)
+                    mouse_dispatch('mouseMoved', x0 + i, y0, 1)
+                    time.sleep(0.2)
+                    mouse_dispatch('mouseMoved', x0 + i, y0, 1)
+                    time.sleep(0.2)
                     mouse_dispatch('mouseReleased', x0 + i, y0, 0)
                 except Exception as ex:
                     logger.info(f'ToDesk拖动异常：{type(ex).__name__}: {ex}')
