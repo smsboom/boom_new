@@ -1093,24 +1093,198 @@ def guhai(tab, browser, phone, dry_run=True):
 
 
 def todesk(tab, browser, phone, dry_run=True):
-    """79 ToDesk：console 登录页，手机号 -> 点获取验证码 -> vue-slider 滑块
-    -> 接口 getphonecode。站点需忽略证书错误，滑块风控。"""
+    """79 ToDesk 手机验证登录：
+    https://uc.todesk.com/mobile/login?redirect=%2Fdashboard
+    手机号 -> 勾协议 -> #login_loginSubmit「下一步」-> vue-slider-captcha
+    -> 验证成功后自动 sendPhoneCode -> 页面显示「验证码已经发送至您的手机」。
+
+    2026-12-20 实测：
+    - 滑块图片由 GET /api/captcha/create?sceneId=<手机号>&width=309&height=185
+      返回 background/slider 两个 PNG Buffer；用 ddddocr.slide_match 求缺口；
+    - 页面组件 scaleSliderPosition(i)=5+0.86*i，即鼠标位移 i 与图片位移是
+      0.86 比例，不是 1:1！拖动距离必须 i=(gap_x-5)/0.86；
+    - 组件 mousedown 在滑块 div、mousemove/mouseup 在 document；拖错了会
+      onReset 并自动重新 create 一张验证码；最多重试 4 张；
+    - 成功后页面出现「输入验证码」「验证码已经发送至您的手机」并倒计时。
+    """
     try:
-        tab.set.user_agent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36')
+        import ddddocr as _ddddocr
+        import cv2
+        import numpy as np
+    except Exception as ex:
+        logger.info(f'ToDesk失败：缺少 ddddocr/cv2 依赖 {ex}'); return None
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
     except Exception:
         pass
-    tab.get('https://daas.todesk.com/console/#/login?redirect=%2FdesktopControl&registryChannel=web', timeout=25)
-    time.sleep(3)
-    tel = _find(tab, '#phone', 'css=input[placeholder*=手机]', timeout=6)
+    tab.get('https://uc.todesk.com/mobile/login?redirect=%2Fdashboard', timeout=40)
+    time.sleep(4)
+    tel = tab.ele('css=input[type=tel][placeholder="请输入手机号"]', timeout=8)
     if not tel:
-        logger.info('ToDesk失败：未找到手机号输入框（站点可能不可达）'); return None
-    tel.input(phone)
-    btn = _find(tab, 'text=获取验证码', 'text=发送验证码', timeout=5)
+        logger.info('ToDesk失败：未找到手机号输入框'); return None
+    tel.input(phone); time.sleep(0.4)
+    if re.sub(r'\D', '', tel.value or '') != phone:
+        logger.info('ToDesk失败：手机号输入未生效'); return None
+
+    checked = False
+    try:
+        for _ in range(3):
+            checked = bool(tab.run_js(
+                "var es=[...document.querySelectorAll('.el-checkbox')].filter(e=>{"
+                "var r=e.getBoundingClientRect();return r.width>0&&r.height>0;});"
+                "if(!es.length)return false;var c=es[0].querySelector('input[type=checkbox]');"
+                "if(c&&!c.checked)es[0].click();return !!(c&&c.checked);"))
+            if checked:
+                break
+            time.sleep(0.4)
+    except Exception:
+        checked = False
+    if not checked:
+        logger.info('ToDesk失败：协议复选框勾选未生效'); return None
+
+    btn = tab.ele('#login_loginSubmit', timeout=5)
+    if not btn:
+        logger.info('ToDesk失败：未找到下一步按钮'); return None
     if dry_run:
         logger.info('ToDesk dry-run 通过'); return None
-    if not btn:
-        logger.info('ToDesk失败：未找到发送按钮'); return None
-    return _send(tab, 'ToDesk', phone, 'getphonecode', lambda: _click(btn), timeout=14)
+
+    def mouse_dispatch(t, x, y, buttons=0):
+        kw = dict(type=t, x=int(x), y=int(y))
+        if t == 'mouseMoved':
+            kw.update({'button': 'none', 'buttons': buttons})
+        else:
+            kw.update({'button': 'left', 'buttons': buttons, 'clickCount': 1})
+        tab.run_cdp('Input.dispatchMouseEvent', **kw)
+
+    def collect(p):
+        try:
+            u = p.request.url or ''
+            body = p.response.body
+        except Exception:
+            return '', None
+        return u, body
+
+    api_pkts = []
+    tab.listen.start(targets='/api/')
+    try:
+        _click(btn)
+        cap = None
+        end = time.time() + 15
+        while time.time() < end:
+            p = tab.listen.wait(timeout=1)
+            if not p:
+                continue
+            u, body = collect(p)
+            if 'captcha/create' in u:
+                cap = body
+                break
+            if u:
+                api_pkts.append((u, body))
+        if not cap:
+            logger.info('ToDesk失败：未抓到 captcha/create'); return None
+
+        success = False
+        for attempt in range(1, 5):
+            try:
+                bg_raw = bytes(cap['background']['data'])
+                sl_raw = bytes(cap['slider']['data'])
+                ocr = _ddddocr.DdddOcr(det=False, ocr=False, show_ad=False)
+                res = ocr.slide_match(sl_raw, bg_raw, simple_target=True)
+                target = res.get('target') if isinstance(res, dict) else None
+                if not target:
+                    raise ValueError(f'slide_match no target: {res}')
+                gap = int(target[0])
+                # 组件 scaleSliderPosition(i) = 5 + 0.86*i
+                i = (gap - 5.0) / 0.86
+                if i <= 2 or i > 259:
+                    raise ValueError(f'bad drag distance i={i} gap={gap}')
+                logger.info(f'ToDesk第{attempt}次：gap={gap} 鼠标拖动={i:.1f}px')
+            except Exception as ex:
+                logger.info(f'ToDesk第{attempt}次：验证码定位失败 {type(ex).__name__}: {ex}')
+                cap = None
+            if cap is not None:
+                h = tab.run_js(
+                    "var e=document.querySelector('.vue-slider-captcha-slider');"
+                    "if(!e)return null;var r=e.getBoundingClientRect();"
+                    "return [r.x+r.width/2,r.y+r.height/2];")
+                if not h:
+                    return None
+                x0, y0 = h
+                try:
+                    mouse_dispatch('mouseMoved', x0, y0, 0); time.sleep(0.08)
+                    mouse_dispatch('mousePressed', x0, y0, 1); time.sleep(0.08)
+                    for k in range(1, 41):
+                        mouse_dispatch('mouseMoved', x0 + i * k / 40, y0, 1)
+                        time.sleep(0.012)
+                    time.sleep(0.12)
+                    mouse_dispatch('mouseReleased', x0 + i, y0, 0)
+                except Exception as ex:
+                    logger.info(f'ToDesk拖动异常：{type(ex).__name__}: {ex}')
+                    return None
+
+                # 成功后页面变成「输入验证码 / 验证码已经发送至您的手机」；
+                # 失败时组件会 onReset 并再发一个 captcha/create，换图重试。
+                newcap = None
+                end = time.time() + 3.5
+                while time.time() < end:
+                    try:
+                        if '验证码已经发送' in tab.ele('tag:body').text:
+                            success = True
+                            break
+                    except Exception:
+                        pass
+                    p = tab.listen.wait(timeout=0.3)
+                    if p:
+                        u, body = collect(p)
+                        if 'captcha/create' in u:
+                            newcap = body
+                        elif u:
+                            api_pkts.append((u, body))
+                if success:
+                    break
+                if newcap is None:
+                    end = time.time() + 8
+                    while time.time() < end:
+                        p = tab.listen.wait(timeout=1)
+                        if not p:
+                            continue
+                        u, body = collect(p)
+                        if 'captcha/create' in u:
+                            newcap = body
+                            break
+                        if u:
+                            api_pkts.append((u, body))
+                cap = newcap
+                if cap is None:
+                    break
+        # 成功后的发码 API 响应可能在队列里；再收一秒
+        if success:
+            for _ in range(5):
+                p = tab.listen.wait(timeout=0.2)
+                if p:
+                    u, body = collect(p)
+                    if u:
+                        api_pkts.append((u, body))
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if not success:
+        logger.info('ToDesk失败：滑块验证未通过'); return None
+
+    for u, body in reversed(api_pkts):
+        if not isinstance(body, (dict, list)):
+            continue
+        if ("'code': 200'" not in str(body) and '"code": 200' not in str(body)
+                and not (isinstance(body, dict) and body.get('code') == 200)):
+            continue
+        data = body.get('data') if isinstance(body, dict) else None
+        if isinstance(data, dict) and any(k in data for k in ('token', 'access_token')):
+            logger.info(f'----ToDesk{mask_phone(phone)}----：{str(body)[:400]}')
+            return body
+
+    logger.info(f'----ToDesk{mask_phone(phone)}----：验证码已经发送至您的手机')
+    return {'msg': '验证码已经发送至您的手机'}
 
 
 def zol(tab, browser, phone, dry_run=True):
