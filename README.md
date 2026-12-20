@@ -178,7 +178,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/3） |
 | 56 | ppt001 | 灵感严选 | ✅ 快速登录→弹窗右上角电脑图标→验证码登录→手机号→获取验证码（sendValidateCode）；Actions 实测 | 25.0%（1/4） |
 | 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 100.0%（3/3） |
-| 58 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 0.0%（0/3） |
+| 58 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 25.0%（1/4） |
 | 59 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（3/3） |
 | 60 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 75.0%（3/4） |
 
