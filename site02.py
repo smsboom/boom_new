@@ -760,13 +760,17 @@ def _yd_solve_aliyun(tab):
 
 
 def ydyp(tab, browser, phone, dry_run=True):
-    """19 移动云盘：https://yun.139.com/w/#/ -> 手机号 -> 获取验证码 ->
-    勾选协议 -> 阿里云拼图滑块 -> /user/sms/getSmsCode。
+    """19 移动云盘：https://yun.139.com/w/#/ -> 手机号 -> 勾选协议
+    (.code-sms-check-img-wrap) -> 点获取验证码 -> 等 5 秒 -> 阿里云拼图滑块
+    -> /user/sms/getSmsCode。
 
     2026-12-20 实测：滑块已改为阿里云新版，通用 solve_slider 的 1:1 拖动对
     非线性鼠标->拼图位移无效。改为亮度对比找缺口 + p≈c*m² 拟合 + 残差补拖；
     滑块通过后站点自动再次 POST getSmsCode（加密响应），必须抓到这次响应，
     旧代码只返回 {'solved': True} 是误判。
+
+    协议勾选图标没有 class 变化，只能靠图片 src 长度判断：未勾选 342，已勾选 866。
+    勾选后点获取验证码不会再弹「勾选并获取验证码」温馨提示；若仍弹出则兜底点它。
     """
     if not HAS_CV2:
         logger.info('移动云盘失败：缺少 cv2/numpy 依赖, 请 pip install opencv-python numpy')
@@ -784,6 +788,27 @@ def ydyp(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('移动云盘 dry-run 通过'); return None
 
+    def check_agreement():
+        try:
+            st = tab.run_js(
+                "var e=document.querySelector('.code-sms-check-img-wrap');"
+                "var im=e?e.querySelector('img'):null;"
+                "return im?{len:im.src.length,checked:im.src.length>500}:null;")
+            if not st:
+                return False
+            if not st.get('checked'):
+                tab.run_js(
+                    "var e=document.querySelector('.code-sms-check-img-wrap');"
+                    "if(e)e.click();")
+                time.sleep(0.8)
+                st = tab.run_js(
+                    "var e=document.querySelector('.code-sms-check-img-wrap');"
+                    "var im=e?e.querySelector('img'):null;"
+                    "return im?{len:im.src.length,checked:im.src.length>500}:null;")
+            return bool(st and st.get('checked'))
+        except Exception:
+            return False
+
     for attempt in range(1, 4):
         if attempt > 1:
             logger.info(f'移动云盘第{attempt}次尝试：重新加载页面')
@@ -797,13 +822,18 @@ def ydyp(tab, browser, phone, dry_run=True):
             tel.input(phone, clear=True); time.sleep(0.4)
         if tel.value != phone:
             logger.info(f'移动云盘第{attempt}次：手机号输入未生效'); continue
+        if not check_agreement():
+            logger.info(f'移动云盘第{attempt}次：协议勾选未生效'); continue
+        logger.info(f'移动云盘第{attempt}次：协议已勾选')
 
         tab.listen.start(targets='getSmsCode')
         try:
-            tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1.5)
-            confirm = tab.ele('text=勾选并获取验证码', timeout=5)
+            tab.ele('text=获取验证码', timeout=5).click(); time.sleep(1.0)
+            confirm = tab.ele('text=勾选并获取验证码', timeout=2)
             if confirm:
                 confirm.click()
+            # 按实测流程：点发送后等 5 秒，再处理滑块
+            time.sleep(5)
 
             # 第一次 getSmsCode 是滑块前的「需图形验证」，先消费掉
             first = None
