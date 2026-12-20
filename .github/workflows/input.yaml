@@ -97,7 +97,15 @@ jobs:
           git diff-index --quiet HEAD || git commit -m "Update all modified files"
 
       - name: Push changes
-        uses: ad-m/github-push-action@v0.8.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          branch: main
+        run: |
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "push ok"
+              exit 0
+            fi
+            echo "push rejected (attempt ), pull --rebase and retry"
+            git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }
+            sleep 0
+          done
+          echo "push failed after 5 attempts"
+          exit 1
