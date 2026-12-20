@@ -318,7 +318,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/5） |
 | 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
-| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 14.3%（1/7） |
+| 149 | zaomeng | 造梦次元 | ✅ dreama.fun/mine 登录→range 拼图滑块（value=gap_x-piece_x0），Actions 实测 code:0 | 14.3%（1/7） |
 | 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
 | 151 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 100.0%（2/2） |
 
