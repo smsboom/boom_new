@@ -715,7 +715,7 @@ def abiz(tab, browser, phone, dry_run=True):
     try:
         _click(btn)
         meta = None
-        for _ in range(20):
+        for _ in range(30):
             time.sleep(0.5)
             meta = tab.run_js(
                 "var bg=document.querySelector('img.fcaptcha-backImg'),"
@@ -725,11 +725,12 @@ def abiz(tab, browser, phone, dry_run=True):
                 "if(!bg||!pc||!h||!t)return null;"
                 "var br=bg.getBoundingClientRect(),pr=pc.getBoundingClientRect(),"
                 "hr=h.getBoundingClientRect(),tr=t.getBoundingClientRect();"
+                "if(br.width<50||hr.width<10||tr.width<50)return null;"
                 "return {bg:bg.src,pc:pc.src,bgw:br.width,bgx:br.x,pcx:pr.x,"
                 "pw:pr.width,hx:hr.x,hw:hr.width,tw:tr.width};")
             if meta:
                 break
-        if not meta:
+        if not meta or meta.get('bgw', 0) < 50:
             logger.info('百卓失败：百度滑块未弹出'); return None
         try:
             hdr = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://erp.abiz.com/'}
