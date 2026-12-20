@@ -3474,3 +3474,15 @@
 2026-12-20 20:18:06,828 - INFO - 结果文件：result.csv
 2026-12-20 20:18:06,830 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-20 20:18:07,046 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-20 20:20:46 ==========
+2026-12-20 20:21:20,930 - INFO - 移动云盘第1次首次响应：mYtDQUTZktxsifiXDBhftTPU6wId4R1NMY8XmqTJ/rHtFf8z37WxQDTFaANBPfsz+bEOfrelAKsaeUaCVHm9sWRfvcG+WDC/tlFkgQnaVM8Fsy1zyzUHuLPj
+2026-12-20 20:21:25,883 - INFO - 移动云盘拖动：gap=174 px0=2 score=61 want=174.4 m_est=212.4
+2026-12-20 20:21:30,191 - INFO - 移动云盘第一次拖动后 p=175.9 resid=0.5
+2026-12-20 20:21:32,279 - INFO - 移动云盘阿里云滑块：passed=True popup=window-hidden|                                                                   验证通过!              
+      CertifyId: emInQEolN2    
+2026-12-20 20:21:32,581 - INFO - ----移动云盘****4544----：RS3krXco35fHYBWg67FbizSdBbqObD0yJDszSfvCF/5FAW4kZaiQAHbdl2pxiW2IBNrwzf8VG1cR5kTyNlT4+q8Ojrn+gL11JFMXKKDq9v/FWZXj+zKKVo/eO0/nJTE1GWca/c4VKuc+Y1ibNnvs7cZphrsJN0P5iMWgVeqgchWORBHIhY96Z/45RM0QYDNMCSioSOF5DHIYSGyhIHyxoMRpRKLpiA4iIkGudf7W0Sy975a1TM0u0FYXfaIoy84Z
+2026-12-20 20:21:33,579 - INFO - ydyp 成功
+2026-12-20 20:21:34,591 - INFO - 结果文件：result.csv
+2026-12-20 20:21:34,593 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-20 20:21:34,781 - INFO - README 站点成功率无需更新
