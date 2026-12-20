@@ -556,61 +556,255 @@ def taoxinyun(tab, browser, phone, dry_run=True):
     return _capture(tab, '/GetCode', lambda: _click(tab, btn), '桃心云', phone)
 
 
-def zhubajie(tab, browser, phone, dry_run=True):
-    """138 猪八戒：填手机号 -> 勾「我已阅读并同意」-> 点「获取动态码」。
+def _zbj_geetest_ready(tab, timeout=0):
+    end = time.time() + timeout
+    while True:
+        try:
+            if tab.run_js("var e=document.querySelector('.geetest_slider_button');"
+                          "return !!e && e.getBoundingClientRect().width>0;"):
+                return True
+        except Exception:
+            pass
+        if time.time() >= end:
+            return False
+        time.sleep(0.3)
 
-    2026-12-19 实测：控件名未变（#phoneNumber / #protocal / #mobilecode-btn），
-    流程就是填号 + 勾协议 + 点发送；真实接口 POST /api/register/sendregistercode。
-    点击与请求间有竞争（偶发未触发 POST），没抓到响应就补点重试，最多 3 次。
+
+def _zbj_canvas(tab, cls, need_alpha=False, timeout=10):
+    try:
+        import base64
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            b64 = tab.run_js(
+                "var c=document.querySelector('canvas.%s');if(!c)return null;"
+                "try{return c.toDataURL('image/png').split(',')[1]}catch(e){return null}" % cls)
+        except Exception:
+            b64 = None
+        if b64:
+            try:
+                im = cv2.imdecode(np.frombuffer(base64.b64decode(b64), np.uint8),
+                                  cv2.IMREAD_UNCHANGED)
+            except Exception:
+                im = None
+            if im is not None:
+                if need_alpha:
+                    if im.ndim == 3 and im.shape[2] == 4 and int((im[:, :, 3] > 128).sum()) > 100:
+                        return im
+                elif float(im.mean()) > 1:
+                    return im
+        time.sleep(0.4)
+    return None
+
+
+def _zbj_geetest_distance(tab):
+    """极验 slide3：fullbg-bg 差值找缺口，再减去 slice 图左边距。
+
+    2026-12-20 实测：缺口在 canvas 坐标 x，拼图块 alpha 左边距通常 5px，
+    直接拖缺口 x 会过冲 5px，必须拖 x - 左边距。
+    """
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return None
+    bg = _zbj_canvas(tab, 'geetest_canvas_bg')
+    full = _zbj_canvas(tab, 'geetest_canvas_fullbg')
+    sl = _zbj_canvas(tab, 'geetest_canvas_slice', need_alpha=True)
+    if bg is None or full is None or sl is None:
+        logger.info('猪八戒极验：canvas 未就绪'); return None
+    try:
+        d = cv2.absdiff(full[:, :, :3], bg[:, :, :3]).max(axis=2)
+        th = (d > 25).astype(np.uint8)
+        n, lab, stats, cent = cv2.connectedComponentsWithStats(th, 8)
+        cands = []
+        for i in range(1, n):
+            x, y, w, h, a = [int(v) for v in stats[i]]
+            if a >= 500 and 25 <= w <= 110 and 25 <= h <= 110:
+                cands.append((a, x, y, w, h))
+        if not cands:
+            if n <= 1:
+                return None
+            i = 1 + int(np.argmax(stats[1:, 4]))
+            a, x, y, w, h = [int(v) for v in stats[i]]
+            if a < 300:
+                return None
+            cands.append((a, x, y, w, h))
+        a, gx, gy, gw, gh = max(cands)
+        alpha = sl[:, :, 3]
+        ys, xs = np.where(alpha > 128)
+        if not len(xs):
+            return None
+        x0 = int(xs.min())
+        dist = gx - x0
+        if dist <= 0:
+            return None
+        logger.info(f'猪八戒极验缺口 x={gx}（{gw}x{gh}），拼图左边距 {x0}，拖动 {dist}px')
+        return dist
+    except Exception as ex:
+        logger.info(f'猪八戒极验偏移计算失败：{type(ex).__name__}: {ex}')
+        return None
+
+
+def _zbj_solve_geetest(tab):
+    """解猪八戒极验 slide3；成功返回 True（页面会自动发码）。"""
+    if not _zbj_geetest_ready(tab, timeout=10):
+        return False
+    for attempt in range(1, 4):
+        dist = _zbj_geetest_distance(tab)
+        if not dist:
+            return False
+        slider = _find(tab, 'css=.geetest_slider_button', timeout=5)
+        if not slider:
+            logger.info('猪八戒极验：未找到滑块'); return False
+        try:
+            ac = tab.actions
+            ac.move_to(slider)
+            time.sleep(0.2)
+            ac.hold(slider)
+            time.sleep(0.15)
+            for dx, dy, dur in gen_trajectory(dist):
+                ac.move(dx, dy, duration=dur)
+            time.sleep(0.15)
+            ac.release()
+        except Exception as ex:
+            logger.info(f'猪八戒极验拖动异常：{type(ex).__name__}: {ex}'); return False
+
+        end = time.time() + 6
+        while time.time() < end:
+            time.sleep(0.4)
+            try:
+                if tab.ele('css=.geetest_success', timeout=0.5):
+                    logger.info(f'猪八戒极验第{attempt}次通过')
+                    return True
+            except Exception:
+                pass
+            try:
+                txt = tab.run_js("var e=document.querySelector('.geetest_result');"
+                                 "return e?e.innerText:''") or ''
+            except Exception:
+                txt = ''
+            if '正确拼合' in txt or '失败' in txt:
+                break
+        logger.info(f'猪八戒极验第{attempt}次未通过，刷新重试')
+        try:
+            rf = _find(tab, 'css=.geetest_refresh', timeout=2)
+            if rf:
+                _click(tab, rf)
+        except Exception:
+            pass
+        time.sleep(1)
+    return False
+
+
+def zhubajie(tab, browser, phone, dry_run=True):
+    """138 猪八戒：手机号 -> 勾协议 -> 获取动态码 -> 极验 slide3 -> 自动发码。
+
+    2026-12-20 实测：
+    - 控件：#phoneNumber / #protocal（原生 checkbox）/ #mobilecode-btn；
+    - 点获取动态码会弹极验 slide3：
+      canvas.geetest_canvas_bg / fullbg / slice（260x160）；
+    - 缺口 x = fullbg-bg 最大差值连通域左边，拖动距离 = 缺口 x - slice 左边距；
+    - 滑块通过后页面自动 POST /api/register/sendregistercode，
+      响应 {'success': True, 'code': '0', ...} 即发码成功。
     """
     url = 'https://account.zbj.com/register?fromurl=https%3A%2F%2Fwww.zbj.com%2Fdp%2F23188604%2F'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    tel = _find(tab, 'css=#phoneNumber')
-    agree = _find(tab, 'css=#protocal')
-    btn = _find(tab, 'css=#mobilecode-btn')
+    tab.get(url, timeout=40)
+    # 极验/发码组件是异步初始化的；页面刚 load 完就点「获取动态码」不会触发任何请求
+    time.sleep(10)
+    tel = btn = None
+    for _ in range(12):
+        tel = _find(tab, 'css=#phoneNumber', timeout=2)
+        btn = _find(tab, 'css=#mobilecode-btn', timeout=2)
+        if tel and btn:
+            break
+        time.sleep(1)
     if not (tel and btn):
         logger.info('猪八戒失败：未找到手机号输入框/发送按钮'); return None
     tel.input(phone)
-    if agree:
-        _click(tab, agree)
-        time.sleep(0.5)
+    agree = _find(tab, 'css=#protocal', timeout=3)
+    try:
+        if agree and not tab.run_js("return document.querySelector('#protocal').checked"):
+            _click(tab, agree)
+    except Exception:
+        if agree:
+            _click(tab, agree)
+    time.sleep(0.3)
     if dry_run:
         logger.info('猪八戒 dry-run 通过'); return None
 
-    # 点击与请求之间有竞争：偶发点击没触发 POST 或监听错过包。
-    # 没抓到就补点（JS 点击兜底），最多 3 次；期间若被极验滑块拦截则明确报因。
     body = None
     for attempt in range(1, 4):
-        tab.listen.start(targets='/api/register/sendregistercode')
+        tab.listen.start(targets='sendregistercode')
+        got_gt = False
         try:
             _click(tab, btn)
-        except Exception:
-            pass
-        pkt = tab.listen.wait(timeout=15)
-        tab.listen.stop()
-        if pkt:
-            try:
-                body = pkt.response.body
-            except Exception:
-                body = None
+            # 等：发码响应，或极验滑块出现
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                if _zbj_geetest_ready(tab):
+                    got_gt = True
+                    break
+                pkt = tab.listen.wait(timeout=0.5)
+                if pkt:
+                    try:
+                        body = pkt.response.body
+                    except Exception:
+                        body = None
+                    if body is not None:
+                        break
             if body is not None:
                 logger.info(f'----猪八戒{mask_phone(phone)}----：{body}')
                 return body
-        # 没抓到：看是不是被极验 slide3 拦了（风控触发时站点要求先过滑块）
-        if tab.run_js("return !!document.querySelector('.geetest_slider,.geetest_panel,.geetest_hide');"):
-            logger.info('猪八戒失败：被极验 slide3 滑块拦截（风控触发，'
-                       '今日反复发码所致；链路本身已验证通过，需人工过滑块或明日重试）')
-            return None
-        logger.info(f'猪八戒第{attempt}次点击未抓到响应，补点重试')
+            if got_gt:
+                if _zbj_solve_geetest(tab):
+                    # 极验通过后页面自动发码
+                    end = time.time() + 12
+                    while time.time() < end:
+                        pkt = tab.listen.wait(timeout=1)
+                        if pkt:
+                            try:
+                                body = pkt.response.body
+                            except Exception:
+                                body = None
+                            if body is not None:
+                                logger.info(f'----猪八戒{mask_phone(phone)}----：{body}')
+                                return body
+                else:
+                    logger.info(f'猪八戒第{attempt}次极验未通过')
+            else:
+                logger.info(f'猪八戒第{attempt}次：未出现极验/未抓到发码响应')
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+
+        # 重载再来一轮（极验失败后面板可能残留）
+        time.sleep(1)
+        tab.get(url, timeout=40)
+        time.sleep(10)
+        tel = btn = None
+        for _ in range(10):
+            tel = _find(tab, 'css=#phoneNumber', timeout=2)
+            btn = _find(tab, 'css=#mobilecode-btn', timeout=2)
+            if tel and btn:
+                break
+            time.sleep(1)
+        if not (tel and btn):
+            break
+        tel.input(phone)
+        agree = _find(tab, 'css=#protocal', timeout=3)
         try:
-            tab.run_js("var b=document.querySelector('#mobilecode-btn');"
-                       "if(b){ if(b.click) b.click();"
-                       "else b.dispatchEvent(new MouseEvent('click',{bubbles:true})); }")
+            if agree and not tab.run_js("return document.querySelector('#protocal').checked"):
+                _click(tab, agree)
         except Exception:
-            pass
-        time.sleep(1.5)
-    logger.info('猪八戒失败：3 次点击均未抓到 /api/register/sendregistercode 响应')
+            if agree:
+                _click(tab, agree)
+        time.sleep(0.5)
+    logger.info('猪八戒失败：3 次均未拿到发码响应')
     return body
 
 
