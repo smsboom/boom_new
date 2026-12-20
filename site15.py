@@ -130,18 +130,19 @@ def minimax(tab, browser, phone, dry_run=True):
     for rnd in range(1, 4):
         tab.listen.start()
         _click(tab, btn)
-        # 等腾讯 iframe 渲染（最多 15 秒，渲染概率性）
+        # 等腾讯 iframe 渲染（run_js 查 rect：DrissionPage 元素引用的 rect
+        # 会失效返回 0，getBoundingClientRect 是准的）
         iframe = None
         for _ in range(15):
             time.sleep(1)
-            iframe = _find(tab, '#tcaptcha_iframe_dy', timeout=2)
-            if iframe:
-                try:
-                    if iframe.rect.width > 0:
-                        break
-                except Exception:
-                    pass
-                iframe = None
+            rect = tab.run_js(
+                "var e=document.querySelector('#tcaptcha_iframe_dy');"
+                "if(!e) return null;"
+                "var r=e.getBoundingClientRect();"
+                "return r.width>0?[r.x,r.y,r.width,r.height]:null;")
+            if rect:
+                iframe = tab.ele('#tcaptcha_iframe_dy', timeout=2)
+                break
         if not iframe:
             tab.listen.stop()
             logger.info(f'minimax第{rnd}轮：腾讯防水墙 iframe 未渲染（IP 风控），重载重试')

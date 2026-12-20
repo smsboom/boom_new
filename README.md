@@ -1,6 +1,6 @@
 # boom
 
-此仓库为测试仓库，不会使用真实手机号测试
+按网站分组的短信验证码自动化脚本仓库。**仅用于自有手机号的合规测试**，禁止用于他人号码。
 
 ## 安装
 
@@ -293,30 +293,30 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 131 | aiwengke | ai问客 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 75.0%（3/4） |
-| 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 134 | xmind | xmind.cn | ✅ 填号->点发送->阿里云「确认您不是机器人」点击复选框（本地链路验证通过，IP 风控拦渲染，云端待验） | 0.0%（0/4） |
-| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | 25.0%（1/4） |
-| 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（3/3） |
-| 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 75.0%（3/4） |
-| 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 20.0%（1/5） |
-| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 0.0%（0/14） |
-| 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
+| 131 | aiwengke | ai问客 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 132 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 66.7%（2/3） |
+| 133 | ppword | ppword | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 134 | xmind | xmind.cn | ✅ 阿里云点击复选框（run_js rect 修复），本地实测发码成功 | — | 20.0%（1/5） |
+| 135 | yunjibang | 云机帮 | ⚠️ 老脚本迁移，待实测 | 33.3%（1/3） |
+| 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（2/2） |
+| 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 66.7%（2/3） |
+| 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 0.0%（0/4） |
+| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 0.0%（0/13） |
+| 140 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
 
 ### `site15.py`（141-150）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 143 | minimax | MiniMax | ✅ account.minimax.cn/unified-login 填号->腾讯防水墙 iframe 拼图（slide_match+CDP 拖动），IP 风控拦渲染，云端待验 | 0.0%（0/4） | 0.0%（0/1） |
-| 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 75.0%（3/4） |
-| 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/3） |
-| 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
-| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/4） |
-| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/5） |
+| 141 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 142 | luca | luca | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 143 | minimax | MiniMax | ✅ 腾讯防水墙 iframe 拼图（run_js rect 修复），本地实测 success | — | 25.0%（1/4） | 0.0%（0/1） |
+| 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 66.7%（2/3） |
+| 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/2） |
+| 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/2） |
+| 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/3） |
+| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/4） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。

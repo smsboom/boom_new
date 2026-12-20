@@ -328,18 +328,19 @@ def xmind(tab, browser, phone, dry_run=True):
     for rnd in range(1, 6):
         tab.listen.start()
         _click(tab, btn)
-        # 等阿里云复选框渲染（最多 15 秒；渲染有抖动，没出来就补点按钮）
+        # 等阿里云复选框渲染（run_js 查 rect：DrissionPage 元素引用的 rect
+        # 会失效返回 0，getBoundingClientRect 是准的）
         checkbox = None
         for _ in range(15):
             time.sleep(1)
-            checkbox = _find(tab, '#aliyunCaptcha-checkbox-body', timeout=1)
-            if checkbox:
-                try:
-                    if checkbox.rect.width > 0:
-                        break
-                except Exception:
-                    pass
-                checkbox = None
+            rect = tab.run_js(
+                "var e=document.querySelector('#aliyunCaptcha-checkbox-body');"
+                "if(!e) return null;"
+                "var r=e.getBoundingClientRect();"
+                "return r.width>0?[r.x,r.y,r.width,r.height]:null;")
+            if rect:
+                checkbox = tab.ele('#aliyunCaptcha-checkbox-body', timeout=2)
+                break
             if _ % 8 == 0:  # 8 秒还没渲染，补点一次按钮触发 captcha
                 try:
                     tab.run_js("var b=document.querySelector('button.btn-primary');"
@@ -361,31 +362,61 @@ def xmind(tab, browser, phone, dry_run=True):
         _click(tab, checkbox)
         logger.info('xmind：已点击「确认您不是机器人」复选框')
         time.sleep(1)
-        # 验证通过后服务端发码：只认 xmind.cn 域名的响应（captcha/alicdn/
-        # cloudauth/google-analytics 的初始化包全部跳过）
-        pkt = None
+        # 验证通过判定（阿里云标准行为）：弹窗加 window-hidden/mask-hidden 类
+        # 或弹窗消失即通过；通过后服务端自动发码
+        passed = False
         deadline = time.time() + 15
         while time.time() < deadline:
-            pkt = tab.listen.wait(timeout=2)
-            if not pkt:
-                continue
             try:
-                u = pkt.request.url
+                pop = tab.ele('#aliyunCaptcha-window-popup', timeout=1)
+                if pop is None:
+                    passed = True
+                    break
+                cls = (pop.attr('class') or '')
+                if 'hidden' in cls.lower():
+                    passed = True
+                    break
+                try:
+                    if pop.states.is_displayed is False:
+                        passed = True
+                        break
+                except Exception:
+                    pass
             except Exception:
-                continue
-            if 'xmind.cn' in u:
+                passed = True
                 break
-            pkt = None
+            # 发码包先到也算过
+            pkt = tab.listen.wait(timeout=1)
+            if pkt:
+                try:
+                    u = pkt.request.url
+                    if 'xmind.cn' in u:
+                        body = pkt.response.body
+                        logger.info(f'----xmind{mask_phone(phone)}----：{body}')
+                        tab.listen.stop()
+                        return body
+                except Exception:
+                    pass
         tab.listen.stop()
-        if pkt:
-            try:
-                body = pkt.response.body
-            except Exception:
-                body = None
-            if body is not None:
-                logger.info(f'----xmind{mask_phone(phone)}----：{body}')
-                return body
-        logger.info(f'xmind第{rnd}轮：验证后未抓到发码响应，重载重试')
+        if passed:
+            # 通过后再等发码响应（服务端自动发码）
+            pkt = None
+            deadline2 = time.time() + 10
+            while time.time() < deadline2:
+                pkt = tab.listen.wait(timeout=2)
+                if not pkt:
+                    continue
+                try:
+                    u = pkt.request.url
+                    if 'xmind.cn' in u:
+                        body = pkt.response.body
+                        logger.info(f'----xmind{mask_phone(phone)}----：{body}')
+                        return body
+                except Exception:
+                    continue
+            logger.info(f'xmind第{rnd}轮：验证通过但未抓到发码响应')
+        else:
+            logger.info(f'xmind第{rnd}轮：验证未通过，重载重试')
         if rnd < 5:
             tab.get(url, timeout=30)
             time.sleep(4)
@@ -921,31 +952,16 @@ def baichuan(tab, browser, phone, dry_run=True):
                     time.sleep(1)
             except Exception:
                 pass
-        # 等弹窗自然渲染（最多 5s）；仍不可见才兜底强显
-        # （强显会打乱 widget 状态机：验证通过后 widget 自隐藏，
-        #   提前强显可能导致回调令牌失效，sms/send 拿不到有效 captcha token）
-        vis = False
-        for _ in range(5):
-            try:
-                st = tab.run_js(
-                    "var p=document.querySelector('#aliyunCaptcha-window-popup');"
-                    "return p?getComputedStyle(p).display:'none';")
-                if st == 'block':
-                    vis = True
-                    break
-            except Exception:
-                pass
-            time.sleep(1)
-        if not vis:
-            try:
-                tab.run_js(
-                    "['aliyunCaptcha-mask','aliyunCaptcha-window-popup']"
-                    ".forEach(id=>{const e=document.getElementById(id);"
-                    "if(e){e.classList.remove('aliyunCaptcha-hidden');"
-                    "e.style.display='block';}})")
-                time.sleep(1.2)
-            except Exception:
-                pass
+        # 强制显示弹窗 + 等渲染（captcha 有时渲染成 display:none）
+        try:
+            tab.run_js(
+                "['aliyunCaptcha-mask','aliyunCaptcha-window-popup']"
+                ".forEach(id=>{const e=document.getElementById(id);"
+                "if(e){e.classList.remove('aliyunCaptcha-hidden');"
+                "e.style.display='block';}})")
+            time.sleep(1.2)
+        except Exception:
+            pass
         bg = piece = btn_el = None
         try:
             bg = tab.ele('#aliyunCaptcha-img', timeout=5)
@@ -1076,7 +1092,7 @@ def baichuan(tab, browser, phone, dry_run=True):
                     calib.append((moved + extra, p_now - piece_start))
 
         tab.actions.release()
-        time.sleep(3.0)
+        time.sleep(1.5)
         if popup_passed():
             ok = True
             break
