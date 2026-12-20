@@ -1,0 +1,23 @@
+name: netdiag
+on:
+  workflow_dispatch:
+jobs:
+  net:
+    runs-on: ubuntu-latest
+    steps:
+      - name: diag
+        run: |
+          set -x
+          date
+          getent ahosts www.guhai.com.cn | head -20 || true
+          for host in www.guhai.com.cn guhai.com.cn m.guhai.com.cn; do
+            echo "== $host ipv4 =="
+            curl -4 -sS -o /dev/null -w "%{http_code} connect=%{time_connect} total=%{time_total}\n" --max-time 25 "https://$host/register.html" || echo "curl4 fail $?"
+            echo "== $host ipv6 =="
+            curl -6 -sS -o /dev/null -w "%{http_code} connect=%{time_connect} total=%{time_total}\n" --max-time 15 "https://$host/register.html" || echo "curl6 fail $?"
+            echo "== $host http =="
+            curl -4 -sS -o /dev/null -w "%{http_code} connect=%{time_connect} total=%{time_total}\n" --max-time 20 "http://$host/register.html" || echo "curl4-http fail $?"
+          done
+          echo "== baidu =="
+          curl -4 -sS -o /dev/null -w "%{http_code}\n" --max-time 15 https://www.baidu.com/ || true
+          echo "== done =="
