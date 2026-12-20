@@ -209,7 +209,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 76 | haier | 海尔招聘 | ✅ base64 图验证码 a8 重试 | 62.5%（5/8） |
 | 77 | abiz | 百卓 ERP | ✅ ddddocr.slide_match 定位百度 fcaptcha + 动态显示宽拖动，retCode 0；Actions 实测 | 40.0%（4/10） |
 | 78 | guhai | 股海网 | ✅ Actions 国内代理 + geetest 直连绕过 + 极验滑块 + sscpc 发码；实测成功 | 7.7%（1/13） |
-| 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 0.0%（0/8） |
+| 79 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 11.1%（1/9） |
 | 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 0.0%（0/8） |
 
 ### `site09.py`（81-90）
