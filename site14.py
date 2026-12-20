@@ -591,7 +591,10 @@ def baichuan(tab, browser, phone, dry_run=True):
     - 登录入口 text=登录；手机号 input.phone-input；发送按钮 button.captcha-btn
       （旧选择器 #headlessui-dialog-panel-\\:r2\\: 已失效）
     - 点发送后弹阿里云滑块：#aliyunCaptcha-img（背景）/#aliyunCaptcha-puzzle（拼图）/
-      #aliyunCaptcha-sliding-slider（滑块），复用 captcha.solve_slider
+      #aliyunCaptcha-sliding-slider（滑块）
+    - 滑块求解用校准方案（移植自 site04 aihaoji）：阿里云拼图块起步几乎不动
+      （鼠标 35px 块只移 7px），鼠标位移与拼图位移非线性映射，朴素 1:1 拖动
+      块落不进缺口，服务端判 503；先验校准表 + 拖后实测残差 + 局部斜率补拖
     - 滑块通过后服务端自动发码，监听非静态包抓响应
     """
     url = 'https://www.baichuan-ai.com/home'
@@ -618,12 +621,120 @@ def baichuan(tab, browser, phone, dry_run=True):
             break
         time.sleep(1)
 
-    # 过滑块（最多 4 轮；bias=0 实测服务端验证通过；失败后弹窗会关，
-    # 需要重新点发送按钮重开滑块）
+    # 过滑块（校准方案，移植自 site04 aihaoji——阿里云拼图块起步几乎不动，
+    # 鼠标位移与拼图位移非线性映射，朴素 1:1 拖动块落不进缺口，服务端判 503）
+    # 先验校准表：鼠标累计位移 -> 拼图相对偏移（300px 宽基准，实测）
+    PRIOR_CALIB = [(35.0, 7.0), (70.0, 22.8), (105.0, 47.2), (140.0, 80.3),
+                   (175.0, 122.2), (210.0, 172.7), (245.0, 231.9)]
+    PRIOR_WIDTH = 300.0
+
+    def js_rect(ele):
+        r = tab.run_js(
+            'const e=arguments[0]; if(!e) return null;'
+            'const r=e.getBoundingClientRect();'
+            'return [r.x, r.y, r.width, r.height];', ele)
+        return [float(v) for v in r] if r else None
+
+    def rel_x(piece, bg):
+        return js_rect(piece)[0] - js_rect(bg)[0]
+
+    def predict_mouse(target, table):
+        pts = [(0.0, 0.0)] + sorted(table)
+        if len(pts) < 3:
+            return None
+        for (m1, p1), (m2, p2) in zip(pts, pts[1:]):
+            if m2 <= m1 + 0.5 or p2 <= p1 + 0.5:
+                continue
+            if p1 - 1 <= target <= p2 + 1:
+                r = max(0.0, min(1.0, (target - p1) / (p2 - p1)))
+                return m1 + r * (m2 - m1)
+        seg = [(m, p) for m, p in pts if p > 0]
+        if len(seg) >= 2:
+            (m1, p1), (m2, p2) = seg[-2], seg[-1]
+            if m2 > m1 + 2 and p2 > p1 + 1:
+                slope = (p2 - p1) / (m2 - m1)
+                return max(0.0, m2 + (target - p2) / slope)
+        return None
+
+    def local_slope(default=1.3):
+        pts = [(m, p) for m, p in calib if p > 0]
+        if len(pts) >= 2:
+            (m1, p1), (m2, p2) = pts[-2], pts[-1]
+            if m2 > m1 + 2 and p2 > p1 + 1:
+                s = (p2 - p1) / (m2 - m1)
+                if 0.15 <= s <= 3.0:
+                    return s
+        return default
+
+    def begin_drag(handle):
+        ac = tab.actions
+        ac.move_to(handle)
+        time.sleep(random.uniform(0.25, 0.45))
+        ac.hold(handle)
+        time.sleep(random.uniform(0.12, 0.25))
+
+    def drag_like_human(handle, distance):
+        begin_drag(handle)
+        cur = 0.0
+        for dx, dy, dur in _gen_traj(abs(distance)):
+            tab.actions.move(offset_x=dx, offset_y=dy, duration=dur)
+            cur += dx
+
+    def _gen_traj(distance):
+        """拟人轨迹（与 captcha.gen_trajectory 同款：ease_out_expo + 过冲回拉）"""
+        if distance <= 0:
+            return [(0, 0, 0.05)]
+        count = 30 + int(distance / 2)
+        t = random.randint(50, 100)
+        _x, abs_track = 0, []
+        for i in range(count):
+            x = round((1 if t == 1 else 1 - pow(2, -10 * (i / count))) * distance)
+            t += random.randint(10, 20)
+            if x != _x:
+                abs_track.append((x, t))
+                _x = x
+        pts, prev_x, prev_t = [], 0, 0
+        for x, tt in abs_track:
+            pts.append((x - prev_x, 0, max((tt - prev_t) / 1000.0, 0.005)))
+            prev_x, prev_t = x, tt
+        for dx in (5, 2, 3):
+            pts.append((dx, round(random.uniform(1, 3)), 0.1))
+        pts.append((0, 0, 0.1))
+        for dx in (-3, -2, -5):
+            pts.append((dx, round(random.uniform(1, 3)), 0.1))
+        return pts
+
+    def popup_passed():
+        try:
+            pop = tab.ele('#aliyunCaptcha-window-popup', timeout=1)
+            if pop:
+                try:
+                    if 'hidden' in (pop.attr('class') or '').lower():
+                        return True
+                except Exception:
+                    pass
+                try:
+                    if not pop.states.is_displayed:
+                        return True
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        try:
+            text = tab.ele('css=body', timeout=2).text or ''
+        except Exception:
+            text = ''
+        if '验证成功' in text:
+            return True
+        if any(k in text for k in ('验证码已发送', '短信已发送', '秒后重新获取',
+                                   '重新获取验证码', '短信发送失败', '发送过验证码')):
+            return True
+        return False
+
+    calib = []
     ok = False
     for round_no in range(1, 5):
         if not tab.ele('#aliyunCaptcha-sliding-slider', timeout=1):
-            # 滑块不在了，重开
             try:
                 _click(tab, btn)
                 for _ in range(10):
@@ -632,21 +743,142 @@ def baichuan(tab, browser, phone, dry_run=True):
                     time.sleep(1)
             except Exception:
                 pass
-        # 实测渲染宽度传入 display_w（默认 300 可能与实际不符，拖动距离换算偏差服务端判废）
-        disp_w = 300
+        # 强制显示弹窗 + 等渲染（captcha 有时渲染成 display:none）
         try:
-            disp_w = tab.run_js(
-                "var e=document.querySelector('#aliyunCaptcha-img');"
-                "return e?Math.round(e.getBoundingClientRect().width):300") or 300
+            tab.run_js(
+                "['aliyunCaptcha-mask','aliyunCaptcha-window-popup']"
+                ".forEach(id=>{const e=document.getElementById(id);"
+                "if(e){e.classList.remove('aliyunCaptcha-hidden');"
+                "e.style.display='block';}})")
+            time.sleep(1.2)
         except Exception:
             pass
-        logger.info(f'百川：阿里云背景图渲染宽度 {disp_w}px')
-        ok = solve_slider(tab, bg_sel='#aliyunCaptcha-img',
-                          handle_sel='#aliyunCaptcha-sliding-slider',
-                          captcha_sel='#aliyunCaptcha-window-popup',
-                          success_text=('验证成功',), btn_text='获取验证码',
-                          display_w=disp_w, bias=0)
-        if ok:
+        bg = piece = btn_el = None
+        try:
+            bg = tab.ele('#aliyunCaptcha-img', timeout=5)
+            piece = tab.ele('#aliyunCaptcha-puzzle', timeout=5)
+            btn_el = tab.ele('#aliyunCaptcha-sliding-slider', timeout=5)
+        except Exception:
+            pass
+        if not (bg and piece and btn_el):
+            logger.info(f'百川第{round_no}轮：滑块元素没找全')
+            continue
+
+        # 等元素真的有尺寸（渲染完成）
+        rendered = False
+        for _ in range(8):
+            try:
+                if bg.rect.width > 0 and btn_el.rect.width > 0:
+                    rendered = True
+                    break
+            except Exception:
+                pass
+            time.sleep(1)
+        if not rendered:
+            logger.info(f'百川第{round_no}轮：滑块渲染超时')
+            continue
+
+        # 量坐标 + 算目标鼠标位移
+        try:
+            bg_r = js_rect(bg)
+            natural_w = float(tab.run_js(
+                'return arguments[0].naturalWidth || arguments[0].width', bg)
+                or bg_r[2])
+            scale = bg_r[2] / natural_w if natural_w else 1.0
+            piece_start = js_rect(piece)[0] - bg_r[0]
+            # 缺口定位：captcha.detect_gap（CCORR_NORMED alpha 掩码）
+            import cv2
+            import numpy as np
+            from captcha import decode_img, detect_gap
+            bg_img = decode_img(bg.attr('src') or '')
+            pc_img = decode_img(piece.attr('src') or '')
+            if bg_img is not None and pc_img is not None:
+                gap_x, _x0 = detect_gap(bg_img, pc_img)
+                target_rel = gap_x * scale
+                want_move = target_rel - piece_start
+                logger.info(f'百川第{round_no}轮：scale={scale:.3f} '
+                           f'piece_start={piece_start:.1f} want_move={want_move:.1f}')
+            else:
+                want_move = None
+        except Exception as ex:
+            logger.info(f'百川第{round_no}轮：坐标/定位失败 {type(ex).__name__}: {ex}')
+            want_move = None
+
+        if want_move is None or abs(want_move) < 1:
+            logger.info(f'百川第{round_no}轮：缺口定位无效，重开重试')
+            try:
+                tab.ele('#aliyunCaptcha-btn-refresh').click(by_js=True)
+                time.sleep(2)
+            except Exception:
+                pass
+            continue
+
+        # 选校准表：先验表（按实际宽度缩放）或空表（首次分段实测）
+        if calib:
+            use_table = calib
+            table_src = '实测'
+        else:
+            k_w = bg_r[2] / PRIOR_WIDTH
+            use_table = [(m * k_w, p * k_w) for m, p in PRIOR_CALIB]
+            table_src = '先验'
+        m_est = predict_mouse(target_rel, use_table) if use_table else None
+        if m_est is not None:
+            m_est = max(8.0, min(m_est, 268.0))
+            drag_like_human(btn_el, m_est)
+            time.sleep(0.75)
+            p_now = rel_x(piece, bg)
+            resid0 = target_rel - p_now
+            calib.append((m_est, p_now - piece_start))
+            logger.info(f'百川第{round_no}轮：按{table_src}表拖 {m_est:.1f}px -> '
+                       f'拼图偏移={p_now - piece_start:.1f} 目标={want_move:.1f} '
+                       f'残差={resid0:.1f}')
+            # 残差修正（最多两轮，局部斜率补拖）
+            for _ in range(2):
+                resid = target_rel - p_now
+                if abs(resid) <= 3.0:
+                    break
+                extra = max(-70.0, min(70.0, resid / local_slope()))
+                if abs(extra) < 1.5:
+                    break
+                cur_drag = 0.0
+                for dx, dy, dur in _gen_traj(abs(extra)):
+                    tab.actions.move(offset_x=dx * (1 if extra >= 0 else -1),
+                                    offset_y=dy, duration=dur)
+                    cur_drag += dx
+                moved_total = m_est + cur_drag
+                time.sleep(0.75)
+                p_now = rel_x(piece, bg)
+                calib.append((moved_total, p_now - piece_start))
+                logger.info(f'百川第{round_no}轮：补拖 {extra:.1f}px -> '
+                           f'残差={target_rel - p_now:.1f}')
+        else:
+            # 无校准表：分段实测（每 35px 读一次拼图位置）
+            logger.info(f'百川第{round_no}轮：先验表不可用，分段实测映射')
+            moved = 0.0
+            step = 35.0
+            while moved < want_move - 5 and moved < 268:
+                drag_like_human(btn_el, min(step, want_move - moved))
+                moved += step
+                time.sleep(0.6)
+                p_now = rel_x(piece, bg)
+                calib.append((moved, p_now - piece_start))
+                logger.info(f'百川分段实测：鼠标 {moved:.0f}px -> 拼图 '
+                           f'{p_now - piece_start:.1f}px')
+            if abs(want_move - moved) > 3 and calib:
+                resid = target_rel - rel_x(piece, bg)
+                extra = max(-70.0, min(70.0, resid / local_slope()))
+                if abs(extra) >= 1.5:
+                    for dx, dy, dur in _gen_traj(abs(extra)):
+                        tab.actions.move(offset_x=dx * (1 if extra >= 0 else -1),
+                                    offset_y=dy, duration=dur)
+                    time.sleep(0.75)
+                    p_now = rel_x(piece, bg)
+                    calib.append((moved + extra, p_now - piece_start))
+
+        tab.actions.release()
+        time.sleep(1.5)
+        if popup_passed():
+            ok = True
             break
         logger.info(f'百川第{round_no}轮：滑块未通过，重开重试')
         time.sleep(1.5)
