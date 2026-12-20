@@ -50,15 +50,254 @@ def doubao(tab, browser, phone, dry_run=True):
 
 
 def kye(tab, browser, phone, dry_run=True):
-    tab.get('https://uc.ky-express.com/#/login/password?sourceFrom=website')
-    time.sleep(2)
-    tab.ele('text=短信登录').click()
-    time.sleep(1)
-    inp = tab.ele('css=input[type=tel]')
-    inp.input(phone)
+    """12 跨越速运：短信登录 -> 手机号 -> 勾协议 -> 腾讯防水墙拼图滑块 -> 重发短信。
+
+    2026-12-20 实测：
+    - https://uc.ky-express.com/#/login/password?sourceFrom=website
+      点「短信登录」tab；手机号 input[type=tel]；协议是可见的
+      .agreement .check-box-wrap（图标 unchecked→checked）；按钮 button.smsText；
+    - 点获取验证码先 POST .../web.login.verification.sendSmsCode，常返回
+      code=264587「错误次数太多」并弹 .tencent-captcha-dy 拼图；
+    - 腾讯图片：img_index=0 是 682x620 RGBA sprite，img_index=1 是 672x390 背景；
+      拼图块来自 sprite 的 background-size/background-position 裁切；
+    - ddddocr.slide_match 给出背景上的缺口 x，再换算成拖动距离：
+      gap_x * (背景显示宽/背景自然宽) - (拼图块初始相对 x)；
+    - 拖 .tencent-captcha-dy__slider-block；成功后弹「验证成功」并再次
+      POST sendSmsCode，返回 {'code': 0, 'success': True} 才是真发码。
+    """
+    try:
+        import cv2
+        import numpy as np
+        import ddddocr
+    except Exception as ex:
+        logger.info(f'跨越速运失败：缺少 cv2/numpy/ddddocr 依赖 {ex}'); return None
+
+    # DrissionPage 的临时 profile 可能复用，残留的协议/隐私 localStorage 会让
+    # 页面出现「已勾选但内部 consent=false」的怪状态；先清干净再重载
+    tab.get('https://uc.ky-express.com/#/login/password?sourceFrom=website', timeout=40)
+    try:
+        tab.run_cdp('Network.clearBrowserCookies')
+        tab.run_js("try{localStorage.clear();sessionStorage.clear();}catch(e){}")
+        tab.get('https://uc.ky-express.com/#/login/password?sourceFrom=website', timeout=40)
+    except Exception:
+        pass
+    time.sleep(6)
+    for t in tab.eles('css=.tabs-container-wrap .tab-item-wrap'):
+        try:
+            if '短信登录' in (t.text or ''):
+                t.click(); break
+        except Exception:
+            pass
+    time.sleep(1.5)
+    inp = tab.ele('css=input[type=tel]', timeout=8)
+    if not inp:
+        logger.info('跨越速运失败：未找到手机号输入框'); return None
+    inp.input(phone); time.sleep(0.6)
+
+    # 可见的协议勾选框（页面里还有隐藏的「记住密码」同名 .check-box-wrap）
+    try:
+        st = tab.run_js(
+            "var icons=[...document.querySelectorAll('.agreement .check-box-icon-content')]"
+            ".filter(e=>e.getBoundingClientRect().width>0);"
+            "return icons.length?icons[0].className:null;")
+        if st is not None and 'checked' not in (st or ''):
+            tab.run_js(
+                "var els=[...document.querySelectorAll('.agreement .check-box-wrap')]"
+                ".filter(e=>e.getBoundingClientRect().width>0);"
+                "if(els[0])els[0].click();")
+            time.sleep(0.6)
+            # 点协议可能弹「温馨提示」隐私确认框，挡住发送按钮
+            tab.run_js(
+                "var ds=[...document.querySelectorAll('.el-dialog__wrapper')]"
+                ".filter(e=>e.getBoundingClientRect().width>0);"
+                "for(var d of ds){var b=d.querySelector('.el-button--primary');"
+                "if(b){b.click();break;}}"
+                "var cs=[...document.querySelectorAll('*')].filter(e=>{var r=e.getBoundingClientRect();"
+                "return r.width>0&&r.height>0&&e.innerText&&e.innerText.includes('同意并继续');});"
+                "cs.sort((a,b)=>a.getBoundingClientRect().width*a.getBoundingClientRect().height-"
+                "b.getBoundingClientRect().width*b.getBoundingClientRect().height);"
+                "if(cs[0])cs[0].click();")
+            time.sleep(0.5)
+            st = tab.run_js(
+                "var icons=[...document.querySelectorAll('.agreement .check-box-icon-content')]"
+                ".filter(e=>e.getBoundingClientRect().width>0);"
+                "return icons.length?icons[0].className:null;")
+        if 'checked' not in (st or ''):
+            logger.info(f'跨越速运失败：协议勾选未生效 ({st})'); return None
+    except Exception as ex:
+        logger.info(f'跨越速运协议勾选异常：{type(ex).__name__}: {ex}'); return None
+
     if dry_run:
         logger.info('跨越速运 dry-run 通过'); return None
-    logger.info('跨越速运失败：强制滑块验证，无法通过'); return None
+
+    def click_send():
+        tab.run_js(
+            "var els=[...document.querySelectorAll('button.smsText')]"
+            ".filter(e=>e.getBoundingClientRect().width>0);"
+            "if(els[0])els[0].click();")
+
+    def dismiss_privacy():
+        try:
+            return bool(tab.run_js(
+                "var ds=[...document.querySelectorAll('.el-dialog__wrapper')]"
+                ".filter(e=>e.getBoundingClientRect().width>0);"
+                "for(var d of ds){var b=d.querySelector('.el-button--primary');"
+                "if(b){b.click();return true;}}"
+                "var cs=[...document.querySelectorAll('*')].filter(e=>{var r=e.getBoundingClientRect();"
+                "return r.width>0&&r.height>0&&e.innerText&&e.innerText.includes('同意并继续');});"
+                "cs.sort((a,b)=>a.getBoundingClientRect().width*a.getBoundingClientRect().height-"
+                "b.getBoundingClientRect().width*b.getBoundingClientRect().height);"
+                "if(cs[0]){cs[0].click();return true;}return false;"))
+        except Exception:
+            return False
+
+    def get_imgs(imgs):
+        for _ in range(25):
+            # 发送时可能才弹隐私「温馨提示」，会挡住后续点击
+            if dismiss_privacy():
+                time.sleep(0.8)
+                continue
+            pkt = tab.listen.wait(timeout=0.7)
+            if not pkt:
+                continue
+            try:
+                u = pkt.request.url or ''
+            except Exception:
+                continue
+            if 'getcapbysig' in u:
+                idx = ('0' if 'img_index=0' in u else
+                       '1' if 'img_index=1' in u else None)
+                if idx:
+                    try:
+                        raw = pkt.response.body
+                        if isinstance(raw, str):
+                            raw = raw.encode('latin-1', 'ignore')
+                        imgs[idx] = raw
+                    except Exception:
+                        pass
+            elif 'sendSmsCode' in u:
+                try:
+                    b = pkt.response.body
+                except Exception:
+                    continue
+                logger.info(f'跨越速运 sendSmsCode 响应：{str(b)[:200]}')
+                if isinstance(b, dict) and b.get('success') is True:
+                    return b
+            if '0' in imgs and '1' in imgs:
+                break
+        return None
+
+    tab.listen.start(targets=['getcapbysig', 'sendSmsCode'])
+    try:
+        dismiss_privacy()
+        click_send()
+        imgs = {}
+        for attempt in range(1, 4):
+            b = get_imgs(imgs)
+            if b is not None:              # 无需滑块直接成功
+                logger.info(f'----跨越速运{mask_phone(phone)}----：{b}'); return b
+            if '0' not in imgs or '1' not in imgs:
+                logger.info(f'跨越速运第{attempt}次：未抓到腾讯拼图图片'); break
+
+            for _ in range(20):
+                if tab.ele('css=.tencent-captcha-dy__slider-block', timeout=1):
+                    break
+                time.sleep(0.5)
+            meta = tab.run_js(
+                "var bg=document.querySelector('.tencent-captcha-dy__verify-bg-img'),"
+                "fg=document.querySelector('.tencent-captcha-dy__fg-item');"
+                "if(!bg||!fg)return null;"
+                "var s=getComputedStyle(fg),b=getComputedStyle(bg);"
+                "var r=fg.getBoundingClientRect(),br=bg.getBoundingClientRect();"
+                "return {bs:s.backgroundSize,bp:s.backgroundPosition,"
+                "fw:r.width,fh:r.height,fx:r.x,bw:br.width,bx:br.x};")
+            if not meta:
+                logger.info(f'跨越速运第{attempt}次：拼图 DOM 未就绪')
+                continue
+            try:
+                sprite = cv2.imdecode(np.frombuffer(imgs['0'], np.uint8),
+                                      cv2.IMREAD_UNCHANGED)
+                bg_img = cv2.imdecode(np.frombuffer(imgs['1'], np.uint8),
+                                      cv2.IMREAD_UNCHANGED)
+                if sprite is None or bg_img is None:
+                    raise ValueError('decode failed')
+                bsw, bsh = [float(x.replace('px', '')) for x in meta['bs'].split()[:2]]
+                bpx, bpy = [float(x.replace('px', '')) for x in meta['bp'].split()[:2]]
+                sx = sprite.shape[1] / bsw
+                sy = sprite.shape[0] / bsh
+                x0 = int(round(-bpx * sx)); y0 = int(round(-bpy * sy))
+                w = int(round(meta['fw'] * sx)); h = int(round(meta['fh'] * sy))
+                crop = np.ascontiguousarray(sprite[y0:y0 + h, x0:x0 + w])
+                ok, buf = cv2.imencode('.png', crop)
+                if not ok:
+                    raise ValueError('crop encode failed')
+                ocr = ddddocr.DdddOcr(det=False, ocr=False, show_ad=False)
+                res = ocr.slide_match(buf.tobytes(), imgs['1'], simple_target=True)
+                target = res.get('target') if isinstance(res, dict) else None
+                if not target:
+                    raise ValueError(f'slide_match no target: {res}')
+                gap_x = int(target[0])
+                scale = meta['bw'] / float(bg_img.shape[1])
+                dist = gap_x * scale - (meta['fx'] - meta['bx'])
+                logger.info(f'跨越速运第{attempt}次：gap_x={gap_x} 拖动 {dist:.1f}px')
+                if dist <= 0:
+                    raise ValueError(f'bad dist {dist}')
+            except Exception as ex:
+                logger.info(f'跨越速运第{attempt}次：拼图定位失败 {type(ex).__name__}: {ex}')
+                try:
+                    tab.run_js("var e=document.querySelector('.tencent-captcha-dy__footer-icon--refresh');"
+                               "if(e)e.click();")
+                except Exception:
+                    pass
+                imgs = {}; time.sleep(1.5)
+                continue
+
+            handle = tab.ele('css=.tencent-captcha-dy__slider-block', timeout=4)
+            if not handle:
+                logger.info('跨越速运：未找到滑块'); break
+            try:
+                ac = tab.actions
+                ac.move_to(handle); time.sleep(0.25)
+                ac.hold(handle); time.sleep(0.15)
+                for dx, dy, dur in gen_trajectory(dist):
+                    ac.move(dx, dy, duration=dur)
+                time.sleep(0.15); ac.release()
+            except Exception as ex:
+                logger.info(f'跨越速运滑块拖动异常：{type(ex).__name__}: {ex}')
+                break
+
+            # 等验证成功后的第二次 sendSmsCode（第一次是 264587 风险提示）
+            end = time.time() + 15
+            while time.time() < end:
+                pkt = tab.listen.wait(timeout=1)
+                if not pkt:
+                    continue
+                try:
+                    u = pkt.request.url or ''
+                except Exception:
+                    continue
+                if 'sendSmsCode' not in u:
+                    continue
+                try:
+                    b = pkt.response.body
+                except Exception:
+                    continue
+                if isinstance(b, dict) and b.get('success') is True:
+                    logger.info(f'----跨越速运{mask_phone(phone)}----：{b}')
+                    return b
+            logger.info(f'跨越速运第{attempt}次：滑块后未拿到成功发码响应')
+            imgs = {}
+            try:
+                tab.run_js("var e=document.querySelector('.tencent-captcha-dy__footer-icon--refresh');"
+                           "if(e)e.click();")
+            except Exception:
+                pass
+            time.sleep(1.5)
+        logger.info('跨越速运失败：腾讯拼图滑块未通过/未拿到成功响应')
+        return None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
 
 
 def webcsdn(tab, browser, phone, dry_run=True):
