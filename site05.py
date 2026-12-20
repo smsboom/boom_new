@@ -216,43 +216,91 @@ def qingtu(tab, browser, phone, dry_run=True):
 
 
 def flowus(tab, browser, phone, dry_run=True):
-    """46 FlowUs息流：登录弹窗 -> 验证码登录 -> 填手机号 -> 继续 (api/phones/{phone}/captchas)。"""
-    tab.get('https://flowus.cn/product', timeout=20)
+    """46 FlowUs息流：
+    https://flowus.cn/product -> 右上角「登录/注册」->「使用验证码登录」->
+    填手机号 -> 点主按钮（实测「继续」，新版可能显示「注册」）->
+    POST /api/phones/{phone}/captchas -> {'code':200,'data':True}，
+    页面提示「验证码已发送」并开始 59s 倒计时。
+
+    2026-12-20 实测：默认 800 宽是移动端布局，右上角桌面入口 display:none；
+    必须先设置 >=1024 的桌面视口。弹窗里同时存在密码/验证码两套表单和多个
+    同名按钮，必须按可见元素点击主按钮 button.t-btn-login。
+    """
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://flowus.cn/product', timeout=40)
+    time.sleep(6)
+
+    clicked = False
+    try:
+        clicked = bool(tab.run_js(
+            "var es=[...document.querySelectorAll('*')].filter(e=>{"
+            "var r=e.getBoundingClientRect();"
+            "return r.width>0&&r.height>0&&(e.innerText||'').trim()==='登录/注册';});"
+            "if(es.length){var x=es.find(e=>e.children.length===0)||es[0];"
+            "x.click();return true}return false;"))
+    except Exception:
+        clicked = False
+    if not clicked:
+        entry = _find(tab, 'text=免费使用', 'text=登录', timeout=5)
+        if not entry:
+            logger.info('FlowUs失败：未找到登录入口'); return None
+        _click(entry)
     time.sleep(3)
-    entry = _find(tab, 'text=免费使用', 'text=登录', timeout=6)
-    if not entry:
-        logger.info('FlowUs失败：未找到登录入口'); return None
-    _click(entry)
-    time.sleep(3)
-    sms = _find(tab, 'text=使用验证码登录', timeout=5)
-    if sms:
-        _click(sms)
-        time.sleep(1.5)
+
+    sms = _find(tab, 'text=使用验证码登录', timeout=6)
+    if not sms:
+        logger.info('FlowUs失败：未找到使用验证码登录'); return None
+    _click(sms)
+    time.sleep(1.5)
+
     tel = _find(tab, 'css=input[placeholder*="手机号"]', timeout=6)
     if not tel:
         logger.info('FlowUs失败：未找到手机号输入框'); return None
-    tel.input(phone)
+    tel.input(phone); time.sleep(0.4)
     if dry_run:
         logger.info('FlowUs dry-run 通过'); return None
+
+    btn = None
+    for e in tab.eles('css=button.t-btn-login'):
+        try:
+            if e.states.is_displayed:
+                btn = e; break
+        except Exception:
+            pass
+    if not btn:
+        for e in tab.eles('text=继续') + tab.eles('text=注册'):
+            try:
+                if e.states.is_displayed:
+                    btn = e; break
+            except Exception:
+                pass
+    if not btn:
+        logger.info('FlowUs失败：未找到继续/注册按钮'); return None
+
     tab.listen.start(targets='/captchas')
     try:
-        btn = _find(tab, 'text=继续', timeout=5)
-        if not btn:
-            logger.info('FlowUs失败：未找到继续按钮'); return None
         _click(btn)
-        pkt = tab.listen.wait(timeout=12)
+        pkt = tab.listen.wait(timeout=15)
     except Exception as e:
         logger.info(f'FlowUs失败：{type(e).__name__}: {e}'); pkt = None
     finally:
-        tab.listen.stop()
+        try: tab.listen.stop()
+        except Exception: pass
     if not pkt:
-        logger.info('FlowUs失败：未抓到响应'); return None
+        logger.info('FlowUs失败：未抓到 /captchas 响应'); return None
     try:
         body = pkt.response.body
     except Exception:
         body = None
     logger.info(f'----FlowUs{mask_phone(phone)}----：{body}')
-    return body
+    if isinstance(body, dict) and body.get('code') == 200 and body.get('data') is True:
+        return body
+    logger.info('FlowUs失败：接口未返回发送成功')
+    return None
 
 
 def pic49(tab, browser, phone, dry_run=True):
