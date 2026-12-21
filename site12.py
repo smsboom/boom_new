@@ -817,6 +817,7 @@ def bacaoo(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 117
 def bce(tab, browser, phone, dry_run=True):
+    logger.info('bce已跳过：站点失效/无入口，直接返回失败'); return None
     """117 百度智能云（原 g12）：注册页已改版，原 `#register_mobile` + `#vcode-slide-button708`
     百度滑块下线；现填手机号点「发送验证码」弹百度旋转验证码（`passport.baidu.com/cap/style`
     + `/cap/img`），无 `vcode` 滑块节点。旋转验证码按约定不硬攻。"""
