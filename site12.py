@@ -193,69 +193,6 @@ def ccf(tab, browser, phone, dry_run=True):
 
 
 # ---------------------------------------------------------------- 112
-def ysw(tab, browser, phone, dry_run=True):
-    logger.info('ysw已跳过：站点失效/无入口，直接返回失败'); return None
-    """112 钻石网（原 b12）：原注册表单 `#r_username` + `#r_captcha_code > img` +
-    `?act=captchas`，现首页「注册」链接 target=_blank 开新标签（无头下新标签是
-    chrome://newtab/，注册面板未真正打开），原表单节点全部下线。保留改版后的
-    新窗口检测 + 图形码兜底链路。"""
-    tab.get('https://www.ilovezuan.com/', timeout=35)
-    time.sleep(3)
-    reg = None
-    for e in (tab.eles('css=a') or []):
-        if '注册' in (e.text or ''):
-            reg = e
-            break
-    if dry_run:
-        logger.info('钻石网 dry-run 通过'); return None
-    if not reg:
-        logger.info('钻石网失败：未找到注册入口'); return None
-    try:
-        reg.click()
-    except Exception:
-        _js(reg)
-    time.sleep(3)
-    # 注册在新标签打开，找含注册表单的 tab
-    target = None
-    for tid in tab.browser.tab_ids:
-        try:
-            t2 = tab.browser.get_tab(tid)
-            if t2.ele('#r_username', timeout=1) or t2.ele('css=input[placeholder*="手机号"]', timeout=1):
-                target = t2
-                break
-        except Exception:
-            continue
-    if not target:
-        logger.info('钻石网失败：注册新标签未加载表单（target=_blank 在无头环境未打开）'); return None
-    tel = _find(target, '#r_username', 'css=input[placeholder*="手机号"]', timeout=4)
-    img = _find(target, 'css=#r_captcha_code > img', 'css=img[id*=captcha]', timeout=3)
-    inp = _find(target, '#r_captchacode', 'css=input[id*=captcha]', timeout=3)
-    btn = _find(target, '#reg_get_code', 'text=获取验证码', timeout=3)
-    if not (tel and img and inp and btn):
-        logger.info('钻石网失败：注册表单节点不全'); return None
-    _fill(tel, phone)
-    end = time.time() + 14
-    while time.time() < end:
-        raw = _img_bytes_requests(target, img, target.url)
-        code = _ocr_char(raw, 6)
-        _fill(inp, code)
-        target.listen.start()
-        try:
-            btn.click(by_js=True)
-        except Exception:
-            _js(btn)
-        body = _wait_pkt(target, '钻石网', ['act=captchas', 'captcha', 'sms'], timeout=8)
-        try:
-            target.listen.stop()
-        except Exception:
-            pass
-        if body is not None and str(body).strip() not in ('', 'None'):
-            return body
-        try:
-            img.click(); time.sleep(1)
-        except Exception:
-            break
-    logger.info('钻石网失败：图形码多次重试未成功'); return None
 
 
 # ---------------------------------------------------------------- 113
@@ -817,34 +754,6 @@ def bacaoo(tab, browser, phone, dry_run=True):
 
 
 # ---------------------------------------------------------------- 117
-def bce(tab, browser, phone, dry_run=True):
-    logger.info('bce已跳过：站点失效/无入口，直接返回失败'); return None
-    """117 百度智能云（原 g12）：注册页已改版，原 `#register_mobile` + `#vcode-slide-button708`
-    百度滑块下线；现填手机号点「发送验证码」弹百度旋转验证码（`passport.baidu.com/cap/style`
-    + `/cap/img`），无 `vcode` 滑块节点。旋转验证码按约定不硬攻。"""
-    tab.get('https://login.bce.baidu.com/new-reg?tpl=bceplat&from=portal', timeout=35)
-    time.sleep(3)
-    tel = _find(tab, '#register_mobile', timeout=5)
-    if dry_run:
-        logger.info('百度智能云 dry-run 通过'); return None
-    if not tel:
-        logger.info('百度智能云失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    tab.listen.start()
-    btn = tab.ele('css=button:contains(发送验证码)', timeout=3) or _find(tab, 'css=.validate-code-time-btn-2d147', timeout=3)
-    if btn:
-        try:
-            btn.click()
-        except Exception:
-            _js(btn)
-    body = _wait_pkt(tab, '百度智能云', ['/api/iam', 'sms', 'send'], timeout=12)
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    if body is None:
-        logger.info('百度智能云失败：点发送弹百度旋转验证码（passport.baidu.com/cap），按约定不硬攻')
-    return body
 
 
 # ---------------------------------------------------------------- 118
