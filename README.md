@@ -303,7 +303,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（7/7） |
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 87.5%（7/8） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 50.0%（5/10） |
-| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 10.0%（2/20） |
+| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 14.3%（3/21） |
 | 140 | qingting | 蜻蜓 | ✅ 登录弹窗左上角电脑图标→注册 tab→填表单发码（errorno:0），Actions 实测成功 | 44.4%（4/9） |
 
 ### `site15.py`（141-150）
