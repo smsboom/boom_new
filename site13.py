@@ -190,55 +190,12 @@ def kongfz(tab, browser, phone, dry_run=True):
 
 
 # ---------------------------------------------------------------- 126
-def jiuwo(tab, browser, phone, dry_run=True):
-    logger.info('jiuwo已跳过：站点失效/无入口，直接返回失败'); return None
-    """126 酒窝（原 f13）：`#mobile`/`#reg_passwd`/`#reg_passwd_r` + 图形验证码图
-    `img.code-image`（点图刷新），但发送验证码入口不在 `#resend`（已下线），
-    点 `#registerBtn` 会提交 `passport-create.html` 并返回"执行失败"页，无独立发码接口。"""
-    tab.get('https://www.95bd.com/passport-signup.html', timeout=35)
-    time.sleep(2)
-    tel = _find(tab, '#mobile', timeout=6)
-    if dry_run:
-        logger.info('酒窝 dry-run 通过' if tel else '酒窝 dry-run：元素缺失'); return None
-    if not tel:
-        logger.info('酒窝失败：未找到手机号输入框'); return None
-    logger.info('酒窝失败：原 #resend 发送按钮下线，仅剩图形码+注册提交，无独立发码接口')
-    return None
 
 
 # ---------------------------------------------------------------- 127
-def ahm(tab, browser, phone, dry_run=True):
-    logger.info('ahm已跳过：站点失效/无入口，直接返回失败'); return None
-    """127 安徽博物院（原 g13）：站点挂中国电信 NWAF WAF，`/` 直接返回 405
-    `- Method Not Allowed` 拦截页（2026-12-11 本地实测），注册表单不可达。"""
-    tab.get('https://www.ahm.cn/Account/Login?backUrl=http://www.ahm.cn/', timeout=30)
-    time.sleep(1.5)
-    tel = _find(tab, '#phonenumber', timeout=3)
-    if dry_run:
-        logger.info('安徽博物院 dry-run 通过' if tel else '安徽博物院 dry-run：WAF 拦截'); return None
-    logger.info('安徽博物院失败：站点返回 NWAF 405 Method Not Allowed 拦截页，注册表单不可达')
-    return None
 
 
 # ---------------------------------------------------------------- 128
-def xcar(tab, browser, phone, dry_run=True):
-    logger.info('xcar已跳过：站点失效/无入口，直接返回失败'); return None
-    """128 爱卡（原 h13）：`#mobile` + `#codePrompt`，勾 `#xyandsm` 后点发送，
-    接口 `POST /base/check.php` 返回 `stat:0` + error 含"该手机号已被使用"即号码占用。
-    成功应看 `stat` 非 0 且无"已被使用"/"失败"等错误词。"""
-    tab.get('https://reg.xcar.com.cn/register.php', timeout=35)
-    time.sleep(2)
-    tel = _find(tab, '#mobile', timeout=6)
-    btn = _find(tab, '#codePrompt', timeout=6)
-    if dry_run:
-        logger.info('爱卡 dry-run 通过' if tel and btn else '爱卡 dry-run：元素缺失'); return None
-    if not (tel and btn):
-        logger.info('爱卡失败：未找到手机号/发送按钮'); return None
-    _fill(tel, phone)
-    tab.run_js("var e=document.querySelector('#xyandsm');if(e&&!e.checked)e.click();")
-    body = _listen(tab, ['check.php'], timeout=12, click=btn)
-    return _ok_body('爱卡', body, ["'stat': '1'", '"stat":"1"', '发送成功', "'stat': 1"],
-                    ['已被使用', '失败', '验证码错误', 'stat\': \'-1'])
 
 
 # ---------------------------------------------------------------- 129
