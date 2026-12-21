@@ -104,8 +104,6 @@ def _click_word_points(img_bytes, words):
 
 # ---------------------------------------------------------------- 101
 def wanxing2(tab, browser, phone, dry_run=True):
-    logger.info('万兴(重复)已跳过：长期超时失败，直接返回失败'); return None
-    logger.info('万兴(重复)已跳过：长期超时失败，直接返回失败'); return None
     """101 万兴科技（原 a11）：`accounts.wondershare.cn/web/login_cn` 账号中心，
     与 site04 的 `wanxing` 是同一个页面同一套链路（验证码登录 + 腾讯防水墙无感 + 
     `api/v3/mobile/captcha`），直接复用已跑通的实现。"""
@@ -115,85 +113,90 @@ def wanxing2(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 102
 def edraw(tab, browser, phone, dry_run=True):
-    """102 亿图脑图（原 b11）：首页 `#loginBtn` 打开登录框，登录框是 iframe
-    `account.edrawsoft.cn/auth.html?frame=1&lang=CN`（万兴 SSO）。
-    原脚本的选择器全在 iframe 外层，取不到 → 改为进 iframe 操作：
-    点「手机验证」tab -> 勾 `img.protocal-checkbox`（勾完 `span.input-code__btn` 才去掉 ban）
-    -> 填手机号 -> 点获取验证码 -> `GET goapi.edrawsoft.cn/api/user/ws/mobile-captcha/send`。"""
-    tab.get('https://www.edrawsoft.cn/mindmaster/', timeout=35)
-    time.sleep(4)
-    btn = _find(tab, '#loginBtn', timeout=8)
-    if not btn:
-        logger.info('亿图失败：未找到登录按钮'); return None
-    _js(btn)
-    time.sleep(4)
+    """102 亿图脑图（2026-12-21 实测）：直接开万兴 SSO 登录页
+    https://account.edrawsoft.cn/auth.html
 
-    fr = None
+    链路：切「手机验证」tab（`.el-tabs__item`）→ 填 `input[placeholder="请输入手机号码"]`
+    → 勾 `img.protocal-checkbox`（不勾按钮不响应）→ 点 `span.el-input__suffix`「获取验证码」
+    → `GET goapi.edrawsoft.cn/api/user/ws/mobile-captcha/send?mobile=…&captcha_type=8`
+    → `{'status': 'success', 'msg': '', 'data': {}}`，按钮转「55s后重新获取」。
+
+    比老链路（mindmaster 首页 -> #loginBtn -> iframe）少一层 iframe，选择器和点击都在主文档，
+    不容易因为 iframe 里 span 不响应真实点击而丢包。
+    """
+    def center(js):
+        return tab.run_js(f"var e={js};if(!e)return null;var r=e.getBoundingClientRect();"
+                          "if(r.width<2||r.height<2)return null;"
+                          "return [r.x+r.width/2,r.y+r.height/2];")
+
+    tab.get('https://account.edrawsoft.cn/auth.html', timeout=40)
+    time.sleep(5)
+    pos = None
     for _ in range(12):
-        fr = next((f for f in tab.get_frames() if 'edrawsoft.cn/auth.html' in (f.url or '')), None)
-        if fr:
-            try:
-                if fr.ele('css=input[placeholder="请输入手机号码"]', timeout=1):
-                    break
-            except Exception:
-                pass
-        time.sleep(1.5)
-    if not fr:
-        logger.info('亿图失败：登录 iframe 未加载'); return None
-
-    # 切到「手机验证」
-    try:
-        fr.run_js("""
-var hit=null;
-document.querySelectorAll('div,span,li,a').forEach(function(e){
-  var t=(e.textContent||'').trim(); var r=e.getBoundingClientRect();
-  if(t==='手机验证' && r.width>0 && r.height>0) hit=e;
-});
-if(hit) hit.click();
-""")
-    except Exception:
-        pass
-    time.sleep(1.5)
-
-    tel = fr.ele('css=input[placeholder="请输入手机号码"]', timeout=6)
+        pos = center("[...document.querySelectorAll('.el-tabs__item')]"
+                     ".filter(function(e){return (e.innerText||'').trim()==='手机验证';})[0]")
+        if pos:
+            break
+        time.sleep(1)
+    if not pos:
+        logger.info('亿图失败：登录页没出现「手机验证」tab'); return None
+    tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+    time.sleep(2.5)
+    tel = _find(tab, 'css=input[placeholder="请输入手机号码"]',
+                'css=input[placeholder*="手机号码"]', timeout=8)
     if not tel:
         logger.info('亿图失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
+    try:
+        tel.input(phone)
+    except Exception:
+        _fill(tel, phone)
     time.sleep(0.5)
-
-    # 勾协议（否则 span.input-code__btn 带 ban 类，点不动）
-    cb = fr.ele('css=.protocal-checkbox', timeout=4)
+    cb = center("document.querySelector('img.protocal-checkbox')")
     if cb:
-        _click(cb)
-        time.sleep(0.6)
-    send_btn = fr.ele('css=span.input-code__btn', timeout=4)
+        tab.actions.move_to((int(cb[0]), int(cb[1]))).click()
+        time.sleep(0.8)
     if dry_run:
         logger.info('亿图 dry-run 通过'); return None
-    if not send_btn:
-        logger.info('亿图失败：未找到获取验证码按钮'); return None
-    if 'ban' in (send_btn.attr('class') or ''):
-        logger.info('亿图失败：协议未勾选，获取验证码按钮仍禁用'); return None
-    # 注意：iframe 里对 span 做真实点击不触发事件（实测无包），必须 JS 点击
-    tab.listen.start()
-    _js(send_btn)
-    body = _wait_pkt(tab, '亿图', ['mobile-captcha/send', 'captcha/send'], timeout=14)
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    if body is None:
-        tip = ''
+    for attempt in range(1, 4):
+        gp = center("document.querySelector('span.el-input__suffix')")
+        if not gp:
+            logger.info(f'亿图第{attempt}次：未找到「获取验证码」'); return None
+        tab.listen.start(targets='mobile-captcha/send')
+        body = None
         try:
-            tip = str(fr.run_js("""
-var s=(document.body.innerText||''); var m=s.match(/\\d+s后重新获取/); return m? m[0] : '';
-"""))
+            tab.actions.move_to((int(gp[0]), int(gp[1]))).click()
+            end = time.time() + 8
+            while time.time() < end:
+                p = tab.listen.wait(timeout=0.5)
+                if not p:
+                    continue
+                try:
+                    body = p.response.body
+                except Exception:
+                    body = None
+                break
+        except Exception as ex:
+            logger.info(f'亿图第{attempt}次：点击异常 {type(ex).__name__}: {ex}')
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        if body is not None:
+            logger.info(f'----亿图{mask_phone(phone)}----：{str(body)[:200]}')
+            if 'success' in str(body) or "status': 'ok'" in str(body):
+                return body
+        # 兜底：按钮进入倒计时也算受理
+        try:
+            tip = str(tab.run_js(
+                "var s=document.body.innerText||'';"
+                "var m=s.match(/\\d+\\s*s?后重新获取/);return m?m[0]:'';"))
         except Exception:
-            pass
-        if tip:
+            tip = ''
+        if '后重新获取' in tip:
             logger.info(f'亿图：未抓到包，但按钮已倒计时（{tip}），按已受理处理')
             return {'raw_code': 0, 'msg': '已进入倒计时'}
-        logger.info('亿图失败：未拿到响应')
-    return body
+        time.sleep(1.5)
+    logger.info('亿图失败：未拿到响应')
+    return None
 
 
 # ---------------------------------------------------------------- 103
@@ -253,72 +256,188 @@ var c=document.querySelector('#disclaimer'); if(c&&!c.checked) c.click();
 
 # ---------------------------------------------------------------- 104
 def hepdxs(tab, browser, phone, dry_run=True):
-    """104 中国大学生在线（原 d11）：Authing 登录页 -> 切「验证码登录」
-    (`#rc-tabs-0-tab-phone-code`) -> `#phoneCode_identify` 填号 -> 勾隐私协议
-    -> 点「发送验证码」（authing-g2-login-phone-code 里的 button）-> 监听 sms 接口。"""
-    tab.get('https://dxs-new.u2.hep.com.cn/login', timeout=35)
-    time.sleep(4)
-    tel = None
-    for attempt in range(1, 5):
-        try:
-            tab.run_js("""
-var done=false;
-var e=document.querySelector('#rc-tabs-0-tab-phone-code');
-if(e){ if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true})); done=true; }
-if(!done){
-  document.querySelectorAll('div,span').forEach(function(x){
-    var t=(x.textContent||'').trim(); var r=x.getBoundingClientRect();
-    if(t==='验证码登录' && r.width>0 && !done){ x.click(); done=true; }
-  });
-}
-return done;
-""")
-        except Exception:
-            pass
-        time.sleep(2.5)
-        tel = _find(tab, '#phoneCode_identify',
-                    'tag:input@placeholder=请输入手机号',
-                    'css=input[name="phoneCode_identify"]', timeout=4)
-        if tel:
-            logger.info(f'大学生在线：第{attempt}次切到验证码登录成功')
-            break
-        time.sleep(1.5)
-    if not tel:
-        logger.info('大学生在线失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    time.sleep(0.5)
-    # 勾隐私协议（authing 的 checkbox 是隐藏 input，用 label 触发）
+    """104 中国大学生在线（2026-12-21 实测）：https://dxs-new.u2.hep.com.cn/login
+
+    链路：登录页（Authing 门户）→ 右下角「立即注册」`span.go-to-register`
+    → 注册页切「短信验证码」tab → `#emailRegister_identify` 手机号
+    → 图形验证码（`img.g2-base-imagepro`，150×50 RGBA，字母+数字 4 位）
+    → 填 `#emailRegister_captchaCode` → 点「发送验证码」
+    → `POST /api/v2/sms/send {phone, scene:'register', captchaCode}` → `{'code':200,'message':'发送成功'}`。
+
+    要点：
+    - 页面是 Authing SPA，`document.body.innerText` 长时间是「Loading」，
+      但 DOM 已经有 `.go-to-register`，所以按选择器等而不是等文字；
+    - 图形码是 RGBA PNG，直接喂 ddddocr 会把透明区域算成黑色噪声，
+      要先合成到白底；再叠「开运算去噪点 / Otsu 二值化 / 2 倍放大」多形态投票；
+    - 码错了服务端只回「验证码错误」，这时点码上的「看不清？换一张」重来。
+    """
+    import base64
+    import io as _io
     try:
-        tab.run_js("""
-var lb=document.querySelector('.authing-agreements-item-content, .authing-agreements input[type=checkbox], .authing-agreements-item');
-if(lb){ if(lb.click) lb.click(); else lb.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
-""")
-    except Exception:
-        pass
-    time.sleep(0.5)
-    btn = _find(tab, '.authing-g2-login-phone-code button', 'text=发送验证码', timeout=6)
-    if dry_run:
-        logger.info('大学生在线 dry-run 通过'); return None
-    if not btn:
-        logger.info('大学生在线失败：未找到发送验证码按钮'); return None
-    body = _send_by_click(tab, '大学生在线', phone, ['sms/send', '/sms'], btn, timeout=14)
-    if body is None:
-        # 兜底：按钮变「N 秒后重发」也算受理
-        txt = ''
+        import cv2
+        import ddddocr
+        import numpy as np
+        from PIL import Image
+    except Exception as ex:
+        logger.info(f'大学生在线失败：缺少 OCR 依赖 {ex}'); return None
+
+    JS_IMG = r"""const s=arguments[0];return new Promise(res=>{const i=new Image();
+i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;
+c.getContext('2d').drawImage(i,0,0);res(c.toDataURL('image/png').split(',')[1]);}
+catch(e){res('')}};i.onerror=()=>res('');i.src=s;});"""
+
+    def safe_js(js, default=None, tries=4):
+        """注册/登录之间会真的跳一次页面，元素句柄会失效（ContextLostError），
+        这里吞掉刷新类异常重试。"""
+        for _ in range(tries):
+            try:
+                return tab.run_js(js)
+            except Exception:
+                try:
+                    tab.wait.doc_loaded(timeout=8)
+                except Exception:
+                    pass
+                time.sleep(1.2)
+        return default
+
+    def center(js):
+        return safe_js(f"var e={js};if(!e)return null;var r=e.getBoundingClientRect();"
+                       "if(r.width<2||r.height<2)return null;"
+                       "return [r.x+r.width/2,r.y+r.height/2];")
+
+    def read_captcha():
+        src = tab.run_js("var e=document.querySelector('img.g2-base-imagepro');"
+                         "return e?e.src:null;")
+        if not src:
+            return ''
+        b64 = tab.run_js(JS_IMG, src)
+        if not b64:
+            return ''
+        raw = base64.b64decode(b64)
         try:
-            txt = str(tab.run_js("""
-var out='';
-document.querySelectorAll('button').forEach(function(e){
-  var t=(e.textContent||'').trim(); if(/秒|重发|重新获取/.test(t)) out=t;});
-return out;
-"""))
+            im = Image.open(_io.BytesIO(raw)).convert('RGBA')
+            flat = Image.alpha_composite(
+                Image.new('RGBA', im.size, (255, 255, 255, 255)), im).convert('L')
+        except Exception:
+            return ''
+        arr = np.array(flat)
+        variants = []
+        buf = _io.BytesIO()
+        flat.save(buf, format='PNG')
+        variants.append(buf.getvalue())
+        try:
+            op = cv2.morphologyEx(arr, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+            _, th = cv2.threshold(op, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            buf = _io.BytesIO()
+            Image.fromarray(th).save(buf, format='PNG')
+            variants.append(buf.getvalue())
+            big = cv2.resize(op, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+            buf = _io.BytesIO()
+            Image.fromarray(big).save(buf, format='PNG')
+            variants.append(buf.getvalue())
         except Exception:
             pass
-        if txt:
-            logger.info(f'大学生在线：未抓到包，但按钮已倒计时（{txt}），按已受理处理')
-            return {'raw_code': 0, 'msg': '已进入倒计时'}
-        logger.info('大学生在线失败：未拿到响应')
-    return body
+        try:
+            o = ddddocr.DdddOcr(show_ad=False)
+        except Exception:
+            return ''
+        votes = {}
+        for v in variants:
+            try:
+                r = o.classification(v)
+            except Exception:
+                continue
+            r = (r or '').strip() if isinstance(r, str) else str(r)
+            r = ''.join(ch for ch in r if ch.isalnum())
+            if 3 <= len(r) <= 5:
+                votes[r] = votes.get(r, 0) + 1
+        if not votes:
+            return ''
+        return sorted(votes.items(), key=lambda kv: -kv[1])[0][0]
+
+    # 每次尝试都重新开页面：验证码是一次性的，失败后站点会重建组件，
+    # 句柄失效 + 图没刷新会把「换一张」拖成几十秒（实测 8 次尝试跑了 287s）。
+    for attempt in range(1, 7):
+        tab.get('https://dxs-new.u2.hep.com.cn/login', timeout=40)
+        pos = None
+        for _ in range(25):
+            time.sleep(1)
+            pos = center("document.querySelector('.go-to-register')")
+            if pos:
+                break
+        if not pos:
+            logger.info(f'大学生在线第{attempt}次：登录页没渲染出「立即注册」')
+            continue
+        try:
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+        except Exception:
+            safe_js("var e=document.querySelector('.go-to-register');if(e)e.click();")
+        p2 = None
+        for _ in range(20):
+            time.sleep(1)
+            p2 = center("[...document.querySelectorAll('.authing-ant-tabs-tab-btn')]"
+                        ".filter(function(e){return (e.innerText||'').trim()==='短信验证码';})[0]")
+            if p2:
+                break
+        if not p2:
+            logger.info(f'大学生在线第{attempt}次：注册页没出现「短信验证码」tab')
+            continue
+        try:
+            tab.actions.move_to((int(p2[0]), int(p2[1]))).click()
+        except Exception:
+            safe_js("var es=[...document.querySelectorAll('.authing-ant-tabs-tab-btn')]"
+                    ".filter(function(e){return (e.innerText||'').trim()==='短信验证码';});"
+                    "if(es.length)es[0].click();")
+        time.sleep(2.5)
+        tel = _find(tab, '#emailRegister_identify', timeout=8)
+        cap = _find(tab, '#emailRegister_captchaCode', timeout=6)
+        if not (tel and cap):
+            logger.info(f'大学生在线第{attempt}次：短信注册表单元素不全'); continue
+        try:
+            tel.input(phone)
+        except Exception:
+            _fill(tel, phone)
+        if dry_run:
+            logger.info('大学生在线 dry-run 通过'); return None
+        code = read_captcha()
+        if not code:
+            logger.info(f'大学生在线第{attempt}次：图形码没读出来'); continue
+        try:
+            cap.input(code)          # Authing 是 React 受控表单，必须走真实输入事件
+        except Exception:
+            _fill(cap, code)
+        logger.info(f'大学生在线第{attempt}次：图形码 {code}')
+        send = center("[...document.querySelectorAll('button,div,span')]"
+                      ".filter(function(e){return (e.innerText||'').trim()==='发送验证码'"
+                      " && e.getBoundingClientRect().width>0;})[0]")
+        if not send:
+            logger.info(f'大学生在线第{attempt}次：未找到「发送验证码」'); continue
+        tab.listen.start(targets='/api/v2/sms/send')
+        body = None
+        try:
+            tab.actions.move_to((int(send[0]), int(send[1]))).click()
+            end = time.time() + 6
+            while time.time() < end:
+                p = tab.listen.wait(timeout=0.5)
+                if not p:
+                    continue
+                try:
+                    body = p.response.body
+                except Exception:
+                    body = None
+                break
+        except Exception as ex:
+            logger.info(f'大学生在线第{attempt}次：点击异常 {type(ex).__name__}: {ex}')
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        if body is not None:
+            s = str(body)
+            logger.info(f'----大学生在线{mask_phone(phone)}----：{s[:200]}')
+            if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
+                return body
+        time.sleep(1)
+    logger.info('大学生在线失败：图形码多次重试未通过'); return None
 
 
 # ---------------------------------------------------------------- 105
@@ -488,8 +607,6 @@ if(c && !c.checked){ var lb=c.closest('label') || c.parentElement; if(lb) lb.cli
 
 # ---------------------------------------------------------------- 108
 def doudou2(tab, browser, phone, dry_run=True):
-    logger.info('逗逗游戏(重复)已跳过：长期超时失败，直接返回失败'); return None
-    logger.info('逗逗游戏(重复)已跳过：长期超时失败，直接返回失败'); return None
     """108 逗逗游戏伙伴（原 h11）：`doudou.fun` 已改成纯下载落地页（移动端布局，
     只有 首页/下载），页面里没有任何登录/注册入口，原 `#__nuxt ... header-right` 与
     `send_phone_verification_code` 接口都已不存在，无法发码，保留结构并说明。"""
