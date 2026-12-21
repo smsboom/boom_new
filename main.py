@@ -45,7 +45,9 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
 
 # 优先组：all 时先跑这些（排后面容易因 IP 信誉/浏览器状态污染失败，
 # 单独跑能成功）。只影响 all 的执行顺序，序号和按名选择不变。
-PRIORITY = [baichuan, flowus, meike, zol, sony]
+PRIORITY = [baichuan, flowus, meike, zol, sony,
+            baidu, xueqiu, webcsdn, acfun, jiuma,
+            ibaotu, idcyq, edraw, yunshu, mathtool]
 
 
 def select_tasks(scope):
