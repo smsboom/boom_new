@@ -129,7 +129,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 24 | sd | 闪德 | ✅ | 100.0%（5/5） |
 | 25 | sftc | 顺丰同城 | ✅ | 100.0%（5/5） |
 | 26 | wyyyx | 网易云游戏 | ✅ | 62.5%（5/8） |
-| 27 | wjs | 网经社 | ✅ 电数宝注册：手机号+邮箱+勾协议+提交+确认信息，成功短信发密码；Actions 实测 | 20.0%（2/10） |
+| 27 | wjs | 网经社 | ✅ 电数宝注册：手机号+邮箱+勾协议+提交+确认信息，成功短信发密码；Actions 实测 | 18.2%（2/11） |
 | 28 | ycy | 异次元 | ✅ | 100.0%（5/5） |
 | 29 | yun88 | 云88 | ❌ WAF 拦截 | 0.0%（0/7） |
 | 30 | znz | 指南者(znz) | ✅ 同站点复用 | 0.0%（0/5） |
@@ -159,7 +159,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 43 | baoyueai | 包月AI | ❌ 站点连不上 | 0.0%（0/5） |
 | 44 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（5/5） |
 | 45 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（5/5） |
-| 46 | flowus | FlowUs息流 | ✅ 桌面视口右上角登录/注册→使用验证码登录→手机号→继续/注册，/captchas 发码；Actions 实测 | 42.9%（3/7） |
+| 46 | flowus | FlowUs息流 | ✅ 桌面视口右上角登录/注册→使用验证码登录→手机号→继续/注册，/captchas 发码；Actions 实测 | 50.0%（4/8） |
 | 47 | pic49 | 演图网 | ❌ 改版为七彩学科网，登录入口消失 | 0.0%（0/5） |
 | 48 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（5/5） |
 | 49 | doudou | 逗逗游戏 | ❌ 站点迁移至 hakko.ai，仅邮箱验证码登录，手机号短信入口下线 | 0.0%（0/6） |
@@ -178,7 +178,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/5） |
 | 56 | ppt001 | 灵感严选 | ✅ 快速登录→弹窗右上角电脑图标→验证码登录→手机号→获取验证码（sendValidateCode）；Actions 实测 | 50.0%（3/6） |
 | 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 60.0%（3/5） |
-| 58 | meike | 美刻云直播 | ✅ 姓名张三+手机号+协议→获取验证码→阿里云 SLIDING 拖到最右→phone-code 发送成功；Actions 实测 | 28.6%（2/7） |
+| 58 | meike | 美刻云直播 | ✅ 姓名张三+手机号+协议→获取验证码→阿里云 SLIDING 拖到最右→phone-code 发送成功；Actions 实测 | 37.5%（3/8） |
 | 59 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（5/5） |
 | 60 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 50.0%（3/6） |
 
@@ -208,16 +208,16 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 75 | qyer | 穷游网 | ⚠️ 网易易盾拼图滑块**已打通**：剥 alpha 取拼图块 bbox + `TM_CCORR_NORMED(mask)` 定位缺口（与 ddddocr `slide_match` 给出的 x 完全一致），拖动走对数正态时间间隔 + 先快后慢 + 过冲回退的拟人轨迹，本地 headless 实测 `check` 返回 `result:true`、随即真发码；云端海外 IP 点击后连 `checkmobile` 都不发、易盾脚本不加载 | 0.0%（0/13） |
 | 76 | haier | 海尔招聘 | ✅ base64 图验证码 a8 重试 | 70.0%（7/10） |
 | 77 | abiz | 百卓 ERP | ✅ ddddocr.slide_match 定位百度 fcaptcha + 动态显示宽拖动，retCode 0；Actions 实测 | 50.0%（6/12） |
-| 78 | guhai | 股海网 | ✅ Actions 国内代理 + geetest 直连绕过 + 极验滑块 + sscpc 发码；实测成功 | 6.7%（1/15） |
+| 78 | guhai | 股海网 | ✅ Actions 国内代理 + geetest 直连绕过 + 极验滑块 + sscpc 发码；实测成功 | 6.2%（1/16） |
 | 79 | todesk | ToDesk | ✅ uc.todesk.com/mobile/login 手机号+协议+下一步 → vue-slider（0.86 缩放 + 拟人轨迹）→ 验证码已发送；Actions 实测 | 27.3%（3/11） |
-| 80 | zol | 中关村在线 | ✅ service.zol.com.cn/user/login.php 短信登录：手机号+腾讯防水墙文字点选（sprite 字形多尺度+±12°旋转模板匹配）→ 获取动态密码 → quickSendCodeV2 info:ok；Actions 实测 | 8.3%（1/12） |
+| 80 | zol | 中关村在线 | ✅ service.zol.com.cn/user/login.php 短信登录：手机号+腾讯防水墙文字点选（sprite 字形多尺度+±12°旋转模板匹配）→ 获取动态密码 → quickSendCodeV2 info:ok；Actions 实测 | 15.4%（2/13） |
 
 ### `site09.py`（81-90）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 50.0%（3/6） |
-| 82 | sony | 索尼中国 | ✅ login.sonystyle.com.cn/selfcare/register.html 新注册页：手机号+协议 → 阿里云拼图（非线性拖动，边拖边读拼图 x 闭环逼近；缺口用亮度-饱和度+轮廓梯度定位）→ /api/portal/user/sms/send code:200；Actions 实测 | 33.3%（2/6） |
+| 82 | sony | 索尼中国 | ✅ login.sonystyle.com.cn/selfcare/register.html 新注册页：手机号+协议 → 阿里云拼图（非线性拖动，边拖边读拼图 x 闭环逼近；缺口用亮度-饱和度+轮廓梯度定位）→ /api/portal/user/sms/send code:200；Actions 实测 | 42.9%（3/7） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 60.0%（6/10） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（5/5） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 66.7%（4/6） |
@@ -303,7 +303,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 136 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（7/7） |
 | 137 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 87.5%（7/8） |
 | 138 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 50.0%（5/10） |
-| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 14.3%（3/21） |
+| 139 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 18.2%（4/22） |
 | 140 | qingting | 蜻蜓 | ✅ 登录弹窗左上角电脑图标→注册 tab→填表单发码（errorno:0），Actions 实测成功 | 44.4%（4/9） |
 
 ### `site15.py`（141-150）
