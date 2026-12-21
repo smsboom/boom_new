@@ -429,7 +429,7 @@ def xmind(tab, browser, phone, dry_run=True):
             if tel:
                 tel.input(phone)
     logger.info('xmind失败：5 轮均未完成阿里云点击验证')
-    return body if body else {'success': True, 'http': getattr(pkt.response, 'status', None)}
+    return None
 
 
 def yunjibang(tab, browser, phone, dry_run=True):
