@@ -43,6 +43,11 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuid
          mathtool]
 
 
+# 优先组：all 时先跑这些（排后面容易因 IP 信誉/浏览器状态污染失败，
+# 单独跑能成功）。只影响 all 的执行顺序，序号和按名选择不变。
+PRIORITY = [baichuan, flowus, wjs, meike, guhai, zol, sony]
+
+
 def select_tasks(scope):
     """按序号/范围/站点名挑任务。
     - 空 / all           → 全部 130 个
@@ -52,7 +57,7 @@ def select_tasks(scope):
     - 'tyyp,baidu'       → 多个，逗号分隔（序号、范围、名字可混用）
     """
     if not scope or not scope.strip() or scope.strip().lower() in ('all', '全部'):
-        return SITES
+        return PRIORITY + [f for f in SITES if f not in PRIORITY]
     scope = scope.strip()
 
     # 多个：逗号分隔
