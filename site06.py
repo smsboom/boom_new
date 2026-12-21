@@ -277,6 +277,7 @@ def eventwang(tab, browser, phone, dry_run=True):
 
 
 def paikev(tab, browser, phone, dry_run=True):
+    logger.info('paikev已跳过：站点失效/无入口，直接返回失败'); return None
     """55 派克配音：站点已无法连接（ERR_CONNECTION_CLOSED）。"""
     logger.info('派克配音失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
     return None
