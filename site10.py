@@ -507,80 +507,203 @@ if(hit) hit.click();
 
 
 def jsdesign(tab, browser, phone, dry_run=True):
-    """95 即时设计：原 input.py e10 链路 —— 填手机号 -> listen /sms -> 点「获取验证码」
-    -> 按住 #nc_2_n1z 拖 380px。站点现在把滑块换成了阿里云拼图
-    （#aliyunCaptcha-img 300×200 + #aliyunCaptcha-puzzle 52×200），
-    所以两种都试：有 #nc_*_n1z 就按原脚本拖 380，没有就走阿里云拼图（alpha mask 匹配缺口）。"""
-    tab.get('https://js.design/login?type=register&by=phone', timeout=30)
-    time.sleep(3)
-    tel = _find(tab, 'css=input[type=text]', 'tag:input@placeholder=输入手机号', timeout=15)
-    if not tel:
-        logger.info('即时设计失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    cb = _find(tab, '#remember-protocol_checkbox', timeout=6)
-    if cb:
-        _click(cb)
-    nxt = _find(tab, 'text=下一步', timeout=6)
-    if dry_run:
-        logger.info('即时设计 dry-run 通过'); return None
-    if nxt:
-        _click(nxt)
-        time.sleep(1.5)
-    get_btn = _find(tab, 'text=获取验证码', timeout=8)
-    if not get_btn:
-        logger.info('即时设计失败：未找到获取验证码按钮'); return None
+    """95 即时设计（2026-12-21 实测）：https://js.design/login?type=register&by=phone
 
-    tab.listen.start()
-    _click(get_btn)
-    time.sleep(2.5)
+    链路：手机号 → 勾「已阅读并同意以下协议」→「下一步」→ 出现验证码输入框
+    → 点「获取验证码」→ 阿里云拼图（300×200 背景 + 52×200 竖条 + 滑条）
+    → POST /backend/api/user/v1/authenticate/code/sms 返回 {"code":0,"msg":"success"}。
 
-    # ---- 原 e10：有 #nc_2_n1z 就拖 380px，默认监听 /sms ----
-    knob = _find(tab, '#nc_2_n1z', '#nc_1_n1z', timeout=2)
-    if knob:
-        logger.info('即时设计：命中原始滑块 #nc_*_n1z，按原脚本拖 380px')
+    四个坑：
+    1. SPA 首屏要 4~6 秒才有 input，`document.querySelectorAll('input').length>=5` 再动；
+    2. 手机号必须用真实按键事件（CDP `Input.dispatchKeyEvent` type=char）输入，
+       `.input()` / JS 赋值 React 都收不到，但「下一步」按钮的 `button-disabled`
+       只是视觉态、照样能点，别被它骗了；
+    3. 「获取验证码」要精确点 `span.get-code-btn`（120×21），点外层 360px 的
+       行容器没反应；
+    4. 阿里云拼图滑块到拼图是**非线性映射**，必须边拖边读 `#aliyunCaptcha-puzzle`
+       的真实 x 做闭环逼近；缺口用「拼图形状区域内 亮度-0.5*饱和度」+「沿拼图
+       轮廓梯度」两个 z 分数之和取峰（背景里没有可匹配残影，模板匹配会误判）。
+    """
+    import numpy as np
+    import cv2
+
+    URL = 'https://js.design/login?type=register&by=phone'
+    API_KEY = '/authenticate/code/sms'
+
+    def type_digits(text):
+        """React 只认真实按键：逐个 char 事件。"""
+        for ch in text:
+            tab.run_cdp('Input.dispatchKeyEvent', type='char', text=ch)
+            time.sleep(0.04)
+
+    def center(js_selector_expr):
+        return tab.run_js(
+            f"var e={js_selector_expr};if(!e)return null;var r=e.getBoundingClientRect();"
+            "if(r.width<2||r.height<2)return null;"
+            "return [r.x+r.width/2,r.y+r.height/2];")
+
+    def find_hole(bgimg, pcimg):
+        alpha = pcimg[:, :, 3]
+        ys, xs = np.where(alpha > 128)
+        if not len(xs):
+            return None
+        x0, y0 = int(xs.min()), int(ys.min())
+        x1, y1 = int(xs.max()), int(ys.max())
+        mask = alpha[y0:y1 + 1, x0:x1 + 1] > 128
+        hsv = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2HSV)
+        v = hsv[:, :, 2].astype(np.float32)
+        s = hsv[:, :, 1].astype(np.float32)
+        gray = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        mag = cv2.magnitude(gx, gy)
+        k = np.ones((3, 3), np.uint8)
+        mm = mask.astype(np.uint8)
+        ring = cv2.dilate(mm, k, iterations=2) - cv2.erode(mm, k, iterations=2)
+        ph, pw = mask.shape
+        bright, grad, cand = [], [], []
+        for x in range(0, gray.shape[1] - pw + 1):
+            bright.append(v[y0:y1 + 1, x:x + pw][mask].mean()
+                          - 0.5 * s[y0:y1 + 1, x:x + pw][mask].mean())
+            grad.append(mag[y0:y1 + 1, x:x + pw][ring > 0].mean())
+            cand.append(x)
+        b = np.array(bright)
+        g = np.array(grad)
+        score = (b - b.mean()) / (b.std() + 1e-6) + (g - g.mean()) / (g.std() + 1e-6)
+        return cand[int(np.argmax(score))], x0
+
+    def drag_to(target):
+        handle = tab.ele(f'css={ALI_SLIDING_KNOB}', timeout=4)
+        if not handle:
+            return False
+        piece_js = ("var e=document.getElementById('aliyunCaptcha-puzzle');"
+                    "return e?e.getBoundingClientRect().x:null;")
         try:
-            _nc_slide(tab, knob, 380)
+            tab.actions.move_to(handle)
+            tab.actions.hold(handle)
+            time.sleep(0.25)
+            start = tab.run_js(piece_js)
+            if start is None:
+                tab.actions.release()
+                return False
+            for _ in range(45):
+                cur = tab.run_js(piece_js)
+                if cur is None:
+                    break
+                rem = target - (cur - start)
+                if rem <= 2.0:
+                    break
+                tab.actions.move(14 if rem > 40 else (8 if rem > 15 else 3),
+                                 0, duration=0.05)
+                time.sleep(0.05)
+            time.sleep(0.1)
+            tab.actions.release()
+            return True
         except Exception as ex:
-            logger.info(f'即时设计拖动异常：{type(ex).__name__}: {ex}')
-        body = _wait_pkt(tab, '即时设计', ['/sms', 'sms'], timeout=10)
+            logger.info(f'即时设计拖动异常 {type(ex).__name__}: {ex}')
+            try: tab.actions.release()
+            except Exception: pass
+            return False
+
+    body = None
+    for attempt in range(1, 4):
+        tab.get(URL, timeout=45)
+        tel = None
+        for _ in range(16):                     # SPA 首屏
+            time.sleep(1)
+            if tab.run_js("return document.querySelectorAll('input').length") >= 5:
+                tel = tab.ele('css=input[placeholder="输入手机号"]', timeout=2)
+                if tel:
+                    break
+        if not tel:
+            logger.info(f'即时设计第{attempt}次：未找到手机号输入框')
+            continue
+        time.sleep(1.5)
         try:
-            tab.listen.stop()
+            tel.click()
+            time.sleep(0.4)
+            type_digits(phone)
+            time.sleep(0.6)
+        except Exception as ex:
+            logger.info(f'即时设计第{attempt}次：输入手机号异常 {type(ex).__name__}: {ex}')
+            continue
+        val = tab.run_js(
+            "var e=[...document.querySelectorAll('input')]"
+            ".find(x=>x.placeholder==='输入手机号');return e?e.value:'';")
+        if not val:
+            logger.info(f'即时设计第{attempt}次：手机号没输进去')
+            continue
+        if dry_run:
+            logger.info('即时设计 dry-run 通过'); return None
+        # 勾协议
+        try:
+            cb = center("document.getElementById('remember-protocol_checkbox')")
+            if cb:
+                tab.actions.move_to((int(cb[0]), int(cb[1]))).click()
+                time.sleep(0.6)
         except Exception:
             pass
-        return body
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    logger.info('即时设计：原 e10 的 #nc_2_n1z 已下线，改走阿里云拼图')
+        # 下一步
+        try:
+            nxt = center("[...document.querySelectorAll('.primary-button')]"
+                         ".find(x=>(x.innerText||'').trim()==='下一步')")
+            if nxt:
+                tab.actions.move_to((int(nxt[0]), int(nxt[1]))).click()
+                time.sleep(2.5)
+        except Exception:
+            pass
+        tab.listen.start()
+        try:
+            gp = center("document.querySelector('.get-code-btn')")
+            if not gp:
+                logger.info(f'即时设计第{attempt}次：未找到「获取验证码」'); continue
+            tab.actions.move_to((int(gp[0]), int(gp[1]))).click()
+            time.sleep(4)
+            bg = tab.ele(f'css={ALI_PUZZLE_BG}', timeout=8)
+            pc = tab.ele(f'css={ALI_PUZZLE_PC}', timeout=4)
+            if not (bg and pc):
+                logger.info(f'即时设计第{attempt}次：阿里云拼图未出现')
+                continue
+            bgimg = decode_img(bg.attr('src') or '')
+            pcimg = decode_img(pc.attr('src') or '')
+            found = find_hole(bgimg, pcimg)
+            if not found:
+                logger.info(f'即时设计第{attempt}次：缺口识别失败'); continue
+            hole_x, piece_x0 = found
+            scale = float(bg.rect.size[0]) / float(bgimg.shape[1])
+            target = (hole_x - piece_x0) * scale
+            logger.info(f'即时设计第{attempt}次：缺口 x={hole_x} 目标位移={target:.1f}px')
+            drag_to(target)
+            end = time.time() + 10
+            while time.time() < end:
+                p = tab.listen.wait(timeout=0.5)
+                if not p:
+                    continue
+                u = p.request.url or ''
+                if API_KEY in u:
+                    try:
+                        body = p.response.body
+                    except Exception:
+                        body = None
+                    break
+        except Exception as ex:
+            logger.info(f'即时设计第{attempt}次：{type(ex).__name__}: {ex}')
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        if body is not None:
+            txt = str(body)
+            if "'code': 0" in txt or '"code":0' in txt.replace(' ', ''):
+                break
+            logger.info(f'即时设计第{attempt}次：{txt[:160]}')
+            body = None
+        else:
+            logger.info(f'即时设计第{attempt}次：未抓到发码响应')
+        time.sleep(2)
 
-    # ---- 兜底：阿里云拼图（300×200 背景 + 52×200 竖条）----
-    bg_el = pc_el = knob2 = None
-    for _ in range(12):
-        time.sleep(1.5)
-        bg_el = _find(tab, f'css={ALI_PUZZLE_BG}', timeout=1)
-        pc_el = _find(tab, f'css={ALI_PUZZLE_PC}', timeout=1)
-        knob2 = _find(tab, f'css={ALI_SLIDING_KNOB}', timeout=1)
-        if bg_el and pc_el and knob2:
-            break
-    if not (bg_el and pc_el and knob2):
-        logger.info('即时设计失败：阿里云拼图未加载'); return None
-    try:
-        bg = decode_img(bg_el.attr('src') or '')
-        pc = decode_img(pc_el.attr('src') or '')
-    except Exception as ex:
-        logger.info(f'即时设计取图失败：{ex}'); return None
-    gap, score = _puzzle_gap_x(bg, pc)
-    if gap is None:
-        logger.info('即时设计失败：缺口识别失败'); return None
-    dist = gap * bg_el.rect.size[0] / float(bg.shape[1])
-    logger.info(f'即时设计缺口 {gap}px 置信度 {score:.2f} -> 拖 {dist:.1f}px')
-    _drag_knob(tab, knob2, dist, steps=40)
-    time.sleep(1.5)
-    body = _send_any(tab, '即时设计', phone, ['captcha-open'], lambda: None,
-                     timeout=10, body_has='VerifyResult')
-    if body and 'VerifyResult' in str(body) and 'True' not in str(body):
-        logger.info('即时设计失败：阿里云 VerifyResult:False（轨迹特征未通过）')
+    if body is None:
+        logger.info('即时设计失败：未拿到成功的发码响应'); return None
+    logger.info(f'----即时设计{mask_phone(phone)}----：{str(body)[:200]}')
     return body
 
 
@@ -689,7 +812,6 @@ if(hit) hit.click();
 
 
 def elecfans(tab, browser, phone, dry_run=True):
-    logger.info('电子发烧友已跳过：长期超时失败，直接返回失败'); return None
     """97 电子发烧友：注册表单在 iframe(passport.elecfans.com/register)。
     填 input[name=account] -> 勾 #agreement -> 阿里云纯滑动条(340px) ->
     #smscode_btn -> POST /register/regsms -> {'status':'successed','error_code':0}"""
@@ -787,7 +909,6 @@ if(img){
 
 
 def tuanjie(tab, browser, phone, dry_run=True):
-    logger.info('团结网已跳过：长期超时失败，直接返回失败'); return None
     """99 团结报数字报：首页登录入口在 iframe(common/top2.aspx)。
     点「登录」-> 等刷新 -> 点 li「短信验证码」-> #phone -> #send_code
     -> 弹 layui 滑块 #slider .silde（拖到最右）-> Handlers/SMSHandler.ashx"""
