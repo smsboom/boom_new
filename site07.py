@@ -117,31 +117,6 @@ def yiihuu(tab, browser, phone, dry_run=True):
                  timeout=14)
 
 
-def kaola(tab, browser, phone, dry_run=True):
-    logger.info('kaola已跳过：站点失效/无入口，直接返回失败'); return None
-    """62 考拉：登录页同意协议 -> 短信登录 tab -> #fm-sms-login-id -> send.do。
-    本地出口 DNS 偶发不通，云端出口正常。"""
-    tab.get('https://account.kaola.com/login.html', timeout=25)
-    time.sleep(2)
-    if 'chrome-error' in (tab.url or ''):
-        logger.info('考拉失败：站点不可达'); return None
-    agree = _find(tab, 'css=button.agree-proto', timeout=4)
-    if agree:
-        _click(agree); time.sleep(1)
-    sms = _find(tab, 'css=#login > div.corner-icon-view.view-type-sms > i', 'css=.view-type-sms', timeout=4)
-    if sms:
-        _click(sms); time.sleep(1)
-    tel = _find(tab, 'css=#fm-sms-login-id', timeout=4)
-    if not tel:
-        logger.info('考拉失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('考拉 dry-run 通过'); return None
-    return _send(tab, '考拉', phone, 'send.do',
-                 lambda: _click(_find(tab, 'css=#login-form div.send-btn a', 'text=获取验证码', timeout=4)),
-                 timeout=14)
-
-
 def heimaohui(tab, browser, phone, dry_run=True):
     """63 黑猫会：注册页填手机号 -> span.sendClass 发送验证码，
     接口 api.heimaohui.com/api/userv2/sendCaptcha。"""
