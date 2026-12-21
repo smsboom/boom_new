@@ -118,6 +118,7 @@ def yiihuu(tab, browser, phone, dry_run=True):
 
 
 def kaola(tab, browser, phone, dry_run=True):
+    logger.info('kaola已跳过：站点失效/无入口，直接返回失败'); return None
     """62 考拉：登录页同意协议 -> 短信登录 tab -> #fm-sms-login-id -> send.do。
     本地出口 DNS 偶发不通，云端出口正常。"""
     tab.get('https://account.kaola.com/login.html', timeout=25)
