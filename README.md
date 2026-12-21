@@ -210,14 +210,14 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 77 | abiz | 百卓 ERP | ✅ ddddocr.slide_match 定位百度 fcaptcha + 动态显示宽拖动，retCode 0；Actions 实测 | 45.5%（5/11） |
 | 78 | guhai | 股海网 | ✅ Actions 国内代理 + geetest 直连绕过 + 极验滑块 + sscpc 发码；实测成功 | 7.1%（1/14） |
 | 79 | todesk | ToDesk | ✅ uc.todesk.com/mobile/login 手机号+协议+下一步 → vue-slider（0.86 缩放 + 拟人轨迹）→ 验证码已发送；Actions 实测 | 20.0%（2/10） |
-| 80 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 9.1%（1/11） |
+| 80 | zol | 中关村在线 | ✅ service.zol.com.cn/user/login.php 短信登录：手机号+腾讯防水墙文字点选（sprite 字形多尺度+±12°旋转模板匹配）→ 获取动态密码 → quickSendCodeV2 info:ok；Actions 实测 | 9.1%（1/11） |
 
 ### `site09.py`（81-90）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 60.0%（3/5） |
-| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 20.0%（1/5） |
+| 82 | sony | 索尼中国 | ✅ login.sonystyle.com.cn/selfcare/register.html 新注册页：手机号+协议 → 阿里云拼图（非线性拖动，边拖边读拼图 x 闭环逼近；缺口用亮度-饱和度+轮廓梯度定位）→ /api/portal/user/sms/send code:200；Actions 实测 | 20.0%（1/5） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 55.6%（5/9） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（4/4） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 60.0%（3/5） |
