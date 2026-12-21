@@ -4,42 +4,39 @@ from datetime import datetime
 from common import safe_execute, save_results, update_readme_success_rate
 from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou
 from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
-from site03 import leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz
-from site04 import aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow
+from site03 import leyuan233, qyiliao, sd, sftc, wyyyx, ycy
+from site04 import aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz
 from site05 import acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai
-from site06 import jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc
-from site07 import yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
-from site08 import renrendoc, gapc, fanli, lifevc, qyer, haier, abiz, guhai, todesk, zol
-from site09 import onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai
-from site10 import cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool
+from site06 import jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc
+from site07 import yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
+from site08 import renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol
+from site09 import onezh, sony, alo7, hstong, ibaotu, mockplus, madmen, sspai
+from site10 import idcyq, onezhlogin, jsdesign, jlc, elecfans, tuanjie, zcool
 from site11 import (wanxing2, edraw, cmdi, hepdxs, yonghong,
-                    sangfor, modao, doudou2, yuewen, hhax)
-from site12 import (ccf, ysw, yunshu, tjbb, ydl,
-                    bacaoo, bce, ziyi, yunda, fila)
+                    sangfor, modao, doudou2, hhax)
+from site12 import (ccf, yunshu, tjbb, ydl,
+                    bacaoo, ziyi, yunda, fila)
 from site13 import (wutong58, bookschina, yougou, pinduoduo, kongfz,
-                    jiuwo, ahm, xcar, hua, meifeiyi)
-from site14 import (aiwengke, kimi, ppword, xmind, yunjibang,
+                    hua, meifeiyi)
+from site14 import (kimi, xmind, yunjibang,
                     jieqinwang, taoxinyun, zhubajie, baichuan, qingting)
-from site15 import (businessai, luca, minimax, ms, maopaoya,
-                    shangliao, mijiazhi, tongyi, zaomeng, feishu)
+from site15 import (businessai, minimax, ms, shangliao, zaomeng, feishu)
 from site16 import mathtool
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site15
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
          doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
-         leyuan233, qyiliao, lmt, sd, sftc, wyyyx, wjs, ycy, yun88, znz,
-         aippt, aihaoji, wanxing, jiuyou, youtang, dmxm, sina, hikvision, wysz, amishow,
-         acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
-         jiuma, dcbbs, talkfun, eventwang, paikev, ppt001, pdfjm, meike, souyun, sdoc,
-         yiihuu, kaola, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc,
-         renrendoc, gapc, fanli, lifevc, qyer, haier, abiz, guhai, todesk, zol,
-         onezh, sony, alo7, hstong, ibaotu, moyan, mockplus, madmen, feemoo, sspai,
-         cnki, idcyq, jfbym, onezhlogin, jsdesign, jlc, elecfans, niaogebiji, tuanjie, zcool,
-         wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, yuewen, hhax,
-         ccf, ysw, yunshu, tjbb, ydl, bacaoo, bce, ziyi, yunda, fila,
-         wutong58, bookschina, yougou, pinduoduo, kongfz, jiuwo, ahm, xcar, hua, meifeiyi,
-         aiwengke, kimi, ppword, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
-         businessai, luca, minimax, ms, maopaoya, shangliao, mijiazhi, tongyi, zaomeng, feishu,
+         leyuan233, qyiliao, sd, sftc, wyyyx, ycy, aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz, acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
+         jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc,
+         yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc,
+         renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol,
+         onezh, sony, alo7, hstong, ibaotu, mockplus, madmen, sspai,
+         idcyq, onezhlogin, jsdesign, jlc, elecfans, tuanjie, zcool,
+         wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, hhax,
+         ccf, yunshu, tjbb, ydl, bacaoo, ziyi, yunda, fila,
+         wutong58, bookschina, yougou, pinduoduo, kongfz, hua, meifeiyi,
+         kimi, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
+         businessai, minimax, ms, shangliao, zaomeng, feishu,
          mathtool]
 
 
