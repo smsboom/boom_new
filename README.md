@@ -236,7 +236,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 92 | idcyq | 艺点意创 | ⚠️ 本地图形码 OCR 通过，云端未复现 | 33.3%（2/6） |
 | 93 | jfbym | 金币云商 | ❌ 原 `#sentCode` 已下线，注册改走 QQ 邮箱（无短信入口） | 0.0%（0/5） |
 | 94 | onezhlogin | 第一展会网（登录） | ✅ 原 d10 链路：`ValidateCodeReg.asp` 图 OCR → `#gaincode` → `{'states':'ok','message':'发送成功!'}` | 100.0%（5/5） |
-| 95 | jsdesign | 即时设计 | ❌ 原 `#nc_2_n1z` 已下线，改阿里云拼图：缺口可定位但轨迹被拒 `VerifyResult:False` | 0.0%（0/5） |
+| 95 | jsdesign | 即时设计 | ❌ 原 `#nc_2_n1z` 已下线，改阿里云拼图：缺口可定位但轨迹被拒 `VerifyResult:False` | 16.7%（1/6） |
 | 96 | jlc | 嘉立创 | ❌ 原 `#nc_1_n1z` 已下线，改阿里云滑条后仍风控 `102280` | 0.0%（0/5） |
 | 97 | elecfans | 电子发烧友 | ⚠️ 本地 iframe + 阿里云滑条 340px 通过，云端未过 | 0.0%（0/5） |
 | 98 | niaogebiji | 鸟哥笔记 | ✅ 忘记密码页 + 图形码 OCR → `return_code:-1` 短信频控（链路已通） | 60.0%（3/5） |
