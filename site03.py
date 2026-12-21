@@ -474,6 +474,7 @@ def yun88(tab, browser, phone, dry_run=True):
 
 def znz(tab, browser, phone, dry_run=True):
     logger.info('指南者(重复)已跳过：长期超时失败，直接返回失败'); return None
+    logger.info('指南者(重复)已跳过：长期超时失败，直接返回失败'); return None
     """指南者(znz)：与 lmt 完全同一页面/接口。
     站点对同 IP+手机号强频控，连续两次发送第二次必被拒。
     若 lmt 刚成功过（同一次运行、同号码），直接复用其结果，避免重复请求。"""
