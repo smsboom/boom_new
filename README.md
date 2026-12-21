@@ -249,7 +249,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 101 | wanxing2 | 万兴科技 | ✅ 与 site04 `wanxing` 同一账号中心，直接复用 → `api/v3/mobile/captcha` | 100.0%（5/5） |
-| 102 | edraw | 亿图脑图 | ✅ 登录 iframe（`account.edrawsoft.cn/auth.html`）→ 手机验证 + 勾 `img.protocal-checkbox` → `mobile-captcha/send`（iframe 内须 JS 点击） | 83.3%（5/6） |
+| 102 | edraw | 亿图脑图 | ✅ 登录 iframe（`account.edrawsoft.cn/auth.html`）→ 手机验证 + 勾 `img.protocal-checkbox` → `mobile-captcha/send`（iframe 内须 JS 点击） | 85.7%（6/7） |
 | 103 | cmdi | 中国医疗器械信息网 | ✅ 补齐用户名/密码/单位 + 勾注册声明后点 `span.hqyzm` → `/sms/getCode.do` `验证码已发送！` | 100.0%（5/5） |
 | 104 | hepdxs | 中国大学生在线 | ⚠️ Authing 验证码登录 tab → 本地 `{'code':200,'message':'发送成功'}`，云端切 tab 后未抓到包 | 16.7%（1/6） |
 | 105 | yonghong | 永洪社区 | ✅ Discuz 先弹图片验证码（`#image_verify_code` OCR）→ 再点一次 → `{'code':200,'data':'smssuccess'}` | 100.0%（5/5） |
