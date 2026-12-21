@@ -75,6 +75,7 @@ def qyiliao(tab, browser, phone, dry_run=True):
 
 
 def lmt(tab, browser, phone, dry_run=True):
+    logger.info('lmt已跳过：站点失效/无入口，直接返回失败'); return None
     """指南者(lmtw)：注册弹窗填手机号 -> /ajaxSend。
     成功只认 code==1；code==0(频控/失败) 等待后重试，重试时刷新页面重新填号。"""
     global _LMT_LAST_RESULT
@@ -433,6 +434,7 @@ def ycy(tab, browser, phone, dry_run=True):
 
 
 def yun88(tab, browser, phone, dry_run=True):
+    logger.info('yun88已跳过：站点失效/无入口，直接返回失败'); return None
     """云88：试用申请页填手机号 -> /sendCodeForApplyJoin。
     站点用雷池 WAF 拦截云端出口 IP，trial 页无法渲染表单，属站点侧风控，保留原逻辑备用。"""
     logger.info('云88失败：试用页被雷池 WAF 拦截，无法获取表单，已放弃'); return None
