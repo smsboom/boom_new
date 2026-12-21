@@ -934,6 +934,7 @@ def jiuyou(tab, browser, phone, dry_run=True):
 
 
 def youtang(tab, browser, phone, dry_run=True):
+    logger.info('youtang已跳过：站点失效/无入口，直接返回失败'); return None
     """右糖：首页登录 -> 关停告知弹窗/ Cookie -> 「使用其他方式登录」-> 手机号 -> 获取验证码。
     新版默认弹窗只有微信扫码，必须先点「使用其他方式登录」才出现手机号表单。"""
     tab.get('https://lightmv.cn/')
@@ -1071,6 +1072,7 @@ def sina(tab, browser, phone, dry_run=True):
     return None
 
 def hikvision(tab, browser, phone, dry_run=True):
+    logger.info('hikvision已跳过：站点失效/无入口，直接返回失败'); return None
     """海康威视：项目咨询页在云端为空白页，无法获取表单，保留原逻辑备用。"""
     logger.info('海康威视失败：项目咨询页云端返回空白页，无法获取表单，已放弃'); return None
     tab.get('https://www.hikvision.com/cn/all-forms/Project-consultation/')
@@ -1125,6 +1127,7 @@ def wysz(tab, browser, phone, dry_run=True):
 
 
 def amishow(tab, browser, phone, dry_run=True):
+    logger.info('amishow已跳过：站点失效/无入口，直接返回失败'); return None
     """跨境：www.amishow.com 触发 Cloudflare Error 1000（DNS 配置错误），保留原逻辑备用。"""
     logger.info('跨境失败：站点 Cloudflare Error 1000（DNS points to prohibited IP），页面打不开，已放弃'); return None
     tab.get('https://www.amishow.com/register')
