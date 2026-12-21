@@ -296,8 +296,11 @@ def wyyyx(tab, browser, phone, dry_run=True):
         res = pkt.response.body
     except Exception as e:
         logger.info(f'网易云游戏失败：响应体读取失败 {e}'); return None
-    logger.info(f'----网易云游戏{mask_phone(phone)}----：{res}')
-    return res
+    status = getattr(pkt.response, 'status', None)
+    logger.info(f'----网易云游戏{mask_phone(phone)}----：HTTP {status} {res}')
+    if status and status >= 400:
+        return None
+    return res if res else {'success': True, 'http': status}
 
 
 def wjs(tab, browser, phone, dry_run=True):
