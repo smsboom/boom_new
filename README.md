@@ -165,7 +165,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 41 | acfun | AcFun | ✅ 注册页手机号+协议 | 75.0%（6/8） |
+| 41 | acfun | AcFun | ✅ acfun.cn/reg/：手机号 → 勾 #reg-agree-item → 真实点击 span.get-text-code（JS click 无效，只认 CDP 鼠标事件；无头视口要先固定成 1440×1000 并把按钮 scrollIntoView，否则安全区只剩 774×498 会点空）→ /rest/web/login/sms/send 返回 {"result":0}；风控回 400002 表示要滑块，重开页面再来；Actions 实测 | 75.0%（6/8） |
 | 42 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（5/5） |
 | 43 | baoyueai | 包月AI | ❌ 已跳过（直接返回失败） | 0.0%（0/5） |
 | 44 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（5/5） |
