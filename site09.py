@@ -184,19 +184,230 @@ def onezh(tab, browser, phone, dry_run=True):
 
 
 def sony(tab, browser, phone, dry_run=True):
-    """82 索尼中国：club 页注册入口 -> 手机号 + 滑块(nc_) -> sendOTP.do。
-    本地/云端访问返回 403 Forbidden，站点拒绝自动化，保留结构记失败原因。"""
-    tab.get('https://www.sonystyle.com.cn/content/sonyclub/index.html', timeout=25)
-    time.sleep(2)
-    if '403' in (tab.title or '') or not _find(tab, '#loginCode', timeout=4):
-        logger.info('索尼中国失败：站点 403 Forbidden / 未找到注册表单'); return None
-    _find(tab, '#loginCode').input(phone)
-    btn = _find(tab, 'text=获取验证码', 'css=.reg_huoquclub1 a', timeout=4)
+    """82 索尼中国（2026-12 改版）：新 IDaaS 注册页
+    https://login.sonystyle.com.cn/selfcare/register.html
+
+    链路：手机号 + 勾「同意如下所有条款」-> 获取验证码 -> 阿里云拼图滑块
+    -> POST /api/portal/user/sms/send 返回 {"code":"200","msg":"操作成功"}。
+
+    实测要点：
+    - 老的 sonystyle.com.cn/sonyclub 弹层已废弃（`_api.HybrisAPI.sendOTP()` 返回空串，
+      header 的「登入/注册」点击处理被 `return` 掉了），必须走 login.sonystyle.com.cn；
+    - 直连 www.sonystyle.com.cn 在无头浏览器里返回 403，要先伪装桌面 UA；
+    - 注册页是 React SPA，手机号必须用真实键盘输入（直接写 value 不会触发 onChange）；
+    - 阿里云拼图 `#aliyunCaptcha-img`(296x200 → 显示 300) + `#aliyunCaptcha-puzzle`
+      (竖条 52x200，拼图块在 alpha 包围盒内)；缺口判定用
+      「拼图形状区域的亮度-饱和度」+「拼图轮廓处梯度」两个分量的 z 分数之和取峰；
+    - 关键：滑块到拼图是**非线性映射**（鼠标 40/80/120/160px 时拼图只移动
+      8.75/28.9/60.3/103.2px），按 1:1 拖一定过不了，必须边拖边读
+      `#aliyunCaptcha-puzzle` 的真实 x 做闭环逼近。
+    """
+    try:
+        import numpy as np
+        import cv2
+    except Exception as ex:
+        logger.info(f'索尼中国失败：缺少 cv2/numpy {ex}'); return None
+    try:
+        tab.set.user_agent(
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')
+    except Exception:
+        pass
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://login.sonystyle.com.cn/selfcare/register.html', timeout=40)
+    time.sleep(5)
+    tel = None
+    for e in tab.eles('tag:input'):
+        try:
+            if (e.attr('type') or 'text') == 'text' and e.rect.size[0] > 50:
+                tel = e
+                break
+        except Exception:
+            continue
+    if not tel:
+        logger.info('索尼中国失败：未找到手机号输入框'); return None
+    try:
+        tab.actions.move_to(tel)
+        tab.actions.click()
+        time.sleep(0.2)
+        tab.actions.type(phone)
+    except Exception as ex:
+        logger.info(f'索尼中国失败：手机号输入异常 {type(ex).__name__}: {ex}'); return None
+    time.sleep(0.4)
+    # 勾选协议（自定义复选框，点内层小方块才生效）
+    try:
+        box = tab.run_js(
+            "var e=document.querySelector('.paraui-v3-checkbox .checkbox-box-inner');"
+            "if(!e)return null;var r=e.getBoundingClientRect();"
+            "return [r.x+r.width/2,r.y+r.height/2];")
+        if box:
+            tab.actions.move_to((int(box[0]), int(box[1]))).click()
+            time.sleep(0.6)
+    except Exception:
+        pass
     if dry_run:
         logger.info('索尼中国 dry-run 通过'); return None
-    if not btn:
-        logger.info('索尼中国失败：未找到发送按钮'); return None
-    return _send(tab, '索尼中国', phone, 'sendOTP.do', lambda: _click(btn), timeout=12)
+
+    def click_get_code():
+        pos = tab.run_js(
+            "var es=[...document.querySelectorAll('div,span,button')].filter(e=>"
+            "/get-check-code/.test(e.className||'')&&e.getBoundingClientRect().width>0);"
+            "if(!es.length)return null;var r=es[0].getBoundingClientRect();"
+            "return [r.x+r.width/2,r.y+r.height/2];")
+        if not pos:
+            return False
+        try:
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+            return True
+        except Exception:
+            return False
+
+    def find_hole(bgimg, pcimg):
+        """拼图块形状区域内：亮度-0.5*饱和度 越高越像"被涂白的缺口"，
+        再叠加「沿拼图轮廓的梯度」分量，两个 z 分数相加取峰。"""
+        alpha = pcimg[:, :, 3]
+        ys, xs = np.where(alpha > 128)
+        if not len(xs):
+            return None
+        x0, y0 = int(xs.min()), int(ys.min())
+        x1, y1 = int(xs.max()), int(ys.max())
+        mask = alpha[y0:y1 + 1, x0:x1 + 1] > 128
+        hsv = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2HSV)
+        v = hsv[:, :, 2].astype(np.float32)
+        s = hsv[:, :, 1].astype(np.float32)
+        gray = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        mag = cv2.magnitude(gx, gy)
+        k = np.ones((3, 3), np.uint8)
+        mm = mask.astype(np.uint8)
+        ring = cv2.dilate(mm, k, iterations=2) - cv2.erode(mm, k, iterations=2)
+        ph, pw = mask.shape
+        bright, grad, cand = [], [], []
+        for x in range(0, gray.shape[1] - pw + 1):
+            bright.append(v[y0:y1 + 1, x:x + pw][mask].mean()
+                          - 0.5 * s[y0:y1 + 1, x:x + pw][mask].mean())
+            grad.append(mag[y0:y1 + 1, x:x + pw][ring > 0].mean())
+            cand.append(x)
+        b = np.array(bright)
+        g = np.array(grad)
+        score = (b - b.mean()) / (b.std() + 1e-6) + (g - g.mean()) / (g.std() + 1e-6)
+        return cand[int(np.argmax(score))], x0
+
+    def drag_to(target):
+        """闭环拖动：边移动鼠标边读拼图实际 x（滑块→拼图是非线性映射）。"""
+        handle = tab.ele('#aliyunCaptcha-sliding-slider', timeout=4)
+        if not handle:
+            return False
+        piece_x = ("var e=document.getElementById('aliyunCaptcha-puzzle');"
+                   "return e?e.getBoundingClientRect().x:null;")
+        try:
+            tab.actions.move_to(handle)
+            tab.actions.hold(handle)
+            time.sleep(0.25)
+            start = tab.run_js(piece_x)
+            if start is None:
+                tab.actions.release()
+                return False
+            for _ in range(45):
+                cur = tab.run_js(piece_x)
+                if cur is None:
+                    break
+                rem = target - (cur - start)
+                if rem <= 2.0:
+                    break
+                step = 14 if rem > 40 else (8 if rem > 15 else 3)
+                tab.actions.move(step, 0, duration=0.05)
+                time.sleep(0.05)
+            time.sleep(0.1)
+            tab.actions.release()
+            return True
+        except Exception as ex:
+            logger.info(f'索尼中国拖动异常 {type(ex).__name__}: {ex}')
+            try: tab.actions.release()
+            except Exception: pass
+            return False
+
+    tab.listen.start(targets='')
+    try:
+        if not click_get_code():
+            logger.info('索尼中国失败：未找到「获取验证码」'); return None
+        sms_body = None
+        for attempt in range(1, 6):
+            bg = None
+            for _ in range(20):
+                bg = tab.ele('#aliyunCaptcha-img', timeout=1)
+                if bg:
+                    break
+                time.sleep(0.4)
+            if not bg:
+                logger.info(f'索尼中国第{attempt}次：验证码弹层未出现'); break
+            pc = tab.ele('#aliyunCaptcha-puzzle', timeout=4)
+            try:
+                import base64
+                def _raw(el):
+                    src = el.attr('src') or ''
+                    if not src.startswith('data:'):
+                        return None
+                    return base64.b64decode(src.split(',', 1)[1])
+                bgraw, pcraw = _raw(bg), _raw(pc) if pc else None
+                if not bgraw or not pcraw:
+                    raise ValueError('图片不是 data URL')
+                bgimg = cv2.imdecode(np.frombuffer(bgraw, np.uint8), cv2.IMREAD_UNCHANGED)
+                pcimg = cv2.imdecode(np.frombuffer(pcraw, np.uint8), cv2.IMREAD_UNCHANGED)
+                found = find_hole(bgimg, pcimg)
+                if not found:
+                    raise ValueError('缺口定位失败')
+                hole_x, piece_x0 = found
+                scale = float(bg.rect.size[0]) / float(bgimg.shape[1])
+                target = (hole_x - piece_x0) * scale
+                logger.info(f'索尼中国第{attempt}次：缺口 x={hole_x} 目标位移={target:.1f}px')
+            except Exception as ex:
+                logger.info(f'索尼中国第{attempt}次：{type(ex).__name__}: {ex}')
+                click_get_code(); time.sleep(3); continue
+            drag_to(target)
+            # 等发码请求
+            end = time.time() + 8
+            while time.time() < end:
+                p = tab.listen.wait(timeout=0.5)
+                if not p:
+                    continue
+                u = p.request.url or ''
+                if '/api/portal/user/sms/send' in u:
+                    try:
+                        sms_body = p.response.body
+                    except Exception:
+                        sms_body = None
+                    break
+            if sms_body is not None:
+                break
+            logger.info(f'索尼中国第{attempt}次：验证未通过，换一张')
+            time.sleep(1.2)
+            # 换一张：点弹层刷新，不行就重新点「获取验证码」
+            try:
+                tab.run_js("var e=document.querySelector('.aliyun-captcha [class*=refresh]');"
+                           "if(e)e.click();")
+            except Exception:
+                pass
+            time.sleep(1.5)
+            if not tab.ele('#aliyunCaptcha-img', timeout=1):
+                click_get_code()
+                time.sleep(3)
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if sms_body is None:
+        logger.info('索尼中国失败：未拿到发码响应'); return None
+    txt = str(sms_body)
+    if "'code': '200'" in txt or '"code":"200"' in txt.replace(' ', ''):
+        logger.info(f'----索尼中国{mask_phone(phone)}----：{txt[:300]}')
+        return sms_body
+    logger.info(f'索尼中国失败：{txt[:200]}')
+    return None
 
 
 def alo7(tab, browser, phone, dry_run=True):
