@@ -54,6 +54,7 @@ def _capture(tab, target, click_fn, name, phone, timeout=10):
 
 
 def businessai(tab, browser, phone, dry_run=True):
+    logger.info('businessai已跳过：长期超时失败，直接返回失败'); return None
     """141 businessai：手机号 -> /sendPhoneLoginCode。"""
     url = 'https://aichat.kqbusinessai.com/web'
     tab.get(url, timeout=30)
