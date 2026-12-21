@@ -276,13 +276,6 @@ def eventwang(tab, browser, phone, dry_run=True):
     return body
 
 
-def paikev(tab, browser, phone, dry_run=True):
-    logger.info('paikev已跳过：站点失效/无入口，直接返回失败'); return None
-    """55 派克配音：站点已无法连接（ERR_CONNECTION_CLOSED）。"""
-    logger.info('派克配音失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
-    return None
-
-
 def ppt001(tab, browser, phone, dry_run=True):
     """56 灵感严选：https://www.001ppt.com/
     右上角「快速登录」-> 弹窗右上角小电脑图标（img login-badge-pc.png，
