@@ -191,6 +191,7 @@ def kongfz(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 126
 def jiuwo(tab, browser, phone, dry_run=True):
+    logger.info('jiuwo已跳过：站点失效/无入口，直接返回失败'); return None
     """126 酒窝（原 f13）：`#mobile`/`#reg_passwd`/`#reg_passwd_r` + 图形验证码图
     `img.code-image`（点图刷新），但发送验证码入口不在 `#resend`（已下线），
     点 `#registerBtn` 会提交 `passport-create.html` 并返回"执行失败"页，无独立发码接口。"""
@@ -207,6 +208,7 @@ def jiuwo(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 127
 def ahm(tab, browser, phone, dry_run=True):
+    logger.info('ahm已跳过：站点失效/无入口，直接返回失败'); return None
     """127 安徽博物院（原 g13）：站点挂中国电信 NWAF WAF，`/` 直接返回 405
     `- Method Not Allowed` 拦截页（2026-12-11 本地实测），注册表单不可达。"""
     tab.get('https://www.ahm.cn/Account/Login?backUrl=http://www.ahm.cn/', timeout=30)
@@ -220,6 +222,7 @@ def ahm(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 128
 def xcar(tab, browser, phone, dry_run=True):
+    logger.info('xcar已跳过：站点失效/无入口，直接返回失败'); return None
     """128 爱卡（原 h13）：`#mobile` + `#codePrompt`，勾 `#xyandsm` 后点发送，
     接口 `POST /base/check.php` 返回 `stat:0` + error 含"该手机号已被使用"即号码占用。
     成功应看 `stat` 非 0 且无"已被使用"/"失败"等错误词。"""
