@@ -54,7 +54,6 @@ def _capture(tab, target, click_fn, name, phone, timeout=10):
 
 
 def businessai(tab, browser, phone, dry_run=True):
-    logger.info('businessai已跳过：长期超时失败，直接返回失败'); return None
     """141 businessai：手机号 -> /sendPhoneLoginCode。"""
     url = 'https://aichat.kqbusinessai.com/web'
     tab.get(url, timeout=30)
@@ -594,59 +593,100 @@ def zaomeng(tab, browser, phone, dry_run=True):
 
 
 def feishu(tab, browser, phone, dry_run=True):
-    """150 飞书（ask.feishu.cn/guest）：打开页面等一会登录框自动弹出 ->
-    填手机号 -> 勾「我已阅读并同意」-> 点「获取验证码」-> /accounts/auth/code/apply。
+    """150 飞书知识问答（https://ask.feishu.cn/guest）
 
-    2026-12-19 实测修正：
-    - 登录框（.lite-login-dialog）打开页面后自动弹出，不需要点头部按钮
-    - 登录表单在 iframe（login.feishu.cn）里：主 frame 的 JS 全部失效，
-      必须用坐标级真实操作——tel.click() 聚焦 + Input.insertText 输入 +
-      actions.move_to().click() 点击
-    - 发送按钮初始 disabled，填号+勾协议后解除；接口 /accounts/auth/code/apply
+    流程（2026-12-21 实测）：
+      打开页面 -> 等 5 秒 -> 看登录框有没有自动弹出；
+      没弹就点右上角小头像（guestIcon / ud__avatar）唤起登录框；
+      填手机号 -> 勾「我已阅读并同意…隐私政策」-> 点「发送验证码」
+      -> POST /accounts/auth/code/apply -> {"code":0,"message":"ok"}。
+
+    两个关键点：
+    - 登录表单在 `login.feishu.cn` 的 iframe 里，主 frame 的 JS 全部无效，
+      必须坐标级操作：ele.click() 聚焦 + `Input.insertText` 输入 + actions 点击；
+    - 不改 UA 时（默认 UA 带 HeadlessChrome）飞书风控直接返回
+      `{"code":4401,"biz_code":40166,"message":"当前账号暂时无法登录"}`
+      —— 换成普通桌面 UA 后同样流程返回 code 0，所以必须先伪装 UA。
     """
     url = 'https://ask.feishu.cn/guest'
+    try:
+        tab.set.user_agent(
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')
+    except Exception:
+        pass
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+        tab.run_cdp('Page.addScriptToEvaluateOnNewDocument',
+                    source="Object.defineProperty(navigator,'webdriver',"
+                           "{get:()=>undefined});")
+    except Exception:
+        pass
 
-    def real_click(ele):
-        try:
-            tab.actions.move_to(ele).click()
-            return True
-        except Exception:
+    def login_input(timeout=1):
+        return tab.ele('css=input.mobile-input-phone', timeout=timeout)
+
+    def click_avatar():
+        """右上角小头像（未登录态）。"""
+        pos = tab.run_js(
+            "var e=document.querySelector('[class*=guestIcon]')"
+            "||document.querySelector('.ud__avatar');"
+            "if(!e)return null;var r=e.getBoundingClientRect();"
+            "if(r.width<8||r.height<8)return null;"
+            "return [r.x+r.width/2,r.y+r.height/2];")
+        if not pos:
+            # 兜底：按坐标点右上角
             try:
-                ele.click(by_js=True)
-                return True
+                size = tab.rect.size
+                pos = [size[0] - 34, 30]
             except Exception:
                 return False
+        try:
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+            return True
+        except Exception as ex:
+            logger.info(f'飞书点头像异常 {type(ex).__name__}: {ex}')
+            return False
 
     body = None
-    # SPA 状态易丢，整流程最多重来 3 次
     for attempt in range(1, 4):
-        tab.get(url, timeout=40)
-        for _ in range(10):
-            if tab.ele('css=.lite-login-dialog', timeout=2):
-                break
-            time.sleep(2)
-        tel = _find(tab, 'css=input.mobile-input-phone', timeout=8)
+        tab.get(url, timeout=45)
+        time.sleep(5)                      # 先给自动弹窗留 5 秒
+        tel = login_input(timeout=1)
+        if not tel:
+            logger.info(f'飞书第{attempt}次：登录框没自动弹出，点右上角小头像')
+            click_avatar()
+            for _ in range(10):
+                time.sleep(1)
+                tel = login_input(timeout=1)
+                if tel:
+                    break
         if not tel:
             logger.info(f'飞书第{attempt}次：手机号输入框不可用')
             time.sleep(1.5)
             continue
-        # 坐标级真实输入（iframe 内 JS 无效）
-        tel.click()
-        time.sleep(0.5)
+        # 坐标级真实输入（iframe 内 run_js 无效）
         try:
+            tel.click()
+            time.sleep(0.5)
             tab.run_cdp('Input.insertText', text=phone)
-        except Exception:
-            tel.input(phone)
-        time.sleep(1)
+            time.sleep(0.8)
+        except Exception as ex:
+            logger.info(f'飞书第{attempt}次：输入手机号异常 {type(ex).__name__}: {ex}')
+            continue
         if dry_run:
             logger.info('飞书 dry-run 通过'); return None
-        # 勾协议（坐标级点击）
-        cb = _find(tab, 'css=input[type=checkbox]', timeout=4)
-        if cb:
-            real_click(cb)
-            time.sleep(1)
-        # 等发送按钮解除 disabled 并坐标级点击
-        btn = _find(tab, 'css=div.verify_input__input-right__send', timeout=4)
+        # 勾「我已阅读并同意《隐私政策》…」
+        try:
+            cb = tab.ele('css=input[type=checkbox]', timeout=4)
+            if cb:
+                if not cb.states.is_checked:
+                    tab.actions.move_to(cb).click()
+                time.sleep(0.8)
+        except Exception:
+            pass
+        btn = tab.ele('css=div.verify_input__input-right__send', timeout=5)
         if not btn:
             logger.info(f'飞书第{attempt}次：发送按钮不可用')
             time.sleep(1.5)
@@ -660,25 +700,31 @@ def feishu(tab, browser, phone, dry_run=True):
             time.sleep(1)
         tab.listen.start(targets='/accounts/auth/code/apply')
         try:
-            real_click(btn)
+            tab.actions.move_to(btn).click()
             pkt = tab.listen.wait(timeout=15)
-        except Exception as e:
-            logger.info(f'飞书第{attempt}次：点击/监听异常 {e}')
+        except Exception as ex:
+            logger.info(f'飞书第{attempt}次：点击/监听异常 {ex}')
             pkt = None
         finally:
-            tab.listen.stop()
+            try: tab.listen.stop()
+            except Exception: pass
         if pkt:
             try:
                 body = pkt.response.body
             except Exception:
                 body = None
-            if body is not None:
+        if body is not None:
+            txt = str(body)
+            if "'code': 0" in txt or '"code":0' in txt.replace(' ', ''):
                 break
-        logger.info(f'飞书第{attempt}次：未抓到发码响应，重来')
+            logger.info(f'飞书第{attempt}次：{txt[:160]}')
+        else:
+            logger.info(f'飞书第{attempt}次：未抓到发码响应')
+        body = None
         time.sleep(2)
 
     if body is None:
-        logger.info('飞书失败：未拿到发码响应')
+        logger.info('飞书失败：未拿到成功的发码响应')
         return None
-    logger.info(f'飞书响应：{str(body)[:200]}')
+    logger.info(f'----飞书{mask_phone(phone)}----：{str(body)[:200]}')
     return body
