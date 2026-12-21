@@ -1325,3 +1325,4 @@
 2026-12-21 11:32:27,****8207,zaomeng,✅ 成功,15.18,"{'code': 0, 'msg': 'success', 'errStyle': 'toast', 'errTitle': None, 'data': None}"
 2026-12-21 11:32:27,****8207,feishu,❌ 失败,17.52,"{'ENV': 'online', 'biz_code': 40166, 'code': 4401, 'isKA': False, 'isPrivateKA': False, 'message': '当前账号暂时无法登录，请稍后再试', 'unit': 'eu_nc'}"
 2026-12-21 11:32:27,****8207,mathtool,✅ 成功,28.91,{'result': False}
+2026-12-21 12:55:14,****4544,sony,✅ 成功,23.26,"{'code': '200', 'msg': '操作成功', 'data': {'sendType': 'PHONE', 'sendTypeValue': '19934234544', 'sceneCode': None, 'sendToken': '5f1fdc438d664671b2b2446e89949a64', 'checkCode': None, 'ignoreRefCode': Non"

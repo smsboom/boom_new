@@ -217,7 +217,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 60.0%（3/5） |
-| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 0.0%（0/4） |
+| 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 20.0%（1/5） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 55.6%（5/9） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（4/4） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 60.0%（3/5） |

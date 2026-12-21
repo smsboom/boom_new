@@ -4142,3 +4142,11 @@
 2026-12-21 11:32:27,346 - INFO - 结果文件：result.csv
 2026-12-21 11:32:27,349 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-21 11:32:27,618 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-21 12:54:51 ==========
+2026-12-21 12:55:07,135 - INFO - 索尼中国第1次：缺口 x=182 目标位移=182.4px
+2026-12-21 12:55:13,845 - INFO - ----索尼中国****4544----：{'code': '200', 'msg': '操作成功', 'data': {'sendType': 'PHONE', 'sendTypeValue': '19934234544', 'sceneCode': None, 'sendToken': '5f1fdc438d664671b2b2446e89949a64', 'checkCode': None, 'ignoreRefCode': None, 'refCode': None, 'expiresTime': 1797829512324, 'endTime': 1797829032324, 'isValid': None, 'valida
+2026-12-21 12:55:13,845 - INFO - sony 成功
+2026-12-21 12:55:14,868 - INFO - 结果文件：result.csv
+2026-12-21 12:55:14,871 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-21 12:55:15,076 - INFO - README 站点成功率无需更新
