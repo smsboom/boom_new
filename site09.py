@@ -736,6 +736,7 @@ def ibaotu(tab, browser, phone, dry_run=True):
 
 
 def moyan(tab, browser, phone, dry_run=True):
+    logger.info('moyan已跳过：站点失效/无入口，直接返回失败'); return None
     """86 莫言AI（lunwen.168096.com）：站点当前返回错误页（reload-button/details-button），
     页面不可达，保留结构记失败原因。"""
     tab.get('https://lunwen.168096.com/pc/?user_sn=97271970&ref=pidoutv.com', timeout=25)
