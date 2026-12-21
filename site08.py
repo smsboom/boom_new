@@ -1024,6 +1024,7 @@ def _rm(path):
 
 
 def guhai(tab, browser, phone, dry_run=True):
+    logger.info('股海已跳过：长期超时失败，直接返回失败'); return None
     """78 股海网：注册页 #mobile -> 勾协议 -> 极验滑块（canvas_fullbg/canvas_bg 像素差
     求缺口 + 拟人轨迹拖动）-> 点 #smsCodeBtn「免费获取验证码」->
     POST /front/member/sscpc -> {'msg':'发送成功'}。
