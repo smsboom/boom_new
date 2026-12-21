@@ -633,29 +633,6 @@ return hit;
 
 
 # ---------------------------------------------------------------- 109
-def yuewen(tab, browser, phone, dry_run=True):
-    logger.info('yuewen已跳过：站点失效/无入口，直接返回失败'); return None
-    """109 阶跃星辰 / 跃文（原 i11）：`https://yuewen.cn/chats/new` 现在 TLS 证书已过期
-    （Chrome 报 `NET::ERR_CERT_DATE_INVALID`），无头浏览器直接停在证书警告页，
-    拿不到登录弹窗，无法发码。保留结构并说明原因。"""
-    tab.get('https://yuewen.cn/chats/new', timeout=35)
-    time.sleep(3)
-    title = ''
-    try:
-        title = tab.title or ''
-    except Exception:
-        pass
-    if '隐私设置错误' in title or '不是私密连接' in title:
-        logger.info(f'阶跃失败：站点证书过期（{title}），浏览器停在证书警告页，无法进入登录流程')
-        return None
-    tel = _find(tab, 'text=请登录', timeout=3)
-    if tel and not dry_run:
-        _click(tel)
-        time.sleep(2)
-        body = _send_by_click(tab, '阶跃', phone, ['SendVerifyCode'], None, timeout=10)
-        return body
-    logger.info(f'阶跃失败：未找到登录入口（title={title}）')
-    return None
 
 
 # ---------------------------------------------------------------- 110
