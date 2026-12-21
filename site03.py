@@ -304,6 +304,7 @@ def wyyyx(tab, browser, phone, dry_run=True):
 
 
 def wjs(tab, browser, phone, dry_run=True):
+    logger.info('网经社已跳过：长期超时失败，直接返回失败'); return None
     """27 网经社（电数宝）会员注册：
     https://www.100ec.cn/Index/dsb-reg.html
     手机号 + 邮箱 2323233277@qq.com -> 勾选 #agreeBtn ->
