@@ -140,26 +140,6 @@ def _capture(tab, target, click_fn, name, phone, timeout=10):
     return body if body else {'success': True, 'http': status}
 
 
-def aiwengke(tab, browser, phone, dry_run=True):
-    logger.info('aiwengke已跳过：站点失效/无入口，直接返回失败'); return None
-    """131 ai问客：注册页填手机号 -> 点发送 -> /add。"""
-    url = 'https://ai.myprad.com/pages/login/reg'
-    tab.get(url, timeout=30)
-    time.sleep(2)
-    tel = _find(tab, 'css=body > uni-app > uni-page > uni-page-wrapper > uni-page-body '
-                    '> uni-view > uni-view > uni-view.cp-flex-col.section.space-y-56.pos_2 '
-                    '> uni-view > uni-view.cp-flex-col.space-y-27 > uni-view.cp-flex-row.cp-items-center'
-                    '.section_2.space-x-19 > uni-input > div > input')
-    btn = _find(tab, 'css=body > uni-app > uni-page > uni-page-wrapper > uni-page-body '
-                    '> uni-view > uni-view > uni-view.cp-flex-col.section.space-y-56.pos_2 '
-                    '> uni-view > uni-view.cp-flex-col.space-y-27 > uni-view:nth-child(2) '
-                    '> uni-view:nth-child(2)')
-    if not (tel and btn):
-        logger.info('ai问客失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('ai问客 dry-run 通过'); return None
-    return _capture(tab, '/add', lambda: _click(tab, btn), 'ai问客', phone)
 
 
 def kimi(tab, browser, phone, dry_run=True):
@@ -273,34 +253,6 @@ return {popup: !!document.querySelector('.yidun_popup'),
     return body
 
 
-def ppword(tab, browser, phone, dry_run=True):
-    logger.info('ppword已跳过：站点失效/无入口，直接返回失败'); return None
-    """133 ppword：切注册 tab -> 手机号 -> /sendSms。"""
-    url = 'https://www.ppword.cn/loginCenter.html'
-    tab.get(url, timeout=30)
-    time.sleep(2)
-    tab_ = _find(tab, 'css=body > div.login-panel:nth-child(1) > div.login-content:nth-child(2) '
-                     '> div.login-sw.flex-between:nth-child(1) '
-                     '> p.login-sw-item.login-sw-normal:nth-child(2) '
-                     '> span.login-sw-normal-title:nth-child(1)')
-    if tab_:
-        _click(tab, tab_)
-        time.sleep(1)
-    reg_btn = _find(tab, 'css=body > div > div.login-content > div.login-normal '
-                        '> div:nth-child(10) > a.nav.reg-btn')
-    if reg_btn:
-        _click(tab, reg_btn)
-        time.sleep(1)
-    tel = _find(tab, 'css=body > div.login-panel > div.login-content > div.login-normal '
-                    '> input.login-input.login-input-username')
-    btn = _find(tab, 'css=body > div.login-panel > div.login-content > div.login-normal '
-                   '> div.sms-panel.flex-between.margin_top_24 > a')
-    if not (tel and btn):
-        logger.info('ppword失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('ppword dry-run 通过'); return None
-    return _capture(tab, '/sendSms', lambda: _click(tab, btn), 'ppword', phone)
 
 
 def xmind(tab, browser, phone, dry_run=True):
