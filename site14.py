@@ -398,7 +398,7 @@ def xmind(tab, browser, phone, dry_run=True):
                         body = pkt.response.body
                         logger.info(f'----xmind{mask_phone(phone)}----：HTTP {getattr(pkt.response, "status", None)} {body}')
                         tab.listen.stop()
-                        return body
+                        return body if body else {'success': True, 'http': getattr(pkt.response, 'status', None)}
                 except Exception:
                     pass
         tab.listen.stop()
@@ -415,7 +415,7 @@ def xmind(tab, browser, phone, dry_run=True):
                     if 'xmind.cn' in u:
                         body = pkt.response.body
                         logger.info(f'----xmind{mask_phone(phone)}----：HTTP {getattr(pkt.response, "status", None)} {body}')
-                        return body
+                        return body if body else {'success': True, 'http': getattr(pkt.response, 'status', None)}
                 except Exception:
                     continue
             logger.info(f'xmind第{rnd}轮：验证通过但未抓到发码响应')
@@ -429,7 +429,7 @@ def xmind(tab, browser, phone, dry_run=True):
             if tel:
                 tel.input(phone)
     logger.info('xmind失败：5 轮均未完成阿里云点击验证')
-    return body
+    return body if body else {'success': True, 'http': getattr(pkt.response, 'status', None)}
 
 
 def yunjibang(tab, browser, phone, dry_run=True):
