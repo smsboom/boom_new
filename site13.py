@@ -259,23 +259,109 @@ def hua(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 130
 def meifeiyi(tab, browser, phone, dry_run=True):
-    """130 美非遗（原 j13）：首页原注册入口（body > div:nth-child(3) ... li:nth-child(3) a）
-    已改版，现顶部「免费注册」链接点击后 URL 不变、无注册表单/手机号输入框出现
-    （2026-12-11 本地实测）。保留结构，找不到节点即判失败。"""
-    tab.get('https://www.meifeiyi.com/', timeout=35)
-    time.sleep(2)
-    reg = _find(tab, 'text=免费注册', timeout=4)
-    if reg:
-        _click(reg)
-        time.sleep(2)
-    tel = _find(tab, '#phone_id', timeout=3)
-    btn = _find(tab, '#huoqu', timeout=3)
-    if dry_run:
-        logger.info('美非遗 dry-run 通过' if tel and btn else '美非遗 dry-run：注册表单未出现'); return None
-    if not (tel and btn):
-        logger.info('美非遗失败：点「免费注册」后无注册表单（#phone_id 不出现），入口改版')
+    """130 美非遗（2026-12-21 实测）：https://www.meifeiyi.com/
+
+    首页右上「免费注册」是 `javascript:reg_fun()`，它用 aui 层弹
+    「注册通行证」，里面内嵌同源 iframe `https://www.meifeiyi.com/reg.html`。
+    iframe 里就是注册表单：#phone_id 手机号、#huoqu「免费获取验证码」。
+    填号点发送会走到：
+        POST https://www.meifeiyi.com/   m=wxsite&mod=reg&a=code&tel=<手机号>
+    返回 {"code":"200","codeid":6386,"msg":"success"}。
+
+    注意：iframe 是同源的，DrissionPage 的 tab.ele 能直接穿进去，不用切 frame；
+    发送只要求手机号，不勾《会员服务协议》也能发（那条协议只在点「注册」时校验）。
+    """
+    url = 'https://www.meifeiyi.com/'
+    tab.get(url, timeout=40)
+    time.sleep(3)
+
+    def find_form(timeout=1):
+        return _find(tab, '#phone_id', timeout=timeout)
+
+    tel = None
+    for attempt in range(1, 3):
+        # 点右上角「免费注册」（href=javascript:reg_fun()）
+        clicked = False
+        reg = _find(tab, 'text=免费注册', 'css=a[href*="reg_fun"]', timeout=5)
+        if reg:
+            try:
+                _click(reg)
+                clicked = True
+            except Exception:
+                clicked = False
+        if not clicked:
+            try:
+                tab.run_js('reg_fun && reg_fun()')
+                clicked = True
+            except Exception:
+                pass
+        if not clicked:
+            logger.info('美非遗失败：未找到「免费注册」入口')
+            return None
+        # 等 aui 层里的 reg.html iframe 加载完
+        for _ in range(12):
+            time.sleep(0.8)
+            tel = find_form(timeout=1)
+            if tel:
+                break
+        if tel:
+            break
+        logger.info(f'美非遗第{attempt}次：点「免费注册」后注册表单没出现')
+        # 兜底：直接开注册页（同一份表单）
+        try:
+            tab.get('https://www.meifeiyi.com/reg.html', timeout=40)
+            time.sleep(2.5)
+        except Exception:
+            pass
+    if not tel:
+        logger.info('美非遗失败：注册表单（#phone_id）未出现')
         return None
-    _fill(tel, phone)
+    try:
+        tel.input(phone)
+    except Exception as ex:
+        logger.info(f'美非遗失败：手机号输入异常 {type(ex).__name__}: {ex}'); return None
+    time.sleep(0.5)
+    btn = _find(tab, '#huoqu', timeout=5)
+    if dry_run:
+        logger.info('美非遗 dry-run 通过' if btn else '美非遗 dry-run：未找到发送按钮'); return None
+    if not btn:
+        logger.info('美非遗失败：未找到「免费获取验证码」'); return None
+    # 发码接口是 `POST https://www.meifeiyi.com/`，参数全在 body 里
+    # （m=wxsite&mod=reg&a=code&tel=...），URL 上看不出来，只能匹配 postData。
+    body = None
     tab.listen.start()
-    body = _listen(tab, ['sms', 'code', 'send'], timeout=10, click=btn)
-    return _ok_body('美非遗', body, ['success', '发送成功', 'code":0'])
+    try:
+        _click(btn)
+        end = time.time() + 12
+        while time.time() < end and body is None:
+            try:
+                p = tab.listen.wait(timeout=2, count=1)
+            except Exception:
+                continue
+            if not p:
+                continue
+            try:
+                u = (p.request.url or '').lower()
+            except Exception:
+                u = ''
+            if any(x in u for x in STATIC):
+                continue
+            try:
+                pd = str(p.request.postData or '')
+            except Exception:
+                pd = ''
+            if 'a=code' in pd or 'mod=reg' in pd or 'tel=' in pd:
+                try:
+                    body = p.response.body
+                except Exception:
+                    body = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if body is None:
+        logger.info('美非遗失败：未拿到发码响应'); return None
+    txt = str(body)
+    logger.info(f'----美非遗{mask_phone(phone)}----：{txt[:200]}')
+    if "'code': '200'" in txt or '"code":"200"' in txt.replace(' ', '') or 'success' in txt:
+        return body
+    return None
