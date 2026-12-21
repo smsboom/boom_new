@@ -933,73 +933,6 @@ def jiuyou(tab, browser, phone, dry_run=True):
     return body
 
 
-def youtang(tab, browser, phone, dry_run=True):
-    logger.info('youtang已跳过：站点失效/无入口，直接返回失败'); return None
-    """右糖：首页登录 -> 关停告知弹窗/ Cookie -> 「使用其他方式登录」-> 手机号 -> 获取验证码。
-    新版默认弹窗只有微信扫码，必须先点「使用其他方式登录」才出现手机号表单。"""
-    tab.get('https://lightmv.cn/')
-    time.sleep(4)
-
-    # 首页有「服务关停告知」弹窗和 Cookie 提示，不关掉会挡住登录按钮
-    tab.run_js("""
-    (() => {
-      const close = document.querySelector('.lightmv-shutdown-notice-dialog [class*=close]');
-      if (close) close.click();
-      const accept = Array.from(document.querySelectorAll('button')).find(x => {
-        const t = (x.innerText || '').trim();
-        const r = x.getBoundingClientRect();
-        return r.width > 0 && (t === '全部接受' || t === '同意');
-      });
-      if (accept) accept.click();
-    })()
-    """)
-    time.sleep(1)
-
-    entry = tab.ele('css=button.login-btn', timeout=8)
-    if not entry:
-        logger.info('右糖失败：未找到登录按钮'); return None
-    entry.click()
-    time.sleep(2)
-
-    # 微信扫码弹窗 -> 切到手机号/验证码
-    sw = tab.ele('css=.lightmv-account__login-switch', timeout=5)
-    if sw:
-        sw.click()
-        time.sleep(2)
-
-    tel = tab.ele('css=input[placeholder="手机号/邮箱"]', timeout=6)
-    if not tel:
-        logger.info('右糖失败：未找到手机号输入框'); return None
-    tel.click()
-    time.sleep(0.3)
-    tel.input(phone)
-    time.sleep(0.5)
-    if dry_run:
-        logger.info('右糖 dry-run 通过'); return None
-
-    tab.listen.start(targets='aw.aoscdn.com')
-    try:
-        btn = tab.ele('css=button.send-btn', timeout=5)
-        if not btn:
-            logger.info('右糖失败：未找到获取验证码按钮'); return None
-        btn.click()
-        pkt = tab.listen.wait(timeout=18)
-    except Exception as e:
-        logger.info(f'右糖失败：{type(e).__name__}: {e}')
-        pkt = None
-    finally:
-        tab.listen.stop()
-
-    body = _read_body(pkt, '右糖', phone)
-    if not body:
-        return None
-    if isinstance(body, dict):
-        if body.get('status') != 200 and 'success' not in str(body.get('message', '')).lower():
-            logger.info('右糖失败：发码接口未返回成功')
-            return None
-    return body
-    logger.info('右糖失败：未拿到短信接口响应')
-    return None
 
 def dmxm(tab, browser, phone, dry_run=True):
     """大米小米：直接请求 data.mijiaoyu.cn/service/sms/send"""
@@ -1071,32 +1004,6 @@ def sina(tab, browser, phone, dry_run=True):
     logger.info('手机新浪失败：未拿到短信接口响应')
     return None
 
-def hikvision(tab, browser, phone, dry_run=True):
-    logger.info('hikvision已跳过：站点失效/无入口，直接返回失败'); return None
-    """海康威视：项目咨询页在云端为空白页，无法获取表单，保留原逻辑备用。"""
-    logger.info('海康威视失败：项目咨询页云端返回空白页，无法获取表单，已放弃'); return None
-    tab.get('https://www.hikvision.com/cn/all-forms/Project-consultation/')
-    time.sleep(2)
-    tel = tab.ele('css=#txtContactPhone', timeout=8)
-    if not tel:
-        logger.info('海康威视失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('海康威视 dry-run 通过'); return None
-
-    tab.listen.start(targets='PhoneValidate&phoneNumber')
-    try:
-        btn = tab.ele('css=#enquiry-form > article > article > div:nth-child(4) > div > a', timeout=6)
-        if not btn:
-            logger.info('海康威视失败：未找到提交按钮'); return None
-        btn.click()
-        pkt = tab.listen.wait(timeout=12)
-    except Exception as e:
-        logger.info(f'海康威视失败：{type(e).__name__}: {e}')
-        pkt = None
-    finally:
-        tab.listen.stop()
-    return _read_body(pkt, '海康威视', phone)
 
 def wysz(tab, browser, phone, dry_run=True):
     """网易数字：免费试用页填手机号 -> /sendCode"""
@@ -1126,29 +1033,3 @@ def wysz(tab, browser, phone, dry_run=True):
     return _read_body(pkt, '网易数字', phone)
 
 
-def amishow(tab, browser, phone, dry_run=True):
-    logger.info('amishow已跳过：站点失效/无入口，直接返回失败'); return None
-    """跨境：www.amishow.com 触发 Cloudflare Error 1000（DNS 配置错误），保留原逻辑备用。"""
-    logger.info('跨境失败：站点 Cloudflare Error 1000（DNS points to prohibited IP），页面打不开，已放弃'); return None
-    tab.get('https://www.amishow.com/register')
-    time.sleep(2)
-    tel = tab.ele('css=body > div.content.clearfix > div > div > div > form > div:nth-child(3) > input', timeout=8)
-    if not tel:
-        logger.info('跨境失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('跨境 dry-run 通过'); return None
-
-    tab.listen.start(targets='https://www.amishow.com/register_verify')
-    try:
-        btn = tab.ele('css=body > div.content.clearfix > div > div > div > form > div:nth-child(4) > button:nth-child(3)', timeout=6)
-        if not btn:
-            logger.info('跨境失败：未找到获取验证码按钮'); return None
-        btn.click()
-        pkt = tab.listen.wait(timeout=12)
-    except Exception as e:
-        logger.info(f'跨境失败：{type(e).__name__}: {e}')
-        pkt = None
-    finally:
-        tab.listen.stop()
-    return _read_body(pkt, '跨境', phone)
