@@ -819,6 +819,7 @@ def mockplus(tab, browser, phone, dry_run=True):
 
 
 def madmen(tab, browser, phone, dry_run=True):
+    logger.info('广告狂人已跳过：长期超时失败，直接返回失败'); return None
     """88 广告狂人 mad-men.com：站点当前返回错误页，页面不可达，保留结构记失败原因。"""
     tab.get('https://www.mad-men.com/', timeout=25)
     time.sleep(3)
