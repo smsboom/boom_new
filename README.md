@@ -158,16 +158,16 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 34 | acfun | AcFun | ✅ acfun.cn/reg/：手机号 → 勾 #reg-agree-item → 真实点击 span.get-text-code（JS click 无效，只认 CDP 鼠标事件；无头视口要先固定成 1440×1000 并把按钮 scrollIntoView，否则安全区只剩 774×498 会点空）→ /rest/web/login/sms/send 返回 {"result":0}；风控回 400002 表示要滑块，重开页面再来；Actions 实测 | 75.0%（6/8） |
-| 35 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（5/5） |
-| 36 | baoyueai | 包月AI | ❌ 已跳过（直接返回失败） | 0.0%（0/5） |
-| 37 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（5/5） |
-| 38 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（5/5） |
-| 39 | flowus | FlowUs息流 | ✅ 桌面视口右上角登录/注册→使用验证码登录→手机号→继续/注册，/captchas 发码；Actions 实测 | 55.6%（5/9） |
-| 40 | pic49 | 演图网 | ❌ 已跳过（直接返回失败） | 0.0%（0/5） |
-| 41 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（5/5） |
-| 42 | doudou | 逗逗游戏 | ❌ 已跳过（直接返回失败） | 0.0%（0/6） |
-| 43 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（5/5） |
+| 41 | acfun | AcFun | ✅ acfun.cn/reg/：手机号 → 勾 #reg-agree-item → 真实点击 span.get-text-code（JS click 无效，只认 CDP 鼠标事件；无头视口要先固定成 1440×1000 并把按钮 scrollIntoView，否则安全区只剩 774×498 会点空）→ /rest/web/login/sms/send 返回 {"result":0}；风控回 400002 表示要滑块，重开页面再来；Actions 实测 | 66.7%（6/9） |
+| 42 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（5/5） |
+| 43 | baoyueai | 包月AI | ❌ 已跳过（直接返回失败） | 0.0%（0/5） |
+| 44 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（5/5） |
+| 45 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（5/5） |
+| 46 | flowus | FlowUs息流 | ✅ 桌面视口右上角登录/注册→使用验证码登录→手机号→继续/注册，/captchas 发码；Actions 实测 | 55.6%（5/9） |
+| 47 | pic49 | 演图网 | ❌ 已跳过（直接返回失败） | 0.0%（0/5） |
+| 48 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（5/5） |
+| 49 | doudou | 逗逗游戏 | ❌ 已跳过（直接返回失败） | 0.0%（0/6） |
+| 50 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（5/5） |
 
 
 
