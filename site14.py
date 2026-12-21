@@ -133,8 +133,11 @@ def _capture(tab, target, click_fn, name, phone, timeout=10):
     except Exception as e:
         logger.info(f'{name}失败：响应体读取失败 {e}')
         return None
-    logger.info(f'----{name}{mask_phone(phone)}----：{body}')
-    return body
+    status = getattr(pkt.response, 'status', None)
+    logger.info(f'----{name}{mask_phone(phone)}----：HTTP {status} {body}')
+    if status and status >= 400:
+        return None
+    return body if body else {'success': True, 'http': status}
 
 
 def aiwengke(tab, browser, phone, dry_run=True):
@@ -393,7 +396,7 @@ def xmind(tab, browser, phone, dry_run=True):
                     u = pkt.request.url
                     if 'xmind.cn' in u:
                         body = pkt.response.body
-                        logger.info(f'----xmind{mask_phone(phone)}----：{body}')
+                        logger.info(f'----xmind{mask_phone(phone)}----：HTTP {getattr(pkt.response, "status", None)} {body}')
                         tab.listen.stop()
                         return body
                 except Exception:
@@ -411,7 +414,7 @@ def xmind(tab, browser, phone, dry_run=True):
                     u = pkt.request.url
                     if 'xmind.cn' in u:
                         body = pkt.response.body
-                        logger.info(f'----xmind{mask_phone(phone)}----：{body}')
+                        logger.info(f'----xmind{mask_phone(phone)}----：HTTP {getattr(pkt.response, "status", None)} {body}')
                         return body
                 except Exception:
                     continue
