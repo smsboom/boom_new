@@ -30,36 +30,104 @@ def _click(el):
 
 
 def acfun(tab, browser, phone, dry_run=True):
-    """41 AcFun：注册页填手机号 -> 勾协议 -> 获取验证码 (id.app.acfun.cn/.../sms/send)。"""
-    tab.get('https://www.acfun.cn/reg/', timeout=20)
-    time.sleep(3)
-    tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=8)
-    if not tel:
-        logger.info('AcFun失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('AcFun dry-run 通过'); return None
-    tab.run_js("const e=document.querySelector('#reg-agree-item');if(e&&!e.checked)e.click()")
-    time.sleep(0.5)
-    tab.listen.start(targets='id.app.acfun.cn/rest/web/login/sms/send')
-    try:
-        btn = _find(tab, 'text=获取验证码', 'css=.get-text-code', timeout=5)
-        if not btn:
-            logger.info('AcFun失败：未找到获取验证码按钮'); return None
-        _click(btn)
-        pkt = tab.listen.wait(timeout=12)
-    except Exception as e:
-        logger.info(f'AcFun失败：{type(e).__name__}: {e}'); pkt = None
-    finally:
-        tab.listen.stop()
-    if not pkt:
-        logger.info('AcFun失败：未抓到响应'); return None
-    try:
-        body = pkt.response.body
-    except Exception:
-        logger.info('AcFun失败：响应体读取失败'); return None
-    logger.info(f'----AcFun{mask_phone(phone)}----：{body}')
-    return body
+    """41 AcFun（2026-12-21 复测）：https://www.acfun.cn/reg/
+
+    填 `input[placeholder="请输入手机号"]` → 勾 `#reg-agree-item` → 点 `span.get-text-code`
+    → `POST https://id.app.acfun.cn/rest/web/login/sms/send`（body: mobile/type=6）
+    → `{'result': 0}` 才是真发出去。
+
+    注意：老代码不看返回体，抓到包就算成功；实测风控会回
+    `{'result': 400002, 'error_msg': '需要进行滑块验证', ...}`（快手 zt 滑块），
+    这种情况必须重开页面再来，不能记成功。
+    """
+    for attempt in range(1, 4):
+        # 无头下 safe_execute 会 window.max()，实际视口只有 774×498，
+        # AcFun 的注册表单会被压到屏幕边缘、按钮点不到（实测就是「点了没请求」）。
+        # 这里固定一个正常视口再操作。
+        try:
+            tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                        deviceScaleFactor=1, mobile=False)
+        except Exception:
+            pass
+        tab.get('https://www.acfun.cn/reg/', timeout=30)
+        # main.py 是复用同一个标签页，前面站点可能留下别的标签在前台；
+        # 不激活的话真实鼠标点击会落到前台那个页面上，表现就是「点了但没请求」。
+        try:
+            tab.set.activate()
+        except Exception:
+            pass
+        time.sleep(6)
+        tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=8)
+        if not tel:
+            logger.info(f'AcFun第{attempt}次：未找到手机号输入框'); continue
+        try:
+            tel.input(phone)
+        except Exception:
+            _fill(tel, phone)
+        if dry_run:
+            logger.info('AcFun dry-run 通过'); return None
+        tab.run_js("var e=document.querySelector('#reg-agree-item');"
+                   "if(e&&!e.checked)e.click()")
+        time.sleep(0.6)
+        tab.listen.start(targets='id.app.acfun.cn/rest/web/login/sms/send')
+        body = None
+        try:
+            # JS el.click() 是「不可信事件」，AcFun 的按钮只认真实鼠标事件（实测 JS 点无任何请求），
+            # 所以这里必须用 CDP 派发的真实点击。
+            pos = tab.run_js("var e=document.querySelector('.get-text-code');"
+                             "if(!e)return null;var r=e.getBoundingClientRect();"
+                             "if(r.width<2||r.height<2)return null;"
+                             "return [r.x+r.width/2,r.y+r.height/2];")
+            if not pos:
+                logger.info(f'AcFun第{attempt}次：未找到获取验证码按钮'); continue
+            try:
+                tab.run_js("var e=document.querySelector('.get-text-code');"
+                           "if(e)e.scrollIntoView({block:'center'});")
+                time.sleep(0.4)
+                pos = tab.run_js("var e=document.querySelector('.get-text-code');"
+                                 "if(!e)return null;var r=e.getBoundingClientRect();"
+                                 "return [r.x+r.width/2,r.y+r.height/2];")
+            except Exception:
+                pass
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+            end = time.time() + 10
+            while time.time() < end:
+                pkt = tab.listen.wait(timeout=0.5)
+                if not pkt:
+                    continue
+                try:
+                    body = pkt.response.body
+                except Exception:
+                    body = None
+                break
+        except Exception as e:
+            logger.info(f'AcFun第{attempt}次：{type(e).__name__}: {e}')
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+        if body is not None:
+            s = str(body)
+            logger.info(f'----AcFun{mask_phone(phone)}----：{s[:200]}')
+            if "'result': 0" in s or '"result":0' in s.replace(' ', ''):
+                return body
+            if '400002' in s:
+                logger.info(f'AcFun第{attempt}次：风控要求滑块验证（400002），重开页面再试')
+                time.sleep(2)
+                continue
+        else:
+            dbg = ''
+            try:
+                dbg = str(tab.run_js(
+                    "var a=document.querySelector('input[placeholder=\"请输入手机号\"]');"
+                    "var c=document.querySelector('#reg-agree-item');"
+                    "return [a?a.value:null, c?c.checked:null,"
+                    "(document.body.innerText||'').slice(-70)];"))
+            except Exception:
+                pass
+            logger.info(f'AcFun第{attempt}次：未抓到响应 {dbg[:220]}')
+        time.sleep(1.5)
+    logger.info('AcFun失败：多次尝试都没拿到 result:0')
+    return None
 
 
 def latexlive(tab, browser, phone, dry_run=True):
@@ -144,7 +212,6 @@ def latexlive(tab, browser, phone, dry_run=True):
 
 
 def baoyueai(tab, browser, phone, dry_run=True):
-    logger.info('baoyueai已跳过：站点失效/无入口，直接返回失败'); return None
     """43 包月AI：站点已无法连接（ERR_CONNECTION_CLOSED），保留结构。"""
     logger.info('包月AI失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
     return None
@@ -305,7 +372,6 @@ def flowus(tab, browser, phone, dry_run=True):
 
 
 def pic49(tab, browser, phone, dry_run=True):
-    logger.info('pic49已跳过：站点失效/无入口，直接返回失败'); return None
     """47 演图网：站点改版为七彩学科网，原登录入口(#ieblock/#log-link-window)消失，保留结构。"""
     tab.get('https://49pic.com/?ref=pidoutv.com', timeout=20)
     time.sleep(3)
@@ -358,7 +424,6 @@ def ibiling(tab, browser, phone, dry_run=True):
 
 
 def doudou(tab, browser, phone, dry_run=True):
-    logger.info('doudou已跳过：站点失效/无入口，直接返回失败'); return None
     """49 逗逗游戏：站点已迁移到 hakko.ai 账号体系，登录只支持邮箱验证码 + Google，
     旧的 /send_phone_verification_code 手机号短信接口已下线。
     2026-12-08 本地复测：旧接口返回 412/404；新登录页邮箱框填手机号被前端直接拦截
