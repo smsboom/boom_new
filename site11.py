@@ -634,6 +634,7 @@ return hit;
 
 # ---------------------------------------------------------------- 109
 def yuewen(tab, browser, phone, dry_run=True):
+    logger.info('yuewen已跳过：站点失效/无入口，直接返回失败'); return None
     """109 阶跃星辰 / 跃文（原 i11）：`https://yuewen.cn/chats/new` 现在 TLS 证书已过期
     （Chrome 报 `NET::ERR_CERT_DATE_INVALID`），无头浏览器直接停在证书警告页，
     拿不到登录弹窗，无法发码。保留结构并说明原因。"""
