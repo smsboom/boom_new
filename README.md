@@ -319,7 +319,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/7） |
 | 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
 | 149 | zaomeng | 造梦次元 | ✅ dreama.fun/mine 登录→range 拼图滑块（value=gap_x-piece_x0），Actions 实测 code:0 | 40.0%（4/10） |
-| 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 10.0%（1/10） |
+| 150 | feishu | 飞书 | ✅ ask.feishu.cn/guest 打开等 5 秒：登录框自动弹出就用，没弹点右上角小头像唤起 → 手机号 → 勾隐私政策 → 发送验证码 → /accounts/auth/code/apply 返回 code:0；须伪装桌面 UA（否则风控 4401）；Actions 实测 | 10.0%（1/10） |
 | 151 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 80.0%（4/5） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
