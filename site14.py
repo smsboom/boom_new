@@ -141,6 +141,7 @@ def _capture(tab, target, click_fn, name, phone, timeout=10):
 
 
 def aiwengke(tab, browser, phone, dry_run=True):
+    logger.info('aiwengke已跳过：站点失效/无入口，直接返回失败'); return None
     """131 ai问客：注册页填手机号 -> 点发送 -> /add。"""
     url = 'https://ai.myprad.com/pages/login/reg'
     tab.get(url, timeout=30)
@@ -273,6 +274,7 @@ return {popup: !!document.querySelector('.yidun_popup'),
 
 
 def ppword(tab, browser, phone, dry_run=True):
+    logger.info('ppword已跳过：站点失效/无入口，直接返回失败'); return None
     """133 ppword：切注册 tab -> 手机号 -> /sendSms。"""
     url = 'https://www.ppword.cn/loginCenter.html'
     tab.get(url, timeout=30)
