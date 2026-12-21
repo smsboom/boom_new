@@ -105,6 +105,7 @@ def _click_word_points(img_bytes, words):
 # ---------------------------------------------------------------- 101
 def wanxing2(tab, browser, phone, dry_run=True):
     logger.info('万兴(重复)已跳过：长期超时失败，直接返回失败'); return None
+    logger.info('万兴(重复)已跳过：长期超时失败，直接返回失败'); return None
     """101 万兴科技（原 a11）：`accounts.wondershare.cn/web/login_cn` 账号中心，
     与 site04 的 `wanxing` 是同一个页面同一套链路（验证码登录 + 腾讯防水墙无感 + 
     `api/v3/mobile/captcha`），直接复用已跑通的实现。"""
@@ -487,6 +488,7 @@ if(c && !c.checked){ var lb=c.closest('label') || c.parentElement; if(lb) lb.cli
 
 # ---------------------------------------------------------------- 108
 def doudou2(tab, browser, phone, dry_run=True):
+    logger.info('逗逗游戏(重复)已跳过：长期超时失败，直接返回失败'); return None
     logger.info('逗逗游戏(重复)已跳过：长期超时失败，直接返回失败'); return None
     """108 逗逗游戏伙伴（原 h11）：`doudou.fun` 已改成纯下载落地页（移动端布局，
     只有 首页/下载），页面里没有任何登录/注册入口，原 `#__nuxt ... header-right` 与
