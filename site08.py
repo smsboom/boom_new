@@ -180,19 +180,67 @@ def _img_bytes(tab, img_el):
 
 def _ocr_math(raw):
     """识别算术式验证码（如 16+3 / 25-4），返回计算结果字符串；失败返回 ''。
-    renrendoc 用：ddddocr 默认 ranges 能读出 '+'/'-'，set_ranges(6) 反而读成 x/t。"""
+
+    renrendoc 实测：页面把 250×62 的原图缩到 100×33 显示，元素截图糊成一团，
+    ddddocr 只能读出半截（'19i6'、'237-'）。改用原图后基本能读全，但
+    '+' 偶尔被读成 'i/l/|/x/十'，所以这里做多形态投票 + 符号归一 + 严格校验。
+    """
     if not raw or not ddddocr:
         return ''
+    import cv2
+    import numpy as np
+
+    def normalize(expr):
+        e = '' if expr is None else str(expr)
+        for a, b in (('×', '+'), ('x', '+'), ('X', '+'), ('十', '+'),
+                     ('t', '+'), ('T', '+'), ('i', '+'), ('l', '+'), ('|', '+'),
+                     ('－', '-'), ('—', '-'), ('_', '-'), ('一', '-'),
+                     (' ', ''), ('=', ''), ('?', ''), ('？', '')):
+            e = e.replace(a, b)
+        return re.sub(r'[^0-9+\-*/]', '', e)
+
+    variants = []
+    try:
+        arr = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED)
+    except Exception:
+        arr = None
+    if arr is not None and arr.size:
+        variants.append(raw)
+        try:
+            big = cv2.resize(arr, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+            ok, enc = cv2.imencode('.png', big)
+            if ok:
+                variants.append(enc.tobytes())
+        except Exception:
+            pass
+        try:
+            gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY) if arr.ndim == 3 else arr
+            _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            ok, enc = cv2.imencode('.png', th)
+            if ok:
+                variants.append(enc.tobytes())
+        except Exception:
+            pass
+
+    votes = {}
     try:
         o = ddddocr.DdddOcr(show_ad=False)
-        expr = o.classification(raw)
-        expr = str(expr).replace('x', '+').replace('X', '+').replace('t', '+').replace('T', '+').replace('×', '+').replace('－', '-')
-        expr = re.sub(r'[^0-9+\-*/]', '', expr)
-        if expr and re.match(r'^\d', expr) and re.search(r'\d$', expr):
-            return str(int(eval(expr)))
     except Exception:
-        pass
-    return ''
+        return ''
+    for v in variants:
+        try:
+            expr = normalize(o.classification(v))
+        except Exception:
+            continue
+        if re.match(r'^\d{1,3}[+\-*/]\d{1,3}$', expr):
+            try:
+                val = str(int(eval(expr)))
+            except Exception:
+                continue
+            votes[val] = votes.get(val, 0) + 1
+    if not votes:
+        return ''
+    return max(votes.items(), key=lambda kv: kv[1])[0]
 
 
 def _refresh_cap(img):
@@ -243,11 +291,14 @@ def _solve_math(tab, img, cap, btn, site, phone, target, *, timeout=12, attempts
         _refresh_cap(img)
         # 重新取元素引用：点图刷新后验证码 DOM 可能重建
         img = _find(tab, '#captcha', timeout=3) or img
-        try:
-            path = img.get_screenshot(name='_cap.png')
-            raw = open(path, 'rb').read() if isinstance(path, str) else open('_cap.png', 'rb').read()
-        except Exception:
-            raw = _img_bytes(tab, img)
+        # 优先取原图（250×62）；元素截图是 100×33 的缩略图，OCR 基本读不全
+        raw = _img_bytes(tab, img)
+        if not raw:
+            try:
+                path = img.get_screenshot(name='_cap.png')
+                raw = open(path, 'rb').read() if isinstance(path, str) else open('_cap.png', 'rb').read()
+            except Exception:
+                raw = None
         val = _ocr_math(raw)
         if not val:
             continue
@@ -266,6 +317,7 @@ def _solve_math(tab, img, cap, btn, site, phone, target, *, timeout=12, attempts
                     return body
             except Exception:
                 pass
+            logger.info(f'{site}：验证码 {val} 被拒（{str(body)[:80]}），换一张再试')
     return None
 
 
@@ -1024,7 +1076,6 @@ def _rm(path):
 
 
 def guhai(tab, browser, phone, dry_run=True):
-    logger.info('股海已跳过：长期超时失败，直接返回失败'); return None
     """78 股海网：注册页 #mobile -> 勾协议 -> 极验滑块（canvas_fullbg/canvas_bg 像素差
     求缺口 + 拟人轨迹拖动）-> 点 #smsCodeBtn「免费获取验证码」->
     POST /front/member/sscpc -> {'msg':'发送成功'}。
