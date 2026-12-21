@@ -462,6 +462,7 @@ def fanli(tab, browser, phone, dry_run=True):
 
 
 def lifevc(tab, browser, phone, dry_run=True):
+    logger.info('lifevc已跳过：站点失效/无入口，直接返回失败'); return None
     """74 丽芙家居：注册页 #inpMobile -> 图形验证码 #verifyCodeV2/#validation
     -> 点「获取手机验证码」，接口 SendRegisterSmsVerifyCode。
     注意：站点已封禁网页注册，即使验证码正确也常返回 Status:2 服务器繁忙。"""
@@ -567,6 +568,7 @@ def _yidun_drag(tab, dist):
 
 
 def qyer(tab, browser, phone, dry_run=True):
+    logger.info('qyer已跳过：站点失效/无入口，直接返回失败'); return None
     """75 穷游网：注册页 input.input-phone -> 点 button.btn-valid 触发网易易盾拼图滑块。
 
     易盾形态见 _yidun_gap；过验证后页面**自动** POST /qcross/passport/register/mobile/sms
