@@ -849,6 +849,7 @@ def elecfans(tab, browser, phone, dry_run=True):
 
 
 def niaogebiji(tab, browser, phone, dry_run=True):
+    logger.info('niaogebiji已跳过：站点失效/无入口，直接返回失败'); return None
     """98 鸟哥笔记：登录弹窗已无短信登录，改走「忘记密码」：
     填 #forget_phone -> 图形码 /index/getpiccode?mobile=xxx -> #forget_pic_code
     -> 勾 #xyCheck -> .forget_sms_btn -> POST /index/dx"""
