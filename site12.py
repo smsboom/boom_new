@@ -194,6 +194,7 @@ def ccf(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 112
 def ysw(tab, browser, phone, dry_run=True):
+    logger.info('ysw已跳过：站点失效/无入口，直接返回失败'); return None
     """112 钻石网（原 b12）：原注册表单 `#r_username` + `#r_captcha_code > img` +
     `?act=captchas`，现首页「注册」链接 target=_blank 开新标签（无头下新标签是
     chrome://newtab/，注册面板未真正打开），原表单节点全部下线。保留改版后的
