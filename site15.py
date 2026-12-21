@@ -72,6 +72,7 @@ def businessai(tab, browser, phone, dry_run=True):
 
 
 def luca(tab, browser, phone, dry_run=True):
+    logger.info('luca已跳过：站点失效/无入口，直接返回失败'); return None
     """142 luca：点登录 -> 从「获取验证码」反查手机号输入框 -> /sendSmsCode。"""
     url = 'https://luca.cn/home'
     tab.get(url, timeout=30)
@@ -368,6 +369,7 @@ def ms(tab, browser, phone, dry_run=True):
 
 
 def maopaoya(tab, browser, phone, dry_run=True):
+    logger.info('maopaoya已跳过：站点失效/无入口，直接返回失败'); return None
     """145 冒泡鸭：Start Chat -> 手机号 -> Send -> /SendVerifyCode。"""
     url = 'https://maopaoya.com/'
     tab.get(url, timeout=30)
@@ -409,6 +411,7 @@ def shangliao(tab, browser, phone, dry_run=True):
 
 
 def mijiazhi(tab, browser, phone, dry_run=True):
+    logger.info('mijiazhi已跳过：站点失效/无入口，直接返回失败'); return None
     """147 蜜汁ai：手机号 -> 点发送，按钮变倒计时即视为已发（无独立接口）。"""
     url = 'https://ai.jijianzn.com/web/pages/register/mobile'
     tab.get(url, timeout=30)
@@ -439,6 +442,7 @@ def mijiazhi(tab, browser, phone, dry_run=True):
 
 
 def tongyi(tab, browser, phone, dry_run=True):
+    logger.info('tongyi已跳过：站点失效/无入口，直接返回失败'); return None
     """148 通义星辰：登录/注册 -> 勾协议 -> 手机号 -> /sendSms.do。"""
     url = 'https://tongyi.aliyun.com/xingchen/'
     tab.get(url, timeout=30)
