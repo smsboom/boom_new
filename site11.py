@@ -256,189 +256,108 @@ var c=document.querySelector('#disclaimer'); if(c&&!c.checked) c.click();
 
 # ---------------------------------------------------------------- 104
 def hepdxs(tab, browser, phone, dry_run=True):
-    """104 中国大学生在线（2026-12-21 实测）：https://dxs-new.u2.hep.com.cn/login
+    """104 中国大学生在线（2026-12-21 重写为纯 HTTP 链路）：https://dxs-new.u2.hep.com.cn/login
 
-    链路：登录页（Authing 门户）→ 右下角「立即注册」`span.go-to-register`
-    → 注册页切「短信验证码」tab → `#emailRegister_identify` 手机号
-    → 图形验证码（`img.g2-base-imagepro`，150×50 RGBA，字母+数字 4 位）
-    → 填 `#emailRegister_captchaCode` → 点「发送验证码」
-    → `POST /api/v2/sms/send {phone, scene:'register', captchaCode}` → `{'code':200,'message':'发送成功'}`。
+    站点是 Authing 用户池，注册页（右下角「立即注册」→「短信验证码」）背后就是两个接口：
+
+      1) GET  /api/v2/security/captcha?r=<ts>
+             -> image/svg+xml，150x50，字母+数字 4 位；同时下发 cookie
+                `authing-captcha-token`，图形码和这个会话绑定。
+      2) POST /api/v2/sms/send  {"phone":..,"scene":"register","captchaCode":..}
+             必须带 header `x-authing-app-id`，否则服务端回
+             2224「用户池不存在」（这个坑踩过）。
 
     要点：
-    - 页面是 Authing SPA，`document.body.innerText` 长时间是「Loading」，
-      但 DOM 已经有 `.go-to-register`，所以按选择器等而不是等文字；
-    - 图形码是 RGBA PNG，直接喂 ddddocr 会把透明区域算成黑色噪声，
-      要先合成到白底；再叠「开运算去噪点 / Otsu 二值化 / 2 倍放大」多形态投票；
-    - 码错了服务端只回「验证码错误」，这时点码上的「看不清？换一张」重来。
+    - 图形码是 **SVG 矢量字形**（只有 <path>，没有 <text>），不能直接喂 ddddocr；
+      先用 svg_raster 自己光栅化（4x 超采样 + 非零环绕填充），OCR 才稳；
+    - 码错了服务端只回 400「图形验证码错误」，换一张（重新 GET 图形码）重试即可；
+    - 不再点页面：Authing SPA 在 GitHub Actions 上切 tab 经常点空 / 抓不到包，
+      这条 API 链完全等价，本地实测第 1 次就通过（{'code': 200, 'message': '发送成功'}）。
     """
-    import base64
-    import io as _io
+    import json as _json
+    import requests
+    import ddddocr
+    from svg_raster import svg_to_png
+
+    HOST = 'https://dxs-new.u2.hep.com.cn'
+    APP_ID = '625691c10a364da4c7c0d17a'
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+
     try:
-        import cv2
-        import ddddocr
-        import numpy as np
-        from PIL import Image
+        ocr = ddddocr.DdddOcr(show_ad=False)
     except Exception as ex:
-        logger.info(f'大学生在线失败：缺少 OCR 依赖 {ex}'); return None
+        logger.info(f'大学生在线失败：ddddocr 初始化失败 {ex}'); return None
 
-    JS_IMG = r"""const s=arguments[0];return new Promise(res=>{const i=new Image();
-i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;
-c.getContext('2d').drawImage(i,0,0);res(c.toDataURL('image/png').split(',')[1]);}
-catch(e){res('')}};i.onerror=()=>res('');i.src=s;});"""
-
-    def safe_js(js, default=None, tries=4):
-        """注册/登录之间会真的跳一次页面，元素句柄会失效（ContextLostError），
-        这里吞掉刷新类异常重试。"""
-        for _ in range(tries):
-            try:
-                return tab.run_js(js)
-            except Exception:
-                try:
-                    tab.wait.doc_loaded(timeout=8)
-                except Exception:
-                    pass
-                time.sleep(1.2)
-        return default
-
-    def center(js):
-        return safe_js(f"var e={js};if(!e)return null;var r=e.getBoundingClientRect();"
-                       "if(r.width<2||r.height<2)return null;"
-                       "return [r.x+r.width/2,r.y+r.height/2];")
+    # 本机/CI 里的代理变量可能失效，这里直连更稳
+    s = requests.Session()
+    s.trust_env = False
+    s.headers.update({
+        'user-agent': UA,
+        'referer': f'{HOST}/login?app_id={APP_ID}&goto=%2Fregister',
+        'origin': HOST,
+    })
 
     def read_captcha():
-        src = tab.run_js("var e=document.querySelector('img.g2-base-imagepro');"
-                         "return e?e.src:null;")
-        if not src:
-            return ''
-        b64 = tab.run_js(JS_IMG, src)
-        if not b64:
-            return ''
-        raw = base64.b64decode(b64)
-        try:
-            im = Image.open(_io.BytesIO(raw)).convert('RGBA')
-            flat = Image.alpha_composite(
-                Image.new('RGBA', im.size, (255, 255, 255, 255)), im).convert('L')
-        except Exception:
-            return ''
-        arr = np.array(flat)
-        variants = []
-        buf = _io.BytesIO()
-        flat.save(buf, format='PNG')
-        variants.append(buf.getvalue())
-        try:
-            op = cv2.morphologyEx(arr, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
-            _, th = cv2.threshold(op, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-            buf = _io.BytesIO()
-            Image.fromarray(th).save(buf, format='PNG')
-            variants.append(buf.getvalue())
-            big = cv2.resize(op, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-            buf = _io.BytesIO()
-            Image.fromarray(big).save(buf, format='PNG')
-            variants.append(buf.getvalue())
-        except Exception:
-            pass
-        try:
-            o = ddddocr.DdddOcr(show_ad=False)
-        except Exception:
-            return ''
-        votes = {}
-        for v in variants:
-            try:
-                r = o.classification(v)
-            except Exception:
-                continue
-            r = (r or '').strip() if isinstance(r, str) else str(r)
-            r = ''.join(ch for ch in r if ch.isalnum())
-            if 3 <= len(r) <= 5:
-                votes[r] = votes.get(r, 0) + 1
-        if not votes:
-            return ''
-        return sorted(votes.items(), key=lambda kv: -kv[1])[0][0]
+        r = s.get(f'{HOST}/api/v2/security/captcha?r={int(time.time() * 1000)}',
+                  headers={'accept': 'image/svg+xml,image/*,*/*'}, timeout=25)
+        r.raise_for_status()
+        png = svg_to_png(r.content)
+        code = (ocr.classification(png) or '').strip()
+        code = ''.join(ch for ch in code if ch.isalnum())
+        return code
 
-    # 每次尝试都重新开页面：验证码是一次性的，失败后站点会重建组件，
-    # 句柄失效 + 图没刷新会把「换一张」拖成几十秒（实测 8 次尝试跑了 287s）。
-    for attempt in range(1, 7):
-        tab.get('https://dxs-new.u2.hep.com.cn/login', timeout=40)
-        pos = None
-        for _ in range(25):
-            time.sleep(1)
-            pos = center("document.querySelector('.go-to-register')")
-            if pos:
-                break
-        if not pos:
-            logger.info(f'大学生在线第{attempt}次：登录页没渲染出「立即注册」')
-            continue
+    def send(code):
+        r = s.post(f'{HOST}/api/v2/sms/send',
+                   headers={'accept': 'application/json, text/plain, */*',
+                            'content-type': 'application/json',
+                            'x-authing-app-id': APP_ID},
+                   data=_json.dumps({'phone': phone, 'scene': 'register',
+                                     'captchaCode': code}),
+                   timeout=30)
         try:
-            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+            return _json.loads(r.text)
         except Exception:
-            safe_js("var e=document.querySelector('.go-to-register');if(e)e.click();")
-        p2 = None
-        for _ in range(20):
-            time.sleep(1)
-            p2 = center("[...document.querySelectorAll('.authing-ant-tabs-tab-btn')]"
-                        ".filter(function(e){return (e.innerText||'').trim()==='短信验证码';})[0]")
-            if p2:
-                break
-        if not p2:
-            logger.info(f'大学生在线第{attempt}次：注册页没出现「短信验证码」tab')
-            continue
+            return {'status': r.status_code, 'raw': r.text[:200]}
+
+    if dry_run:
         try:
-            tab.actions.move_to((int(p2[0]), int(p2[1]))).click()
-        except Exception:
-            safe_js("var es=[...document.querySelectorAll('.authing-ant-tabs-tab-btn')]"
-                    ".filter(function(e){return (e.innerText||'').trim()==='短信验证码';});"
-                    "if(es.length)es[0].click();")
-        time.sleep(2.5)
-        tel = _find(tab, '#emailRegister_identify', timeout=8)
-        cap = _find(tab, '#emailRegister_captchaCode', timeout=6)
-        if not (tel and cap):
-            logger.info(f'大学生在线第{attempt}次：短信注册表单元素不全'); continue
-        try:
-            tel.input(phone)
-        except Exception:
-            _fill(tel, phone)
-        if dry_run:
-            logger.info('大学生在线 dry-run 通过'); return None
-        code = read_captcha()
-        if not code:
-            logger.info(f'大学生在线第{attempt}次：图形码没读出来'); continue
-        try:
-            cap.input(code)          # Authing 是 React 受控表单，必须走真实输入事件
-        except Exception:
-            _fill(cap, code)
-        logger.info(f'大学生在线第{attempt}次：图形码 {code}')
-        send = center("[...document.querySelectorAll('button,div,span')]"
-                      ".filter(function(e){return (e.innerText||'').trim()==='发送验证码'"
-                      " && e.getBoundingClientRect().width>0;})[0]")
-        if not send:
-            logger.info(f'大学生在线第{attempt}次：未找到「发送验证码」'); continue
-        tab.listen.start(targets='/api/v2/sms/send')
-        body = None
-        try:
-            tab.actions.move_to((int(send[0]), int(send[1]))).click()
-            end = time.time() + 6
-            while time.time() < end:
-                p = tab.listen.wait(timeout=0.5)
-                if not p:
-                    continue
-                try:
-                    body = p.response.body
-                except Exception:
-                    body = None
-                break
+            code = read_captcha()
         except Exception as ex:
-            logger.info(f'大学生在线第{attempt}次：点击异常 {type(ex).__name__}: {ex}')
-        finally:
-            try: tab.listen.stop()
-            except Exception: pass
-        if body is not None:
-            s = str(body)
-            logger.info(f'----大学生在线{mask_phone(phone)}----：{s[:200]}')
-            if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
-                return body
-        time.sleep(1)
-    logger.info('大学生在线失败：图形码多次重试未通过'); return None
+            logger.info(f'大学生在线 dry-run 失败：{type(ex).__name__}: {ex}'); return None
+        logger.info(f'大学生在线 dry-run 通过（图形码 OCR={code!r}）')
+        return None
 
+    last = None
+    for attempt in range(1, 7):
+        try:
+            code = read_captcha()
+        except Exception as ex:
+            logger.info(f'大学生在线第{attempt}次：取图形码失败 {type(ex).__name__}: {ex}')
+            time.sleep(1)
+            continue
+        if not code or len(code) < 3:
+            logger.info(f'大学生在线第{attempt}次：图形码没读出来（{code!r}）')
+            continue
+        try:
+            body = send(code)
+        except Exception as ex:
+            logger.info(f'大学生在线第{attempt}次：发码请求异常 {type(ex).__name__}: {ex}')
+            time.sleep(1)
+            continue
+        last = body
+        msg = str(body.get('message') or body.get('raw') or '')
+        logger.info(f'大学生在线第{attempt}次：图形码 {code!r} -> {_json.dumps(body, ensure_ascii=False)[:200]}')
+        if body.get('code') == 200 or '发送成功' in msg:
+            logger.info(f'----大学生在线{mask_phone(phone)}----：发送成功')
+            return body
+        if '图形验证码' in msg:
+            time.sleep(0.6)          # 换一张图形码再试
+            continue
+        # 其余错误（频繁、风控、手机号问题…）换码也没用，直接返回
+        logger.info(f'大学生在线失败：{msg[:160]}')
+        return None
+    logger.info('大学生在线失败：多次换码仍未通过图形验证码'); return None
 
 # ---------------------------------------------------------------- 105
 def yonghong(tab, browser, phone, dry_run=True):
@@ -633,6 +552,28 @@ return hit;
 
 
 # ---------------------------------------------------------------- 109
+def yuewen(tab, browser, phone, dry_run=True):
+    """109 阶跃星辰 / 跃文（原 i11）：`https://yuewen.cn/chats/new` 现在 TLS 证书已过期
+    （Chrome 报 `NET::ERR_CERT_DATE_INVALID`），无头浏览器直接停在证书警告页，
+    拿不到登录弹窗，无法发码。保留结构并说明原因。"""
+    tab.get('https://yuewen.cn/chats/new', timeout=35)
+    time.sleep(3)
+    title = ''
+    try:
+        title = tab.title or ''
+    except Exception:
+        pass
+    if '隐私设置错误' in title or '不是私密连接' in title:
+        logger.info(f'阶跃失败：站点证书过期（{title}），浏览器停在证书警告页，无法进入登录流程')
+        return None
+    tel = _find(tab, 'text=请登录', timeout=3)
+    if tel and not dry_run:
+        _click(tel)
+        time.sleep(2)
+        body = _send_by_click(tab, '阶跃', phone, ['SendVerifyCode'], None, timeout=10)
+        return body
+    logger.info(f'阶跃失败：未找到登录入口（title={title}）')
+    return None
 
 
 # ---------------------------------------------------------------- 110

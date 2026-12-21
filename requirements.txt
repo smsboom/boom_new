@@ -3,3 +3,4 @@ requests
 opencv-python
 numpy
 ddddocr==1.5.5
+Pillow
