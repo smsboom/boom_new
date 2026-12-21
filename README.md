@@ -287,7 +287,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 127 | ahm | 安徽博物院 | ❌ 站点挂 NWAF WAF，405 Method Not Allowed 拦截页 | 0.0%（0/6） |
 | 128 | xcar | 爱卡 | ❌ 云端未抓到 check.php 发码响应（本地号被占用） | 0.0%（0/8） |
 | 129 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 75.0%（6/8） |
-| 130 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 14.3%（1/7） |
+| 130 | meifeiyi | 美非遗 | ✅ www.meifeiyi.com 右上「免费注册」（reg_fun 弹 aui 层，内嵌同源 reg.html）→ #phone_id 手机号 → #huoqu 免费获取验证码 → POST / m=wxsite&mod=reg&a=code&tel=… 返回 code:200 msg:success；接口参数在 body 里，需按 postData 匹配；Actions 实测 | 14.3%（1/7） |
 
 ### `site14.py`（131-140）
 
