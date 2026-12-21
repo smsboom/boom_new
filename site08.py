@@ -349,7 +349,7 @@ def fanli(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('返利网 dry-run 通过'); return None
 
-    for attempt in range(1, 9):
+    for attempt in range(1, 13):
         img = _find(tab, 'css=#J_reg_img_box img', timeout=4)
         cap = _find(tab, '#J_reg_img_code', timeout=4)
         btn = _find(tab, '#J_reg_get_ver', timeout=4)
@@ -1378,10 +1378,24 @@ def zol(tab, browser, phone, dry_run=True):
             out.append(img[int(ys.min()):int(ys.max()) + 1, a:b + 1].astype(np.float32))
         return out
 
+    def _iou(a, b):
+        ax1, ay1, ax2, ay2 = a[1], a[2], a[1] + a[3], a[2] + a[4]
+        bx1, by1, bx2, by2 = b[1], b[2], b[1] + b[3], b[2] + b[4]
+        iw = max(0, min(ax2, bx2) - max(ax1, bx1))
+        ih = max(0, min(ay2, by2) - max(ay1, by1))
+        inter = iw * ih
+        union = a[3] * a[4] + b[3] * b[4] - inter
+        return inter / float(union) if union else 0.0
+
     def locate(glyphs, bg):
-        """sprite 字形 -> 背景图上的多尺度模板匹配，返回每个字形的前几个峰。"""
+        """sprite 字形 -> 背景图上的「多尺度 + 多旋转角 + 正负极性」模板匹配。
+
+        腾讯每个字形都会被单独缩放并随机旋转（实测 1.55 倍、±12°），
+        不搜索旋转角会整片匹配不上，这是能不能过的关键。
+        """
         blurred = cv2.GaussianBlur(bg, (3, 3), 0)
-        scales = (1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0)
+        scales = (1.35, 1.45, 1.55, 1.65, 1.75, 1.85)
+        angles = (-12, -8, -4, 0, 4, 8, 12)
         out = []
         for gl in glyphs:
             cur = []
@@ -1389,23 +1403,24 @@ def zol(tab, browser, phone, dry_run=True):
                 h, w = int(gl.shape[0] * sc), int(gl.shape[1] * sc)
                 if h >= bg.shape[0] - 2 or w >= bg.shape[1] - 2:
                     continue
-                tpl = cv2.GaussianBlur(
-                    cv2.resize(gl, (w, h), interpolation=cv2.INTER_AREA), (3, 3), 0)
-                for img, tp in ((blurred, tpl), (blurred, 255 - tpl)):
-                    try:
-                        res = cv2.matchTemplate(img, tp, cv2.TM_CCOEFF_NORMED)
-                    except Exception:
-                        continue
-                    for _ in range(4):
+                base = cv2.resize(gl, (w, h), interpolation=cv2.INTER_AREA)
+                for ang in angles:
+                    m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), ang, 1.0)
+                    rot = cv2.warpAffine(base, m, (w, h), flags=cv2.INTER_LINEAR,
+                                         borderMode=cv2.BORDER_REPLICATE)
+                    tpl = cv2.GaussianBlur(rot, (3, 3), 0)
+                    for tp in (tpl, 255 - tpl):
+                        try:
+                            res = cv2.matchTemplate(blurred, tp, cv2.TM_CCOEFF_NORMED)
+                        except Exception:
+                            continue
                         _mn, mx, _ml, (px, py) = cv2.minMaxLoc(res)
-                        if mx <= 0.2:
-                            break
-                        cur.append((float(mx), int(px), int(py), w, h))
-                        res[max(0, py - 30):py + 30, max(0, px - 30):px + 30] = -1
+                        if mx > 0.2:
+                            cur.append((float(mx), int(px), int(py), w, h))
             cur.sort(reverse=True)
             kept = []
             for c in cur:
-                if all(abs(c[1] - k[1]) > 25 or abs(c[2] - k[2]) > 25 for k in kept):
+                if all(_iou(c, k) < 0.3 for k in kept):
                     kept.append(c)
                 if len(kept) >= 5:
                     break
@@ -1416,11 +1431,10 @@ def zol(tab, browser, phone, dry_run=True):
         import itertools
         best = None
         for combo in itertools.product(*[p[:4] for p in peaks]):
-            pos = [(c[1], c[2]) for c in combo]
             ok = True
-            for i in range(len(pos)):
-                for j in range(i + 1, len(pos)):
-                    if abs(pos[i][0] - pos[j][0]) < 40 and abs(pos[i][1] - pos[j][1]) < 40:
+            for i in range(len(combo)):
+                for j in range(i + 1, len(combo)):
+                    if _iou(combo[i], combo[j]) > 0.15:
                         ok = False
             if not ok:
                 continue
@@ -1438,7 +1452,7 @@ def zol(tab, browser, phone, dry_run=True):
         tab.run_cdp('Input.dispatchMouseEvent', **kw)
 
     ticket = ''
-    for attempt in range(1, 7):
+    for attempt in range(1, 9):
         imgs = {}
         try:
             tab.listen.start(targets='getcapbysig')
@@ -1532,7 +1546,7 @@ def zol(tab, browser, phone, dry_run=True):
             lowest = min(c[0] for c in combo)
             logger.info(f'中关村第{attempt}次：{len(glyphs)} 字，匹配分 '
                         f'{[round(c[0], 2) for c in combo]}')
-            if lowest < 0.45:
+            if lowest < 0.5:
                 raise ValueError(f'匹配分过低 {lowest:.2f}')
         except Exception as ex:
             logger.info(f'中关村第{attempt}次：定位失败 {type(ex).__name__}: {ex}')
