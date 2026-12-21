@@ -1488,3 +1488,18 @@
 2026-12-21 17:33:24,****6004,guhai,❌ 失败,112.13,未拿到响应或站点返回失败
 2026-12-21 17:33:24,****6004,zol,✅ 成功,38.65,"{'info': 'ok', 'msg': '动态密码发送成功'}"
 2026-12-21 17:33:24,****6004,sony,✅ 成功,21.38,"{'code': '200', 'msg': '操作成功', 'data': {'sendType': 'PHONE', 'sendTypeValue': '19906586004', 'sceneCode': None, 'sendToken': 'd9184d078b804ca6bf3acf178b6cec19', 'checkCode': None, 'ignoreRefCode': Non"
+2026-12-21 18:55:00,****6005,baichuan,✅ 成功,41.61,"{'message': 'ok', 'code': 200, 'data': {'result': True}}"
+2026-12-21 18:55:00,****6005,flowus,✅ 成功,17.67,"{'code': 200, 'data': True}"
+2026-12-21 18:55:00,****6005,meike,✅ 成功,16.94,"{'code': 200, 'msg': '发送成功'}"
+2026-12-21 18:55:00,****6005,zol,✅ 成功,108.81,"{'info': 'ok', 'msg': '动态密码发送成功'}"
+2026-12-21 18:55:00,****6005,sony,✅ 成功,19.93,"{'code': '200', 'msg': '操作成功', 'data': {'sendType': 'PHONE', 'sendTypeValue': '19987776005', 'sceneCode': None, 'sendToken': '6d331fae71c441cba52b59a61e40cbf9', 'checkCode': None, 'ignoreRefCode': Non"
+2026-12-21 18:55:00,****6005,baidu,✅ 成功,24.63,"bd__cbs__3ptppm({""errno"":0,""msg"":""\u53d1\u9001\u6210\u529f"",""vcodestr"":null,""vcodesign"":null,""isslide"":null})"
+2026-12-21 18:55:00,****6005,xueqiu,✅ 成功,17.27,{'success': True}
+2026-12-21 18:55:00,****6005,webcsdn,✅ 成功,9.09,"{'code': '0', 'subCode': '1017', 'message': '成功发送验证码', 'status': True}"
+2026-12-21 18:55:00,****6005,acfun,❌ 失败,104.13,未拿到响应或站点返回失败
+2026-12-21 18:55:00,****6005,jiuma,✅ 成功,2.94,"{'code': 200, 'message': '发送成功', 'data': True}"
+2026-12-21 18:55:00,****6005,ibaotu,✅ 成功,36.22,"{'status': 1, 'msg': '亲，验证码发送成功'}"
+2026-12-21 18:55:00,****6005,idcyq,✅ 成功,9.92,"{'status': 200, 'msg': '验证码发送成功'}"
+2026-12-21 18:55:00,****6005,edraw,❌ 失败,159.46,未拿到响应或站点返回失败
+2026-12-21 18:55:00,****6005,yunshu,✅ 成功,41.1,"{'code': '0', 'gitVersion': {'git.branch': 'origin/online', 'git.commit.id': '2bf85bc6e4e0bd0e24f8d6a79022cae1780827c1'}, 'message': '短信发送成功', 'trace': 'fcac54c9819c958b'}"
+2026-12-21 18:55:00,****6005,mathtool,✅ 成功,20.06,{'result': False}
