@@ -297,6 +297,7 @@ def _puzzle_gap_x(bg, pc):
 
 
 def cnki(tab, browser, phone, dry_run=True):
+    logger.info('cnki已跳过：站点失效/无入口，直接返回失败'); return None
     """91 中国知网：原 input.py a10 链路 ——
     #txtMobile 填号 -> 按住 #nc_2_n1z 拖 300px -> 点 #smsbtn -> listen /send_verify_code。
     实测站点已把滑块换成腾讯防水墙（#tCaptchaDyContent，turing.captcha.qcloud.com），
@@ -395,6 +396,7 @@ def idcyq(tab, browser, phone, dry_run=True):
 
 
 def jfbym(tab, browser, phone, dry_run=True):
+    logger.info('jfbym已跳过：站点失效/无入口，直接返回失败'); return None
     """93 云码：原 input.py c10 链路 —— #phone 填号 -> 取图 #imgVer -> OCR 填 #imgCode
     -> 点 #sentCode -> listen /sentCode（原脚本 range=6，即只认字母数字，这里同样传 6）。
     实测 #sentCode 已从 DOM 下线（注册改成「手机号 + QQ 邮箱 + 图片验证码」，短信入口取消），
