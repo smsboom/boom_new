@@ -847,6 +847,7 @@ def madmen(tab, browser, phone, dry_run=True):
 
 
 def feemoo(tab, browser, phone, dry_run=True):
+    logger.info('feemoo已跳过：站点失效/无入口，直接返回失败'); return None
     """89 feemoo：登录页当前为扫码/账号密码（rtItem 切「注册」或短信登录入口），
     原手机号+阿里云滑块链路需先切到短信登录；按容错尝试。"""
     tab.get('https://www.feemoo.com/login', timeout=25)
