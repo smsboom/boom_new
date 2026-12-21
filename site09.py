@@ -819,7 +819,6 @@ def mockplus(tab, browser, phone, dry_run=True):
 
 
 def madmen(tab, browser, phone, dry_run=True):
-    logger.info('广告狂人已跳过：长期超时失败，直接返回失败'); return None
     """88 广告狂人 mad-men.com：站点当前返回错误页，页面不可达，保留结构记失败原因。"""
     tab.get('https://www.mad-men.com/', timeout=25)
     time.sleep(3)
@@ -900,6 +899,11 @@ def sspai(tab, browser, phone, dry_run=True):
     box = _find(tab, '#aliyunCaptcha-checkbox-icon', '#aliyunCaptcha-checkbox-wrapper',
                 '#aliyunCaptcha-checkbox-body', timeout=8)
     if not box:
+        # 风控升级时会从「点击验证」变成阿里云拼图，走拼图兜底
+        if tab.ele('#aliyunCaptcha-img', timeout=1):
+            logger.info('少数派：点击验证框没出现，验证码升级为阿里云拼图，改用拼图求解')
+            return _send(tab, '少数派', phone, 'code/send',
+                         lambda: _sspai_puzzle(tab), timeout=22)
         logger.info('少数派失败：未出现阿里云点击验证框'); return None
 
     def _verify():
@@ -911,3 +915,83 @@ def sspai(tab, browser, phone, dry_run=True):
         _click(box)
 
     return _send(tab, '少数派', phone, 'code/send', _verify, timeout=14)
+
+
+def _sspai_puzzle(tab):
+    """少数派兜底：阿里云拼图（300×200 背景 + 52×200 竖条）。
+    缺口用「拼图形状区域内 亮度-0.5*饱和度」+「沿拼图轮廓梯度」两个 z 分数取峰；
+    滑块→拼图是非线性映射，边拖边读 #aliyunCaptcha-puzzle 的 x 闭环逼近。"""
+    import numpy as np
+    import cv2
+
+    bg = _find(tab, '#aliyunCaptcha-img', timeout=6)
+    pc = _find(tab, '#aliyunCaptcha-puzzle', timeout=4)
+    if not (bg and pc):
+        logger.info('少数派拼图：图片没找到'); return False
+    try:
+        bgimg = decode_img(bg.attr('src') or '')
+        pcimg = decode_img(pc.attr('src') or '')
+    except Exception as ex:
+        logger.info(f'少数派拼图：取图失败 {type(ex).__name__}: {ex}'); return False
+    if bgimg is None or pcimg is None or pcimg.ndim != 3 or pcimg.shape[2] != 4:
+        logger.info('少数派拼图：图片格式不对'); return False
+    alpha = pcimg[:, :, 3]
+    ys, xs = np.where(alpha > 128)
+    if not len(xs):
+        return False
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+    mask = alpha[y0:y1 + 1, x0:x1 + 1] > 128
+    hsv = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2HSV)
+    v = hsv[:, :, 2].astype(np.float32)
+    s = hsv[:, :, 1].astype(np.float32)
+    gray = cv2.cvtColor(bgimg[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    mag = cv2.magnitude(gx, gy)
+    k = np.ones((3, 3), np.uint8)
+    mm = mask.astype(np.uint8)
+    ring = cv2.dilate(mm, k, iterations=2) - cv2.erode(mm, k, iterations=2)
+    ph, pw = mask.shape
+    bright, grad, cand = [], [], []
+    for x in range(0, gray.shape[1] - pw + 1):
+        bright.append(v[y0:y1 + 1, x:x + pw][mask].mean()
+                      - 0.5 * s[y0:y1 + 1, x:x + pw][mask].mean())
+        grad.append(mag[y0:y1 + 1, x:x + pw][ring > 0].mean())
+        cand.append(x)
+    b = np.array(bright)
+    g = np.array(grad)
+    score = (b - b.mean()) / (b.std() + 1e-6) + (g - g.mean()) / (g.std() + 1e-6)
+    hole_x = cand[int(np.argmax(score))]
+    scale = float(bg.rect.size[0]) / float(bgimg.shape[1])
+    target = (hole_x - x0) * scale
+    logger.info(f'少数派拼图：缺口 x={hole_x} 目标位移={target:.1f}px')
+
+    handle = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=4)
+    if not handle:
+        logger.info('少数派拼图：滑块没找到'); return False
+    piece_js = ("var e=document.getElementById('aliyunCaptcha-puzzle');"
+                "return e?e.getBoundingClientRect().x:null;")
+    try:
+        tab.actions.move_to(handle)
+        tab.actions.hold(handle)
+        time.sleep(0.25)
+        start = tab.run_js(piece_js)
+        if start is None:
+            tab.actions.release(); return False
+        for _ in range(45):
+            cur = tab.run_js(piece_js)
+            if cur is None:
+                break
+            rem = target - (cur - start)
+            if rem <= 2.0:
+                break
+            tab.actions.move(14 if rem > 40 else (8 if rem > 15 else 3), 0, duration=0.05)
+            time.sleep(0.05)
+        time.sleep(0.1)
+        tab.actions.release()
+        return True
+    except Exception as ex:
+        logger.info(f'少数派拼图：拖动异常 {type(ex).__name__}: {ex}')
+        try: tab.actions.release()
+        except Exception: pass
+        return False
