@@ -735,22 +735,6 @@ def ibaotu(tab, browser, phone, dry_run=True):
     return _send(tab, '包图', phone, 'sendOutCodeNew', lambda: _click(btn), timeout=14)
 
 
-def moyan(tab, browser, phone, dry_run=True):
-    logger.info('moyan已跳过：站点失效/无入口，直接返回失败'); return None
-    """86 莫言AI（lunwen.168096.com）：站点当前返回错误页（reload-button/details-button），
-    页面不可达，保留结构记失败原因。"""
-    tab.get('https://lunwen.168096.com/pc/?user_sn=97271970&ref=pidoutv.com', timeout=25)
-    time.sleep(2)
-    if not _find(tab, 'css=input[type=tel]', 'css=input[placeholder*=手机]', timeout=4):
-        logger.info('莫言AI失败：站点不可达/错误页'); return None
-    tel = _find(tab, 'css=input[type=tel]', 'css=input[placeholder*=手机]')
-    tel.input(phone)
-    btn = _find(tab, 'text=获取验证码', 'text=发送验证码', timeout=4)
-    if dry_run:
-        logger.info('莫言AI dry-run 通过'); return None
-    if not btn:
-        logger.info('莫言AI失败：未找到发送按钮'); return None
-    return _send(tab, '莫言AI', phone, 'sendSms', lambda: _click(btn), timeout=12)
 
 
 def mockplus(tab, browser, phone, dry_run=True):
@@ -847,29 +831,6 @@ def madmen(tab, browser, phone, dry_run=True):
                        ok=lambda b: '10000' in str(b))
 
 
-def feemoo(tab, browser, phone, dry_run=True):
-    logger.info('feemoo已跳过：站点失效/无入口，直接返回失败'); return None
-    """89 feemoo：登录页当前为扫码/账号密码（rtItem 切「注册」或短信登录入口），
-    原手机号+阿里云滑块链路需先切到短信登录；按容错尝试。"""
-    tab.get('https://www.feemoo.com/login', timeout=25)
-    time.sleep(3)
-    # 尝试切注册/短信登录 tab
-    for sel in ('css=.rtItem:contains(注册)', 'text=短信登录', 'text=手机登录', 'text=验证码登录'):
-        e = _find(tab, sel, timeout=2)
-        if e:
-            _click(e)
-            time.sleep(1)
-            break
-    tel = _find(tab, 'css=input[placeholder*=手机]', 'css=input[type=tel]', timeout=5)
-    if not tel:
-        logger.info('feemoo失败：未找到手机号输入框（当前仅扫码/账号登录）'); return None
-    tel.input(phone)
-    btn = _find(tab, 'text=获取验证码', 'text=发送验证码', timeout=4)
-    if dry_run:
-        logger.info('feemoo dry-run 通过'); return None
-    if not btn:
-        logger.info('feemoo失败：未找到发送按钮'); return None
-    return _send(tab, 'feemoo', phone, 'phoneLoginCode', lambda: _click(btn), timeout=12)
 
 
 def sspai(tab, browser, phone, dry_run=True):
