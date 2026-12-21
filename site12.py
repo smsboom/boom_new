@@ -411,26 +411,29 @@ def tjbb(tab, browser, phone, dry_run=True):
     - 码面有大量干扰斜线，ddddocr 单次结果会抖，用「原图 / 2 倍放大 / Otsu 二值化」
       ×「默认 / ranges(6)」多形态投票，且只接受 4~6 位纯数字。
     """
-    tab.get('https://www.tjbb.com/user.php?act=register', timeout=40)
-    time.sleep(3)
-    tel = _find(tab, '#mobile_phone', timeout=8)
-    cap = _find(tab, '#captcha', timeout=6)
-    btn = _find(tab, '#zphone', timeout=6)
-    if dry_run:
-        logger.info('天天 dry-run 通过'); return None
-    if not all([tel, cap, btn]):
-        logger.info('天天失败：注册页元素不全'); return None
-    try:
-        tel.input(phone)
-    except Exception:
-        _fill(tel, phone)
+    PAGE = 'https://www.tjbb.com/user.php?act=register'
+    # 每轮都重新加载页面：验证码是会话内一次性、且图片要等加载完才和会话对齐。
+    # 云端实测（run 50794468809）只点图刷新时，12 次全「验证码有误」——
+    # 刷新慢半拍，OCR 到的是上一张图；重载页面最稳。
     for attempt in range(1, 13):
+        tab.get(PAGE, timeout=40)
+        time.sleep(2.5)
+        tel = _find(tab, '#mobile_phone', timeout=8)
+        cap = _find(tab, '#captcha', timeout=6)
+        btn = _find(tab, '#zphone', timeout=6)
+        if not all([tel, cap, btn]):
+            logger.info(f'天天第{attempt}次：注册页元素不全'); continue
+        if dry_run:
+            logger.info('天天 dry-run 通过'); return None
+        try:
+            tel.input(phone)
+        except Exception:
+            _fill(tel, phone)
         raw = _img_bytes_by_canvas(
             tab, 'document.querySelector("img.captcha_img")')
         code = _ocr_digits(raw)
         if not code:
-            logger.info(f'天天第{attempt}次：OCR 没读出数字，换一张')
-            _refresh_tjbb(tab)
+            logger.info(f'天天第{attempt}次：OCR 没读出数字，重载再来')
             continue
         try:
             cap.clear()
@@ -451,7 +454,6 @@ def tjbb(tab, browser, phone, dry_run=True):
                 logger.info(f'----天天{mask_phone(phone)}----：{s[:200]}')
                 return body
             logger.info(f'天天第{attempt}次：{s[:80]}')
-        _refresh_tjbb(tab)
     logger.info('天天失败：图形码多次重试未成功'); return None
 
 
