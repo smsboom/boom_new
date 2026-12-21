@@ -661,68 +661,84 @@ def aihaoji(tab, browser, phone, dry_run=True):
             '未点获取验证码')
         return 'dry-run-ok'
 
-    btn, sel = find_first(('text=获取验证码', 'text=发送验证码', 'text=获取短信验证码'), timeout=5)
-    if not btn:
-        log('Ai好记失败：未找到获取验证码按钮')
-        return None
-    tab.listen.start(targets=True, method='POST')
-    click_safe(btn)
-
-    # 滑块弹窗加载慢，轮询等它出现。
-    captcha_seen = False
-    waited = 0
-    for waited in range(1, 21):
-        time.sleep(1)
-        try:
-            text = tab.ele('css=body', timeout=2).text or ''
-        except Exception:
-            text = ''
-        if '拖动滑块完成拼图' in text or '请完成安全验证' in text:
-            captcha_seen = True
-            break
-        if tab.ele('#aliyunCaptcha-img', timeout=0.5):
-            captcha_seen = True
-            break
-    log(f'Ai好记：点击后等了 {waited} 秒，'
-        f'滑块弹窗{"已出现" if captcha_seen else "未出现"}')
-    if captcha_seen:
-        log('Ai好记：弹出阿里云拼图滑块，开始求解')
-        solve_slider()
-
-    try:
-        packets = tab.listen.wait(count=20, timeout=15, fit_count=False)
-    except Exception as e:
-        log(f'Ai好记失败：监听出错 {type(e).__name__}: {e}')
-        packets = None
-    finally:
-        try:
-            tab.listen.stop()
-        except Exception:
-            pass
-    if packets is None:
-        packets = []
-    if not isinstance(packets, list):
-        packets = [packets]
-
+    # 每轮：点「获取验证码」-> 过滑块 -> 等 send_sms。
+    # 实测（云端 run 50789104698）第一轮滑块过了但站点拿旧 token 发码，
+    # send_sms 回 `{'code': 10310, 'message': '验证码选择不正确'}`；
+    # 站点随后自动刷新验证码，再点一次就能拿到 `code: 0`。
+    # 所以必须按「send_sms 里出现 code 0」判定成功，并把成功那一包返回，
+    # 不能像以前那样直接返回第一包（会把 10310 记成结果）。
     sms_bodies = []
-    for pkt in packets:
-        if not pkt or isinstance(pkt, bool):
-            continue
+    ok_body = None
+    for rnd in range(1, 4):
+        btn, sel = find_first(('text=获取验证码', 'text=发送验证码', 'text=获取短信验证码'),
+                              timeout=5)
+        if not btn:
+            log('Ai好记失败：未找到获取验证码按钮')
+            break
+        tab.listen.start(targets=True, method='POST')
+        click_safe(btn)
+
+        # 滑块弹窗加载慢，轮询等它出现。
+        captcha_seen = False
+        waited = 0
+        for waited in range(1, 21):
+            time.sleep(1)
+            try:
+                text = tab.ele('css=body', timeout=2).text or ''
+            except Exception:
+                text = ''
+            if '拖动滑块完成拼图' in text or '请完成安全验证' in text:
+                captcha_seen = True
+                break
+            if tab.ele('#aliyunCaptcha-img', timeout=0.5):
+                captcha_seen = True
+                break
+        log(f'Ai好记第{rnd}轮：点击后等了 {waited} 秒，'
+            f'滑块弹窗{"已出现" if captcha_seen else "未出现"}')
+        if captcha_seen:
+            log('Ai好记：弹出阿里云拼图滑块，开始求解')
+            solve_slider()
+
         try:
-            url = str(getattr(pkt, 'url', '')).split('?')[0]
-            body = pkt.response.body
+            packets = tab.listen.wait(count=20, timeout=15, fit_count=False)
         except Exception as e:
-            log(f'Ai好记：一个响应包读取失败 {e}')
-            continue
-        if isinstance(body, bytes):
-            body = body.decode('utf-8', 'replace')
-        body = str(body).replace(str(phone), mask_phone(phone))
-        log(f'----Ai好记{mask_phone(phone)}---- 接口 {url}：{body[:200]}')
-        low = url.lower()
-        if 'captcha' in low:
-            log('Ai好记：上面这个是人机验证接口，不是发短信接口')
-        elif any(k in low for k in ('sms', 'send', 'message', 'code')):
-            sms_bodies.append(body)
+            log(f'Ai好记失败：监听出错 {type(e).__name__}: {e}')
+            packets = None
+        finally:
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+        if packets is None:
+            packets = []
+        if not isinstance(packets, list):
+            packets = [packets]
+
+        for pkt in packets:
+            if not pkt or isinstance(pkt, bool):
+                continue
+            try:
+                url = str(getattr(pkt, 'url', '')).split('?')[0]
+                body = pkt.response.body
+            except Exception as e:
+                log(f'Ai好记：一个响应包读取失败 {e}')
+                continue
+            if isinstance(body, bytes):
+                body = body.decode('utf-8', 'replace')
+            body = str(body).replace(str(phone), mask_phone(phone))
+            log(f'----Ai好记{mask_phone(phone)}---- 接口 {url}：{body[:200]}')
+            low = url.lower()
+            if 'captcha' in low:
+                log('Ai好记：上面这个是人机验证接口，不是发短信接口')
+            elif any(k in low for k in ('sms', 'send', 'message', 'code')):
+                sms_bodies.append(body)
+                if 'send_sms' in low and ("'code': 0" in body or '"code":0' in body):
+                    ok_body = body
+        if ok_body:
+            log(f'Ai好记第{rnd}轮：send_sms 返回 code 0，发码成功')
+            break
+        log(f'Ai好记第{rnd}轮：没拿到 code 0，重开一次验证码再试')
+        time.sleep(2)
     time.sleep(2)
 
     try:
@@ -759,14 +775,14 @@ def aihaoji(tab, browser, phone, dry_run=True):
                   for b in sms_bodies)
     page_ok = ('验证码已发送' in page_text or '短信已发送' in page_text
                or '秒后重新获取' in page_text or '重新获取验证码' in page_text)
-    if not body_ok and not page_ok:
+    if ok_body is None and not page_ok:
         log('Ai好记失败：短信没有发出去，'
             '看上面的接口和页面提示卡在哪一步')
         return None
     log(f'Ai好记：验证码已发送到 {mask_phone(phone)}')
     if not sms_code:
         log('Ai好记：本次只发码，未提供 SMS_CODE，不做登录')
-        return sms_bodies[0] if sms_bodies else 'sent'
+        return ok_body or (sms_bodies[-1] if sms_bodies else 'sent')
 
     code_input, sel = find_first(('css=input[placeholder*="验证码"]', 'css=input[placeholder*="短信"]'),
                                  timeout=5)
@@ -1133,4 +1149,3 @@ def amishow(tab, browser, phone, dry_run=True):
     finally:
         tab.listen.stop()
     return _read_body(pkt, '跨境', phone)
-
