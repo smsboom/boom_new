@@ -266,7 +266,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 111 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 20.0%（1/5） |
 | 112 | ysw | 钻石网 | ⚠️ 注册开新窗口，原 #r_username 图形码节点下线，链路保留待适配 | 0.0%（0/5） |
 | 113 | yunshu | 云书网 | ✅ 腾讯防水墙文字点选：ddddocr 检测+beta 逐字识别，拟人点选后确定；识别失败自动刷新重试 | 62.5%（5/8） |
-| 114 | tjbb | 天天 | ⚠️ 图形码 a8 重试 → /sms.php?act=send&flag=register，本地 OCR 命中率低 | 14.3%（1/7） |
+| 114 | tjbb | 天天 | ✅ tjbb.com/user.php?act=register：#mobile_phone 手机号 + 数字图形码（112×37，captcha_verify.php?captcha=is_register_phone，必须页面内 canvas 取图，requests 直链拿到的是另一张）+ #captcha + #zphone → /sms.php?act=send&flag=register 返回 code:2；码面斜线干扰用「原图/2x/Otsu/反色 × 默认/ranges6」投票+同形字母折数字，每轮重载页面取新码；Actions 实测 | 14.3%（1/7） |
 | 115 | ydl | 心理 | ✅ 两道图形码用 ele.src() 缓存取图+ddddocr 破解；未注册 Step1 后即发短信，已注册走短信登录第二道码 | 62.5%（5/8） |
 | 116 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 42.9%（3/7） |
 | 117 | bce | 百度智能云 | ❌ 原百度滑块下线，改弹百度旋转验证码，不硬攻 | 0.0%（0/5） |
