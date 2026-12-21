@@ -127,7 +127,9 @@ def judge_success(res):
     # 二进制（图片等）不是接口 JSON，判失败
     if isinstance(res, (bytes, bytearray)):
         return False, '响应为二进制（图片），非接口 JSON'
-    t = str(res).lower()
+    t = str(res).lower().strip()
+    if not t or t == '错误':
+        return False, '响应为空或错误'
 
     # 1. 命中任一失败/风控标志 -> 失败（优先级最高）
     fail_marks = [
@@ -143,6 +145,10 @@ def judge_success(res):
         "'code': 4401", '"code": 4401', '当前账号暂时无法登录',
         # 滑块验证失败（百川等）
         '验证失败', "'code': 503", '"code": 503',
+        # 2026-12-21 人工审核发现的假成功：拿到响应但内容明确失败
+        '操作失败', 'sendsms failed', '短信服务异常', "'msg': 'fail'", '"msg": "fail"',
+        '触发月发送限额', '触发号码天级流控', '服务器内部错误', '发送过于频繁',
+        '一分钟内只允许发送一次', '超过当天上限',
     ]
     for m in fail_marks:
         if m in t:
