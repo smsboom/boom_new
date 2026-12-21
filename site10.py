@@ -296,65 +296,6 @@ def _puzzle_gap_x(bg, pc):
     return loc[0] - bx, float(score)
 
 
-def cnki(tab, browser, phone, dry_run=True):
-    logger.info('cnki已跳过：站点失效/无入口，直接返回失败'); return None
-    """91 中国知网：原 input.py a10 链路 ——
-    #txtMobile 填号 -> 按住 #nc_2_n1z 拖 300px -> 点 #smsbtn -> listen /send_verify_code。
-    实测站点已把滑块换成腾讯防水墙（#tCaptchaDyContent，turing.captcha.qcloud.com），
-    #nc_2_n1z / #nc_1_n1z 都已不在 DOM 里；有滑块就按原脚本拖，没有就记录并说明不硬攻。"""
-    tab.get('https://my.cnki.net/Register/CommonRegister.html', timeout=30)
-    time.sleep(2)
-    tel = _find(tab, '#txtMobile', timeout=8)
-    if not tel:
-        logger.info('知网失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    try:
-        tab.run_js("""
-var p=[...document.querySelectorAll('input[type=password]')].find(function(e){return e.getBoundingClientRect().width>0;});
-if(p){ p.value='Abcd123456'; p.dispatchEvent(new Event('input',{bubbles:true})); }
-document.querySelectorAll('#protocolFlag, .protocol-checkbox, input[type=checkbox]').forEach(function(c){
-  if(c && !c.checked) c.click();
-});
-""")
-    except Exception:
-        pass
-    btn = _find(tab, '#smsbtn', timeout=6)
-    if dry_run:
-        logger.info('知网 dry-run 通过'); return None
-    if not btn:
-        logger.info('知网失败：未找到获取验证码按钮'); return None
-
-    # ---- 原 a10：先过滑块 #nc_2_n1z，拖 300px ----
-    knob = _find(tab, '#nc_2_n1z', '#nc_1_n1z', timeout=2)
-    if knob:
-        logger.info('知网：命中原始滑块 #nc_*_n1z，按原脚本拖 300px')
-        try:
-            _nc_slide(tab, knob, 300)
-            time.sleep(2)
-        except Exception as ex:
-            logger.info(f'知网拖动异常：{type(ex).__name__}: {ex}')
-    else:
-        logger.info('知网：原 a10 的滑块 #nc_2_n1z 已下线，现为腾讯防水墙 #tCaptchaDyContent')
-
-    # ---- 原 a10：监听 /send_verify_code 后点 #smsbtn ----
-    tab.listen.start(targets='/send_verify_code')
-    _click(btn)
-    body = _wait_pkt(tab, '知网', ['send_verify_code'], timeout=10)
-    try:
-        tab.listen.stop()
-    except Exception:
-        pass
-    if body is None:
-        has_tc = False
-        try:
-            has_tc = tab.run_js(
-                "return !!document.querySelector('#tCaptchaDyContent, .tencent-captcha-dy__content, .tcaptcha-transform');")
-        except Exception:
-            pass
-        if has_tc:
-            logger.info('知网失败：触发腾讯防水墙拼图（拖动滑块完成拼图），轨迹加密需人工，按约定不硬攻')
-        return None
-    return body
 
 
 def idcyq(tab, browser, phone, dry_run=True):
@@ -395,49 +336,6 @@ def idcyq(tab, browser, phone, dry_run=True):
     return body
 
 
-def jfbym(tab, browser, phone, dry_run=True):
-    logger.info('jfbym已跳过：站点失效/无入口，直接返回失败'); return None
-    """93 云码：原 input.py c10 链路 —— #phone 填号 -> 取图 #imgVer -> OCR 填 #imgCode
-    -> 点 #sentCode -> listen /sentCode（原脚本 range=6，即只认字母数字，这里同样传 6）。
-    实测 #sentCode 已从 DOM 下线（注册改成「手机号 + QQ 邮箱 + 图片验证码」，短信入口取消），
-    #imgVer / #imgCode 仍在。原链路的每一步都保留，取不到按钮时记录站点已变更。"""
-    tab.get('https://console.jfbym.com/register/?domain=https%3A%2F%2Fwww.jfbym.com', timeout=30)
-    time.sleep(2)
-    tel = _find(tab, '#phone', timeout=8)
-    if not tel:
-        logger.info('云码失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    if dry_run:
-        logger.info('云码 dry-run 通过'); return None
-    img_js = "document.querySelector('#imgVer')"
-    body = None
-    for attempt in range(1, 6):
-        code = _ocr_img(_img_bytes_by_canvas(tab, img_js), ranges=6)
-        logger.info(f'云码图形码第{attempt}次 OCR：{code!r}')
-        if code:
-            inp = _find(tab, '#imgCode', timeout=3)
-            if inp:
-                try:
-                    inp.clear()
-                except Exception:
-                    pass
-                _fill(inp, code)
-        btn = _find(tab, '#sentCode', 'text=获取验证码', 'text=发送验证码', timeout=2)
-        if not btn:
-            logger.info('云码失败：原 c10 的 #sentCode 已下线，站点改为 QQ 邮箱验证注册（无短信入口）')
-            return None
-        tab.listen.start(targets='/sentCode')
-        _click(btn)
-        body = _wait_pkt(tab, '云码', ['sentCode'], timeout=10)
-        try:
-            tab.listen.stop()
-        except Exception:
-            pass
-        if body:
-            return body
-        _click(_find(tab, '#imgVer', timeout=2))
-        time.sleep(1.5)
-    return body
 
 
 def onezhlogin(tab, browser, phone, dry_run=True):
@@ -848,67 +746,6 @@ def elecfans(tab, browser, phone, dry_run=True):
     return _send_any(tab, '电子发烧友', phone, ['regsms'], btn, timeout=12)
 
 
-def niaogebiji(tab, browser, phone, dry_run=True):
-    logger.info('niaogebiji已跳过：站点失效/无入口，直接返回失败'); return None
-    """98 鸟哥笔记：登录弹窗已无短信登录，改走「忘记密码」：
-    填 #forget_phone -> 图形码 /index/getpiccode?mobile=xxx -> #forget_pic_code
-    -> 勾 #xyCheck -> .forget_sms_btn -> POST /index/dx"""
-    tab.get('https://www.niaogebiji.com/', timeout=30)
-    time.sleep(2)
-    try:
-        tab.run_js("""
-document.querySelectorAll('a').forEach(function(e){
-  if((e.textContent||'').trim()==='登录' && e.getBoundingClientRect().top<120) e.click();
-});
-""")
-    except Exception:
-        pass
-    time.sleep(2)
-    fp = _find(tab, '.forgetPwd', timeout=6)
-    if not fp:
-        logger.info('鸟哥失败：未找到忘记密码入口'); return None
-    _click(fp)
-    time.sleep(2)
-    tel = _find(tab, '#forget_phone', timeout=6)
-    if not tel:
-        logger.info('鸟哥失败：未找到手机号输入框'); return None
-    _fill(tel, phone)
-    btn = _find(tab, '.forget_sms_btn', timeout=5)
-    if dry_run:
-        logger.info('鸟哥 dry-run 通过'); return None
-    if not btn:
-        logger.info('鸟哥失败：未找到发送验证码按钮'); return None
-
-    body = None
-    for attempt in range(1, 4):
-        try:
-            tab.run_js("""
-var img=document.querySelector('.piccode_btn .getImgCode') || document.querySelector('.getImgCode');
-if(img){
-  img.src='/index/getpiccode?mobile='+document.querySelector('#forget_phone').value;
-  img.style.display='inline';
-}
-""")
-        except Exception:
-            pass
-        time.sleep(1.5)
-        img = _img_bytes_by_canvas(tab, "document.querySelector('.getImgCode')")
-        code = _ocr_img(img)
-        logger.info(f'鸟哥图形码第{attempt}次 OCR：{code!r}')
-        if code:
-            inp = _find(tab, '#forget_pic_code', timeout=3)
-            if inp:
-                inp.clear(); inp.input(code)
-        try:
-            tab.run_js("var e=document.querySelector('#xyCheck'); if(e&&!e.checked) e.click();")
-        except Exception:
-            pass
-        body = _send_any(tab, '鸟哥', phone, ['/index/dx', 'dx?'], btn, timeout=10)
-        if body:
-            # 拿到响应即算链路通；『发送过于频繁』属号码频控，云端真实号仍有机会
-            return body
-        time.sleep(1)
-    return body
 
 
 def tuanjie(tab, browser, phone, dry_run=True):
