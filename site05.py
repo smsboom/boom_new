@@ -74,32 +74,39 @@ def acfun(tab, browser, phone, dry_run=True):
         try:
             # JS el.click() 是「不可信事件」，AcFun 的按钮只认真实鼠标事件（实测 JS 点无任何请求），
             # 所以这里必须用 CDP 派发的真实点击。
-            pos = tab.run_js("var e=document.querySelector('.get-text-code');"
-                             "if(!e)return null;var r=e.getBoundingClientRect();"
-                             "if(r.width<2||r.height<2)return null;"
-                             "return [r.x+r.width/2,r.y+r.height/2];")
-            if not pos:
-                logger.info(f'AcFun第{attempt}次：未找到获取验证码按钮'); continue
-            try:
-                tab.run_js("var e=document.querySelector('.get-text-code');"
-                           "if(e)e.scrollIntoView({block:'center'});")
-                time.sleep(0.4)
+            # 云机上首屏 JS 绑事件比本地慢，第一下经常点空（run 50814191972 第 1 次就没请求），
+            # 所以同一页里再补点一次，别急着重开页面白等一轮。
+            for click_i in range(1, 3):
                 pos = tab.run_js("var e=document.querySelector('.get-text-code');"
                                  "if(!e)return null;var r=e.getBoundingClientRect();"
+                                 "if(r.width<2||r.height<2)return null;"
                                  "return [r.x+r.width/2,r.y+r.height/2];")
-            except Exception:
-                pass
-            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
-            end = time.time() + 10
-            while time.time() < end:
-                pkt = tab.listen.wait(timeout=0.5)
-                if not pkt:
-                    continue
+                if not pos:
+                    break
                 try:
-                    body = pkt.response.body
+                    tab.run_js("var e=document.querySelector('.get-text-code');"
+                               "if(e)e.scrollIntoView({block:'center'});")
+                    time.sleep(0.4)
+                    pos = tab.run_js("var e=document.querySelector('.get-text-code');"
+                                     "if(!e)return null;var r=e.getBoundingClientRect();"
+                                     "return [r.x+r.width/2,r.y+r.height/2];")
                 except Exception:
-                    body = None
-                break
+                    pass
+                tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+                end = time.time() + 6
+                while time.time() < end:
+                    pkt = tab.listen.wait(timeout=0.5)
+                    if not pkt:
+                        continue
+                    try:
+                        body = pkt.response.body
+                    except Exception:
+                        body = None
+                    break
+                if body is not None:
+                    break
+                logger.info(f'AcFun第{attempt}次：第{click_i}下没触发请求，再点一次')
+                time.sleep(1.2)
         except Exception as e:
             logger.info(f'AcFun第{attempt}次：{type(e).__name__}: {e}')
         finally:
