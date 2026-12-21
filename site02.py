@@ -3,7 +3,7 @@ from common import logger, capture, mask_phone
 from captcha import solve_slider, HAS_CV2, decode_img, gen_trajectory
 
 def doubao(tab, browser, phone, dry_run=True):
-    res = "错误"
+    res = None  # 代码错误，未实现
     logger.info(f'----豆包----：{res}'); return res
     # phone = str(phone)
     # tab.get('https://www.doubao.com/chat/')
