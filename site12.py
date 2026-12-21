@@ -7,6 +7,7 @@ _ocr_img / _img_bytes_by_canvas`。
 极验4代 / 阿里云 405 拦截），只有图形码站点保留 a8 重试链路，其余保留原结构并记录失败原因。
 """
 import base64
+import re
 import time
 import requests
 
@@ -397,41 +398,142 @@ def yunshu(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 114
 def tjbb(tab, browser, phone, dry_run=True):
-    """114 天天（原 d12）：注册页 `#mobile_phone` + `img.captcha_img` 图形码 +
-    `#zphone` → `POST /sms.php?act=send&flag=register`（失败 `{'msg':'验证码有误'}`）。
-    a8 套路：点图刷新 → requests 取原图 → ddddocr → 填入 → JS 点发送 → 监听 → 重试。"""
-    tab.get('https://www.tjbb.com/user.php?act=register', timeout=35)
+    """114 天天 tjbb（2026-12-21 实测）：注册页 https://www.tjbb.com/user.php?act=register
+
+    `#mobile_phone` 手机号 + `img.captcha_img` 数字图形码（112×37，
+    接口 `captcha_verify.php?captcha=is_register_phone`）+ `#captcha` 验证码输入 +
+    `#zphone` → `POST /sms.php?act=send&flag=register`，成功返回不含「验证码有误」。
+
+    两个关键点：
+    - 图形码是**跟浏览器会话绑定**的：老代码用独立 `requests.get` 直链下载，
+      拿到的是另一张（甚至因代理直接失败），OCR 出来的号自然对不上，
+      一直「验证码有误」。改成页面内 canvas 取图（同会话）；
+    - 码面有大量干扰斜线，ddddocr 单次结果会抖，用「原图 / 2 倍放大 / Otsu 二值化」
+      ×「默认 / ranges(6)」多形态投票，且只接受 4~6 位纯数字。
+    """
+    tab.get('https://www.tjbb.com/user.php?act=register', timeout=40)
     time.sleep(3)
-    tel = _find(tab, '#mobile_phone', timeout=6)
-    img = _find(tab, 'css=img.captcha_img', timeout=6)
-    cap = _find(tab, '#captcha', timeout=5)
-    btn = _find(tab, '#zphone', timeout=5)
+    tel = _find(tab, '#mobile_phone', timeout=8)
+    cap = _find(tab, '#captcha', timeout=6)
+    btn = _find(tab, '#zphone', timeout=6)
     if dry_run:
         logger.info('天天 dry-run 通过'); return None
-    if not all([tel, img, cap, btn]):
+    if not all([tel, cap, btn]):
         logger.info('天天失败：注册页元素不全'); return None
-    _fill(tel, phone)
-    for _ in range(10):
-        code = _ocr_char(_img_bytes_requests(tab, img), ranges=6)
+    try:
+        tel.input(phone)
+    except Exception:
+        _fill(tel, phone)
+    for attempt in range(1, 13):
+        raw = _img_bytes_by_canvas(
+            tab, 'document.querySelector("img.captcha_img")')
+        code = _ocr_digits(raw)
         if not code:
-            logger.info('天天：OCR 空，跳过'); continue
-        _fill(cap, code)
-        tab.listen.start()
-        _js(btn)
-        body = _wait_pkt(tab, '天天', ['sms.php', 'act=send'], timeout=8)
+            logger.info(f'天天第{attempt}次：OCR 没读出数字，换一张')
+            _refresh_tjbb(tab)
+            continue
         try:
-            tab.listen.stop()
+            cap.clear()
         except Exception:
             pass
+        _fill(cap, code)
+        logger.info(f'天天第{attempt}次：识别 {code}')
+        tab.listen.start()
+        try:
+            _js(btn)
+            body = _wait_pkt(tab, '天天', ['sms.php', 'act=send'], timeout=10)
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
         if body is not None:
             s = str(body)
-            if '验证码有误' not in s and '错误' not in s:
+            if '验证码有误' not in s and '错误' not in s and '失败' not in s:
+                logger.info(f'----天天{mask_phone(phone)}----：{s[:200]}')
                 return body
-        try:
-            img.click(); time.sleep(1)
-        except Exception:
-            break
+            logger.info(f'天天第{attempt}次：{s[:80]}')
+        _refresh_tjbb(tab)
     logger.info('天天失败：图形码多次重试未成功'); return None
+
+
+def _refresh_tjbb(tab):
+    """点验证码图换一张（元素会重建，用 JS 点）。"""
+    try:
+        tab.run_js('var e=document.querySelector("img.captcha_img");if(e)e.click();')
+    except Exception:
+        pass
+    time.sleep(1.2)
+
+
+def _ocr_digits(raw):
+    """数字图形码多形态投票：原图/2x/Otsu/反色 × 默认/ranges(6)，只认 4~6 位纯数字。
+
+    tjbb 的码面有干扰斜线，ddddocr 会把数字读成同形字母（实测 8e53 / 6d39 / 8-97），
+    所以先把常见同形字符折回数字再投票：e/b→6、d/o/q→0、g→9、s→5、t→7、i/l→1、z→2。
+    """
+    if not raw:
+        return ''
+    try:
+        import cv2
+        import ddddocr
+        import numpy as np
+    except Exception:
+        return ''
+    arr = None
+    try:
+        arr = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED)
+    except Exception:
+        arr = None
+    variants = []
+    if arr is not None and arr.size:
+        variants.append(raw)
+        try:
+            big = cv2.resize(arr, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+            ok, enc = cv2.imencode('.png', big)
+            if ok:
+                variants.append(enc.tobytes())
+        except Exception:
+            pass
+        try:
+            gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY) if arr.ndim == 3 else arr
+            _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            ok, enc = cv2.imencode('.png', th)
+            if ok:
+                variants.append(enc.tobytes())
+        except Exception:
+            pass
+    else:
+        variants.append(raw)
+    FOLD = {'e': '6', 'E': '6', 'b': '6', 'B': '6',
+            'd': '0', 'D': '0', 'o': '0', 'O': '0', 'q': '0', 'Q': '0',
+            'g': '9', 'G': '9', 's': '5', 'S': '5',
+            't': '7', 'T': '7', 'i': '1', 'I': '1', 'l': '1', 'L': '1', '|': '1',
+            'z': '2', 'Z': '2', 'a': '4', 'A': '4'}
+    votes = {}
+    for ranges in (0, 6):
+        try:
+            o = ddddocr.DdddOcr(show_ad=False)
+            if ranges:
+                try:
+                    o.set_ranges(ranges)
+                except Exception:
+                    pass
+        except Exception:
+            continue
+        for v in variants:
+            try:
+                r = o.classification(v)
+            except Exception:
+                continue
+            r = (r or '').strip() if isinstance(r, str) else str(r)
+            r = ''.join(FOLD.get(ch, ch) for ch in r)
+            r = re.sub(r'\D', '', r)
+            if 4 <= len(r) <= 6:
+                votes[r] = votes.get(r, 0) + 1
+    if not votes:
+        return ''
+    # 优先 4 位（tjbb 实测都是 4 位），同票时取先出现的
+    best = sorted(votes.items(), key=lambda kv: (-kv[1], len(kv[0])))[0][0]
+    return best
 
 
 # ---------------------------------------------------------------- 115
