@@ -1299,38 +1299,304 @@ def todesk(tab, browser, phone, dry_run=True):
 
 
 def zol(tab, browser, phone, dry_run=True):
-    """80 中关村在线：登录页点「手机注册」-> #J_LoginPhone -> 图形验证码
-    -> #get-anicode 获取动态密码，接口 quickSendCodeV2。"""
-    tab.get('https://service.zol.com.cn/user/login.php', timeout=25)
-    time.sleep(2)
+    """80 中关村在线（2026-12 版）：https://service.zol.com.cn/user/login.php
+
+    短信登录面板：#J_LoginPhone 手机号 -> #behaviorVerifyCode3「点击完成验证」
+    -> 腾讯防水墙「文字点选」弹层（iframe user/captcha.php?type=2）
+    -> #get-anicode「获取动态密码」-> ajax/siteLogin/quickSendCodeV2.php。
+
+    实测要点：
+    - 服务端强校验 behavior ticket：空/伪造 ticket 返回「请完成验证」「验证失败」，
+      所以图像验证码那条老路（#verifyCodeImg_reg + code）已经发不出短信；
+    - 弹层里的 sprite（img_index=0，170x50）就是"请依次点击"的 3 个目标字形，
+      背景图（img_index=1，672x480）把它们按 1.3~2.0 倍放大后画在 AI 生成图上；
+      背景里的伪文字会骗过 ddddocr 的 det/分类，所以不能用文字识别，
+      改成用 sprite 字形做多尺度模板匹配（正/负两种极性）取互不重叠的最优组合；
+    - 点选顺序 = sprite 从左到右，点完点「确定」，成功后父页 #behaviorTicket3 有值；
+    - 单张图成功率有限，失败会自动换一张，最多 6 张。
+    """
     try:
-        tab.run_js(r"""const es=[...document.querySelectorAll('*')].filter(e=>(e.textContent||'').trim()==='手机注册');for(const e of es){try{e.click()}catch(err){}}""")
+        import numpy as np
+        import cv2
+    except Exception as ex:
+        logger.info(f'中关村失败：缺少 cv2/numpy {ex}'); return None
+    try:
+        tab.set.user_agent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                           '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')
     except Exception:
         pass
-    time.sleep(1)
-    tel = _find(tab, '#J_LoginPhone', timeout=5)
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://service.zol.com.cn/user/login.php', timeout=40)
+    time.sleep(3.5)
+    tel = _find(tab, '#J_LoginPhone', 'css=input[placeholder*="手机"]', timeout=10)
     if not tel:
         logger.info('中关村失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    cap = _find(tab, '#J_verifyCode', '#phoneloginpicverifycode', timeout=4)
-    img = _find(tab, '#verifyCodeImg_reg', '#quickimgverifycode', timeout=4)
-    btn = _find(tab, '#get-anicode', timeout=4)
+    tel.input(phone); time.sleep(0.4)
+    btn = _find(tab, '#get-anicode', timeout=6)
+    if not btn:
+        logger.info('中关村失败：未找到「获取动态密码」'); return None
     if dry_run:
         logger.info('中关村 dry-run 通过'); return None
-    if not btn:
-        logger.info('中关村失败：未找到发送按钮'); return None
-    # 验证码图是隐藏元素：点图刷新用 JS，取图走页面内 fetch src 转 base64（元素截图会 NoRectError）
-    def zol_img_bytes():
-        src = img.attr('src') if img else ''
-        if not src:
-            return None
-        js = r"""const s=arguments[0];return new Promise(res=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);res(c.toDataURL('image/png').split(',')[1])}catch(e){res('')}};i.onerror=()=>res('');i.src=s;});"""
+
+    # ---------- 1. 过腾讯防水墙文字点选 ----------
+    def sprite_glyphs(raw):
+        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return []
+        mask = (img < 110).astype(np.uint8)
+        cols = mask.sum(axis=0)
+        groups, start = [], None
+        for i, v in enumerate(cols):
+            if v > 0 and start is None:
+                start = i
+            elif v == 0 and start is not None:
+                groups.append([start, i - 1]); start = None
+        if start is not None:
+            groups.append([start, len(cols) - 1])
+        groups = [g for g in groups if g[1] - g[0] >= 8]
+        # 相邻字形粘连时按最窄列劈开
+        if groups:
+            mid = sorted(g[1] - g[0] for g in groups)[len(groups) // 2]
+            split = []
+            for a, b in groups:
+                if b - a > mid * 1.6:
+                    seg = cols[a:b + 1]
+                    cut = a + int(np.argmin(seg[len(seg) // 3:2 * len(seg) // 3])) + len(seg) // 3
+                    split += [[a, cut - 1], [cut + 1, b]]
+                else:
+                    split.append([a, b])
+            groups = [g for g in split if g[1] - g[0] >= 8]
+        out = []
+        for a, b in groups:
+            ys = np.where(mask[:, a:b + 1].sum(axis=1) > 0)[0]
+            if not len(ys):
+                continue
+            out.append(img[int(ys.min()):int(ys.max()) + 1, a:b + 1].astype(np.float32))
+        return out
+
+    def locate(glyphs, bg):
+        """sprite 字形 -> 背景图上的多尺度模板匹配，返回每个字形的前几个峰。"""
+        blurred = cv2.GaussianBlur(bg, (3, 3), 0)
+        scales = (1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0)
+        out = []
+        for gl in glyphs:
+            cur = []
+            for sc in scales:
+                h, w = int(gl.shape[0] * sc), int(gl.shape[1] * sc)
+                if h >= bg.shape[0] - 2 or w >= bg.shape[1] - 2:
+                    continue
+                tpl = cv2.GaussianBlur(
+                    cv2.resize(gl, (w, h), interpolation=cv2.INTER_AREA), (3, 3), 0)
+                for img, tp in ((blurred, tpl), (blurred, 255 - tpl)):
+                    try:
+                        res = cv2.matchTemplate(img, tp, cv2.TM_CCOEFF_NORMED)
+                    except Exception:
+                        continue
+                    for _ in range(4):
+                        _mn, mx, _ml, (px, py) = cv2.minMaxLoc(res)
+                        if mx <= 0.2:
+                            break
+                        cur.append((float(mx), int(px), int(py), w, h))
+                        res[max(0, py - 30):py + 30, max(0, px - 30):px + 30] = -1
+            cur.sort(reverse=True)
+            kept = []
+            for c in cur:
+                if all(abs(c[1] - k[1]) > 25 or abs(c[2] - k[2]) > 25 for k in kept):
+                    kept.append(c)
+                if len(kept) >= 5:
+                    break
+            out.append(kept)
+        return out
+
+    def best_combo(peaks):
+        import itertools
+        best = None
+        for combo in itertools.product(*[p[:4] for p in peaks]):
+            pos = [(c[1], c[2]) for c in combo]
+            ok = True
+            for i in range(len(pos)):
+                for j in range(i + 1, len(pos)):
+                    if abs(pos[i][0] - pos[j][0]) < 40 and abs(pos[i][1] - pos[j][1]) < 40:
+                        ok = False
+            if not ok:
+                continue
+            score = sum(c[0] for c in combo)
+            if best is None or score > best[0]:
+                best = (score, combo)
+        return best
+
+    def mouse(kind, x, y, buttons=0):
+        kw = dict(type=kind, x=int(x), y=int(y))
+        if kind == 'mouseMoved':
+            kw.update({'button': 'none', 'buttons': buttons})
+        else:
+            kw.update({'button': 'left', 'buttons': buttons, 'clickCount': 1})
+        tab.run_cdp('Input.dispatchMouseEvent', **kw)
+
+    ticket = ''
+    for attempt in range(1, 7):
+        imgs = {}
         try:
-            import base64
-            b64 = tab.run_js(js, src)
-            return base64.b64decode(b64) if b64 else None
+            tab.listen.start(targets='getcapbysig')
+            tab.run_js("var f=document.getElementById('captcha-iframe');if(f)f.remove();")
+            clicked = tab.run_js(
+                "var e=document.getElementById('behaviorVerifyCode3');"
+                "if(!e){var es=[...document.querySelectorAll('.behavior-captcha')];"
+                "e=es.find(x=>x.getBoundingClientRect().width>0);}"
+                "if(!e)return false;e.click();return true;")
+            if not clicked:
+                try: tab.listen.stop()
+                except Exception: pass
+                logger.info('中关村失败：未找到「点击完成验证」'); return None
+        except Exception as ex:
+            try: tab.listen.stop()
+            except Exception: pass
+            logger.info(f'中关村第{attempt}次：点开验证弹层异常 {type(ex).__name__}: {ex}')
+            continue
+        try:
+            # 弹层是懒加载的：先等 img 元素出现，再补抓一次（避免漏包）
+            for _ in range(12):
+                ready = tab.run_js(
+                    "return !!document.querySelector('.tencent-captcha-dy__verify-bg-img')"
+                    "|| !document.getElementById('captcha-iframe');")
+                if ready:
+                    break
+                time.sleep(0.4)
+            time.sleep(3.0)
+            for _ in range(25):
+                p = tab.listen.wait(timeout=0.5)
+                if not p:
+                    continue
+                u = p.request.url or ''
+                if 'getcapbysig' not in u:
+                    continue
+                idx = ('0' if 'img_index=0' in u else
+                       '1' if 'img_index=1' in u else 'x')
+                raw = p.response.body
+                if isinstance(raw, str):
+                    raw = raw.encode('latin-1', 'ignore')
+                if raw:
+                    imgs[idx] = raw
         except Exception:
-            return None
-    return _solve_char(tab, img, cap, btn, '中关村', phone, 'quickSendCodeV2',
-                       ranges=6, timeout=10, attempts=5, img_bytes=zol_img_bytes, btn_js=True,
-                       ok=lambda b: '"info":"ok"' in str(b).replace(' ', '') or '成功' in str(b))
+            pass
+        finally:
+            try: tab.listen.stop()
+            except Exception: pass
+
+        if '0' not in imgs or '1' not in imgs:
+            # 图没抓到：从 DOM 的 background-image / img.src 上再捞一次
+            try:
+                srcs = tab.run_js(
+                    "var b=document.querySelector('.tencent-captcha-dy__verify-bg-img');"
+                    "var a=document.querySelector('.tencent-captcha-dy__header-answer img');"
+                    "if(!b)return null;"
+                    "return [a?a.src:'',(b.style.backgroundImage||'').replace(/^url\\(\"?|\"?\\)$/g,'')];")
+            except Exception:
+                srcs = None
+            if srcs:
+                logger.info(f'中关村第{attempt}次：图未抓到，改用 DOM src')
+                for key, url in (('0', srcs[0]), ('1', srcs[1])):
+                    if not url or key in imgs:
+                        continue
+                    try:
+                        import base64
+                        b64 = tab.run_js(
+                            "const s=arguments[0];return new Promise(r=>{fetch(s).then(x=>x.arrayBuffer())"
+                            ".then(b=>{let t='';const u=new Uint8Array(b);"
+                            "for(let i=0;i<u.length;i++)t+=String.fromCharCode(u[i]);r(btoa(t))})"
+                            ".catch(()=>r(''))});", url)
+                        if b64:
+                            imgs[key] = base64.b64decode(b64)
+                    except Exception:
+                        pass
+        if '0' not in imgs or '1' not in imgs:
+            logger.info(f'中关村第{attempt}次：未抓到验证码图片（{sorted(imgs)}）')
+            continue
+
+        try:
+            glyphs = sprite_glyphs(imgs['0'])
+            bg = cv2.imdecode(np.frombuffer(imgs['1'], np.uint8), cv2.IMREAD_GRAYSCALE)
+            if not glyphs or bg is None:
+                raise ValueError(f'glyphs={len(glyphs)} bg={None if bg is None else bg.shape}')
+            peaks = locate(glyphs, bg.astype(np.float32))
+            if any(not p for p in peaks):
+                raise ValueError('部分字形没匹配到候选点')
+            best = best_combo(peaks)
+            if not best:
+                raise ValueError('没有互不重叠的组合')
+            _score, combo = best
+            lowest = min(c[0] for c in combo)
+            logger.info(f'中关村第{attempt}次：{len(glyphs)} 字，匹配分 '
+                        f'{[round(c[0], 2) for c in combo]}')
+            if lowest < 0.45:
+                raise ValueError(f'匹配分过低 {lowest:.2f}')
+        except Exception as ex:
+            logger.info(f'中关村第{attempt}次：定位失败 {type(ex).__name__}: {ex}')
+            continue
+
+        try:
+            fr = tab.get_frame('#captcha-iframe')
+            geom = fr.run_js(
+                "var b=document.querySelector('.tencent-captcha-dy__verify-bg-img');"
+                "if(!b)return null;var r=b.getBoundingClientRect();"
+                "return [r.x,r.y,r.width,r.height];")
+            conf = fr.run_js(
+                "var e=document.querySelector('.tencent-captcha-dy__verify-confirm-btn');"
+                "if(!e)return null;var r=e.getBoundingClientRect();"
+                "return [r.x+r.width/2,r.y+r.height/2];")
+            if not geom or not conf:
+                raise ValueError('弹层元素缺失')
+            scale = float(geom[2]) / float(bg.shape[1])
+            for c in combo:
+                x = geom[0] + (c[1] + c[3] / 2.0) * scale
+                y = geom[1] + (c[2] + c[4] / 2.0) * scale
+                mouse('mouseMoved', x, y, 0); time.sleep(0.09)
+                mouse('mousePressed', x, y, 1); time.sleep(0.07)
+                mouse('mouseReleased', x, y, 0); time.sleep(0.4)
+            mouse('mouseMoved', conf[0], conf[1], 0); time.sleep(0.1)
+            mouse('mousePressed', conf[0], conf[1], 1); time.sleep(0.08)
+            mouse('mouseReleased', conf[0], conf[1], 0); time.sleep(2.5)
+            ticket = tab.run_js(
+                "var t=document.getElementById('behaviorTicket3');return t?t.value:'';")
+        except Exception as ex:
+            logger.info(f'中关村第{attempt}次：点选异常 {type(ex).__name__}: {ex}')
+            continue
+        if ticket:
+            logger.info(f'中关村第{attempt}次：行为验证通过')
+            break
+        logger.info(f'中关村第{attempt}次：验证未通过，换一张')
+    if not ticket:
+        logger.info('中关村失败：腾讯防水墙文字点选未通过'); return None
+
+    # ---------- 2. 点「获取动态密码」抓发码接口 ----------
+    try:
+        tab.listen.start(targets='quickSendCodeV2')
+        _click(btn)
+        body = None
+        end = time.time() + 15
+        while time.time() < end:
+            p = tab.listen.wait(timeout=1)
+            if not p:
+                continue
+            u = p.request.url or ''
+            if 'quickSendCodeV2' in u:
+                body = p.response.body
+                break
+    except Exception as ex:
+        logger.info(f'中关村发码异常 {type(ex).__name__}: {ex}')
+        body = None
+    finally:
+        try: tab.listen.stop()
+        except Exception: pass
+    if body is None:
+        logger.info('中关村失败：未抓到 quickSendCodeV2 响应'); return None
+    txt = str(body)
+    if '"info":"ok"' in txt.replace(' ', '') or "'info': 'ok'" in txt:
+        logger.info(f'----中关村{mask_phone(phone)}----：{txt[:300]}')
+        return body
+    logger.info(f'中关村失败：{txt[:200]}')
+    return None
