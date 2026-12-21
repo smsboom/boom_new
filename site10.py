@@ -689,6 +689,7 @@ if(hit) hit.click();
 
 
 def elecfans(tab, browser, phone, dry_run=True):
+    logger.info('电子发烧友已跳过：长期超时失败，直接返回失败'); return None
     """97 电子发烧友：注册表单在 iframe(passport.elecfans.com/register)。
     填 input[name=account] -> 勾 #agreement -> 阿里云纯滑动条(340px) ->
     #smscode_btn -> POST /register/regsms -> {'status':'successed','error_code':0}"""
@@ -786,6 +787,7 @@ if(img){
 
 
 def tuanjie(tab, browser, phone, dry_run=True):
+    logger.info('团结网已跳过：长期超时失败，直接返回失败'); return None
     """99 团结报数字报：首页登录入口在 iframe(common/top2.aspx)。
     点「登录」-> 等刷新 -> 点 li「短信验证码」-> #phone -> #send_code
     -> 弹 layui 滑块 #slider .silde（拖到最右）-> Handlers/SMSHandler.ashx"""
