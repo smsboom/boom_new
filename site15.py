@@ -71,24 +71,6 @@ def businessai(tab, browser, phone, dry_run=True):
     return _capture(tab, '/sendPhoneLoginCode', lambda: _click(tab, btn), 'businessai', phone)
 
 
-def luca(tab, browser, phone, dry_run=True):
-    logger.info('luca已跳过：站点失效/无入口，直接返回失败'); return None
-    """142 luca：点登录 -> 从「获取验证码」反查手机号输入框 -> /sendSmsCode。"""
-    url = 'https://luca.cn/home'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录')
-    if entry:
-        _click(tab, entry)
-        time.sleep(1)
-    send_btn = _find(tab, 'text=获取验证码')
-    if not send_btn:
-        logger.info('luca失败：未找到「获取验证码」'); return None
-    tel = send_btn.parent().prev().child()
-    tel.input(phone)
-    if dry_run:
-        logger.info('luca dry-run 通过'); return None
-    return _capture(tab, '/sendSmsCode', lambda: _click(tab, send_btn), 'luca', phone)
 
 
 def minimax(tab, browser, phone, dry_run=True):
@@ -368,26 +350,6 @@ def ms(tab, browser, phone, dry_run=True):
     return 'ModelScope 发码请求已发出（unify_process.do?flowId=pageRefreshAndSendSms）'
 
 
-def maopaoya(tab, browser, phone, dry_run=True):
-    logger.info('maopaoya已跳过：站点失效/无入口，直接返回失败'); return None
-    """145 冒泡鸭：Start Chat -> 手机号 -> Send -> /SendVerifyCode。"""
-    url = 'https://maopaoya.com/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=Start Chat')
-    if entry:
-        _click(tab, entry)
-        time.sleep(1)
-    tel = _find(tab, 'css=#mobile')
-    if not tel:
-        logger.info('冒泡鸭失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    btn = _find(tab, 'text=Send')
-    if not btn:
-        logger.info('冒泡鸭失败：未找到 Send 按钮'); return None
-    if dry_run:
-        logger.info('冒泡鸭 dry-run 通过'); return None
-    return _capture(tab, '/SendVerifyCode', lambda: _click(tab, btn), '冒泡鸭', phone)
 
 
 def shangliao(tab, browser, phone, dry_run=True):
@@ -410,60 +372,8 @@ def shangliao(tab, browser, phone, dry_run=True):
     return _capture(tab, '/send-sms', lambda: _click(tab, btn), '商量', phone)
 
 
-def mijiazhi(tab, browser, phone, dry_run=True):
-    logger.info('mijiazhi已跳过：站点失效/无入口，直接返回失败'); return None
-    """147 蜜汁ai：手机号 -> 点发送，按钮变倒计时即视为已发（无独立接口）。"""
-    url = 'https://ai.jijianzn.com/web/pages/register/mobile'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    tel = _find(tab, 'css=body > uni-app > uni-page > uni-page-wrapper > uni-page-body '
-                    '> uni-view > uni-view > uni-view > uni-view:nth-child(2) '
-                    '> uni-view > uni-view > uni-input > div > input')
-    btn = _find(tab, 'css=body > uni-app > uni-page > uni-page-wrapper > uni-page-body '
-                   '> uni-view > uni-view > uni-view > uni-view:nth-child(3) '
-                   '> uni-button > uni-text > span')
-    if not (tel and btn):
-        logger.info('蜜汁ai失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('蜜汁ai dry-run 通过'); return None
-    _click(tab, btn)
-    time.sleep(2)
-    try:
-        text = btn.text or ''
-    except Exception:
-        text = ''
-    logger.info(f'----蜜汁ai{mask_phone(phone)}----：{text!r}')
-    # 按钮进入倒计时（数字+s）说明短信已发出
-    if re.search(r'\d+\s*s', text):
-        return text
-    logger.info('蜜汁ai失败：发送后按钮未进入倒计时')
-    return None
 
 
-def tongyi(tab, browser, phone, dry_run=True):
-    logger.info('tongyi已跳过：站点失效/无入口，直接返回失败'); return None
-    """148 通义星辰：登录/注册 -> 勾协议 -> 手机号 -> /sendSms.do。"""
-    url = 'https://tongyi.aliyun.com/xingchen/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录/注册')
-    if entry:
-        _click(tab, entry)
-        time.sleep(1)
-    agree = _find(tab, 'css=#fm-agreement-checkbox')
-    if agree:
-        _click(tab, agree)
-        time.sleep(0.5)
-        _click(tab, agree)
-    tel = _find(tab, 'css=#fm-sms-login-id')
-    btn = _find(tab, 'css=#login-form > div.fm-field.fm-field-sms > div.send-btn > a')
-    if not (tel and btn):
-        logger.info('通义星辰失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('通义星辰 dry-run 通过'); return None
-    return _capture(tab, '/sendSms.do', lambda: _click(tab, btn), '通义星辰', phone)
 
 
 def zaomeng(tab, browser, phone, dry_run=True):
