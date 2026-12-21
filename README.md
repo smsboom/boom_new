@@ -201,7 +201,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 71 | renrendoc | 人人文库 | ✅ 算术验证码 OCR 算结果+a8 重试 | 25.0%（3/12） |
+| 71 | renrendoc | 人人文库 | ✅ reg.html：#Content_txtMobile 手机号 → 点 #spansend 激活 → 算术图形码（原图 250×62，页面上缩到 100×33，取原图 ddddocr 多形态投票+符号归一，只提交形如 a+b 的结果，读不全就换一张）→ sendCode.html code:200；Actions 实测 | 25.0%（3/12） |
 | 72 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（9/9） |
 | 73 | fanli | 返利网 | ✅ 4位图形码多尺度OCR；首次不发包等3秒再点；JSONP status:1 成功；Actions 实测 | 90.0%（9/10） |
 | 74 | lifevc | 丽芙家居 | ❌ 站点封禁网页注册 | 11.1%（1/9） |
