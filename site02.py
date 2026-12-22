@@ -669,7 +669,17 @@ def mita(tab, browser, phone, dry_run=True):
             continue
         time.sleep(1.5)
 
-    logger.info('秘塔失败：多次尝试未拿到 code==0')
+    msg = ''
+    try:
+        msg = str((body or {}).get('msg') or '')
+    except Exception:
+        msg = ''
+    if '频率' in msg or '频繁' in msg:
+        logger.info(f'秘塔失败：该号码今日已达站点发送上限（站点返回：{msg}），换号或次日再试')
+    elif msg:
+        logger.info(f'秘塔失败：站点返回 {msg}')
+    else:
+        logger.info('秘塔失败：多次尝试未拿到 code==0')
     return None
 
 def _click_register_panel(tab):
