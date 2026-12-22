@@ -293,6 +293,6 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 119 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 25.0%（2/8） |
 | 120 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 100.0%（4/4） |
 | 121 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 0.0%（0/2） |
-| 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | — |
+| 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | 100.0%（1/1） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，并在该文件末尾的 `FUNCTIONS` 清单里加上函数名即可（main.py 自动汇总）。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
