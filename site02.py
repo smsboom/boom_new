@@ -475,21 +475,131 @@ def _open_login_dialog(tab):
 
 
 def mita(tab, browser, phone, dry_run=True):
+    """53 秘塔写作猫：https://www.xiezuocat.com/
+
+    入口：右上角头像 -> 登录弹窗 ->「手机验证」tab -> 填手机号 -> 获取验证码。
+
+    真实链路（2026-12-22 实测）：
+      - `POST /verify?type=login_sms`  老号登录发码（新号返回 2701「手机号不存在」）
+      - `POST /verify?type=signup`     新号注册发码
+      - 同一号码重复请求会返回
+        `2704 / errCode 4004「请进行人机验证」`，页面随即弹 **AJ-Captcha 点选**
+        （「请依次点击【十,近,名】」）：
+          `captcha/get` 拿图 -> ddddocr 检出字框并分类 -> 真实鼠标依次点选
+          -> `captcha/check` 通过 -> 站点自己重发 signup -> code 0 即成功。
+
+    所以这里要处理两种情况：直接命中 code==0，或者需先过点选验证。
+    """
+    import base64 as _b64
+
+    def _open_dialog():
+        for sel in ('css=img[src*="user.png"]', 'css=img[src*="xiezuocat/user"]'):
+            e = tab.ele(sel, timeout=3)
+            if e:
+                try:
+                    e.click()
+                except Exception:
+                    e.click(by_js=True)
+                time.sleep(1.5)
+                return True
+        return False
+
+    def _next_pkt(deadline, keys):
+        """全量监听下按 URL 关键字等包，返回 (url, body)。"""
+        static = ('.js', '.css', '.png', '.jpg', '.jpeg', '.svg', '.woff', '.ico', 'data:image')
+        while time.time() < deadline:
+            try:
+                p = tab.listen.wait(timeout=2)
+            except Exception:
+                continue
+            if not p:
+                continue
+            u = p.url or ''
+            if any(x in u.lower() for x in static):
+                continue
+            if not any(k in u for k in keys):
+                continue
+            try:
+                body = p.response.body if p.response else None
+            except Exception:
+                body = None
+            return u, body
+        return None, None
+
+    def _prompt_words():
+        """读「请依次点击【十,近,名】」里的字。"""
+        try:
+            tip = str(tab.run_js(
+                "var s=document.body.innerText||'';"
+                "var m=s.match(/请依次点击[^\\n]{0,40}/);return m?m[0]:'';") or '')
+        except Exception:
+            tip = ''
+        seg = tip.split('【')[-1].split('】')[0] if '【' in tip else ''
+        words = [w for w in re.split(r'[，,、\s]+', seg) if w]
+        return words
+
+    def _solve_click_captcha(attempt):
+        """过 AJ-Captcha 点选；成功返回 True。"""
+        try:
+            from site11 import _click_word_points
+        except Exception as ex:
+            logger.info(f'秘塔：点选模块不可用 {ex}')
+            return False
+
+        words = _prompt_words()
+        panel = tab.ele('css=.verify-img-panel', timeout=6)
+        if not panel:
+            logger.info(f'秘塔第{attempt}次：未出现点选面板')
+            return False
+        img = None
+        try:
+            im_el = panel.ele('tag:img', timeout=2)
+        except Exception:
+            im_el = None
+        for el in (im_el, panel):
+            if el is None:
+                continue
+            try:
+                b = el.get_screenshot(as_bytes='png')
+                if b:
+                    img = b
+                    break
+            except Exception:
+                continue
+        if not img:
+            logger.info(f'秘塔第{attempt}次：拿不到点选图')
+            return False
+        if not words:
+            logger.info(f'秘塔第{attempt}次：没读到提示字')
+            return False
+        pts = _click_word_points(img, words)
+        if not pts:
+            logger.info(f'秘塔第{attempt}次：字框定位失败（{words}）')
+            return False
+
+        import cv2 as _cv2
+        import numpy as _np
+        im = _cv2.imdecode(_np.frombuffer(img, _np.uint8), 1)
+        pw, ph = (panel.rect.size if panel.rect else (330, 157))
+        sx, sy = pw / float(im.shape[1]), ph / float(im.shape[0])
+        for p in pts:
+            try:
+                tab.actions.move_to(panel, offset_x=p['cx'] * sx, offset_y=p['cy'] * sy).click()
+            except Exception:
+                return False
+            time.sleep(0.35)
+        return True
+
     tab.get('https://www.xiezuocat.com/')
     time.sleep(3)
-
-    # 1. 打开登录弹窗
-    if not _open_login_dialog(tab):
+    if not _open_dialog():
         logger.info('秘塔失败：未找到登录入口'); return None
-
-    # 2. 切到"手机验证"tab (by_js 规避 NoRect)
     try:
         tab.ele('text=手机验证', timeout=5).click(by_js=True)
-    except Exception as e:
-        logger.info(f'秘塔失败：未找到手机验证tab {e}'); return None
+    except Exception as ex:
+        logger.info(f'秘塔失败：未找到手机验证tab {ex}'); return None
     time.sleep(1)
 
-    # 3. 填手机号 (校验是否真的填进去, 必要时重试)
     tel = tab.ele('css=.login-container input[placeholder=手机号]', timeout=5)
     if not tel:
         logger.info('秘塔失败：未找到手机号输入框'); return None
@@ -498,60 +608,69 @@ def mita(tab, browser, phone, dry_run=True):
         time.sleep(0.4)
         if tel.value == phone:
             break
-    logger.info(f'手机号已输入: {tel.value}')
     if tel.value != phone:
         logger.info('秘塔失败：手机号输入未生效'); return None
-
     if dry_run:
         logger.info('秘塔 dry-run 通过'); return None
 
-    # 4. 勾选"我已阅读并同意"协议 (默认未勾)
     try:
         for cb in tab.eles('css=.login-container .el-checkbox'):
             label = cb.text or ''
-            if ('用户协议' in label or '隐私' in label) and 'is-checked' not in (cb.attr('class') or ''):
+            if ('用户协议' in label or '隐私' in label or '18' in label) \
+                    and 'is-checked' not in (cb.attr('class') or ''):
                 cb.click(by_js=True)
-                time.sleep(0.5)
-                break
-    except Exception as e:
-        logger.info(f'秘塔警告：协议勾选异常 {e}')
+                time.sleep(0.4)
+    except Exception as ex:
+        logger.info(f'秘塔警告：协议勾选异常 {ex}')
 
-    # 5. 监听 verify 接口并点击获取验证码
-    #    站点会连发两个请求: 先 login_sms(老号成功/新号失败), 再 signup(新号成功)
-    #    所以要收集所有包, 找 code==0 的那个
     btn = tab.ele('css=.login-container .phonecode-btn', timeout=3)
     if not btn:
         logger.info('秘塔失败：未找到获取验证码按钮'); return None
 
-    tab.listen.start(targets='verify?type=')
-    btn.click(by_js=True)
-    logger.info('已点击 获取短信验证码')
-
-    pkts = tab.listen.wait(count=5, timeout=12, fit_count=False)
-    tab.listen.stop()
-    if not pkts:
-        logger.info('秘塔失败：未拿到响应'); return None
-
-    pkts = pkts if isinstance(pkts, (list, tuple)) else [pkts]
     success = None
-    for p in pkts:
-        # 只认短信相关请求, 排除 invite_code 等其它 verify 校验
-        if 'type=login_sms' not in p.url and 'type=signup' not in p.url:
-            continue
+    for attempt in range(1, 6):
+        tab.listen.start()
         try:
-            body = p.response.body
-            logger.info(f'----秘塔----：{p.url} | {body}')
+            btn.click(by_js=True)
+        except Exception:
+            pass
+        deadline = time.time() + 10
+        need_captcha = False
+        body = None
+        while time.time() < deadline:
+            u, body = _next_pkt(deadline, ['verify?type=signup', 'verify?type=login_sms', 'captcha/'])
+            if u is None:
+                continue
+            s = str(body)
+            logger.info(f'秘塔第{attempt}次：{u} | {s[:160]}')
             if isinstance(body, dict) and body.get('code') == 0:
                 success = body
-        except Exception as e:
-            logger.info(f'响应体读取失败: {e}')
+                break
+            if '人机验证' in s:
+                need_captcha = True
+                break
+            if '频率过快' in s or '频繁' in s:
+                break
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if success:
+            return success
+        s = str(body)
+        if need_captcha:
+            # 过 AJ-Captcha 点选；通过后站点会记状态，下一轮点击即可发码
+            _solve_click_captcha(attempt)
+            time.sleep(2)
+            continue
+        if '频率过快' in s or '频繁' in s:
+            logger.info(f'秘塔第{attempt}次：频率限制，等 6 秒重试')
+            time.sleep(6)
+            continue
+        time.sleep(1.5)
 
-    if success:
-        return success
-    logger.info('秘塔失败：短信接口(login_sms/signup)未返回 code==0, 可能是发送频率过快或风控')
+    logger.info('秘塔失败：多次尝试未拿到 code==0')
     return None
-
-
 
 def _click_register_panel(tab):
     """点击'注册'按钮切换到注册面板"""
