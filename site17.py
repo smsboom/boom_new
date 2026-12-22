@@ -641,6 +641,23 @@ return (function(){
     except Exception:
         pass
     time.sleep(5)
+    # 等页面真正就绪（站点用 jQuery 绑定弹窗逻辑），最多再等 10s
+    for _ in range(20):
+        try:
+            ready = tab.run_js("return (document.readyState==='complete') && !!window.jQuery;")
+        except Exception:
+            ready = False
+        if ready:
+            break
+        time.sleep(0.5)
+    try:
+        logger.info('ncpssd 页面: title=%r ready=%s jq=%s btn=%s' % (
+            tab.title,
+            tab.run_js("return document.readyState"),
+            tab.run_js("return !!window.jQuery"),
+            tab.run_js("return !!document.getElementById('gainCodeBtn')")))
+    except Exception:
+        pass
     tel = _find(tab, 'css=#txtUserphone', timeout=8)
     if not tel:
         logger.info('ncpssd失败：未找到手机号输入框'); return None
@@ -713,7 +730,26 @@ return (function(){
     tab.listen.start()
     try:
         for attempt in range(1, 8):
-            _mouse_send()
+            clicked = _mouse_send()
+            if attempt == 1:
+                seen = None
+                end = time.time() + 3
+                while time.time() < end:
+                    try:
+                        pkt = tab.listen.wait(timeout=0.5)
+                    except Exception:
+                        continue
+                    if pkt and '/common/check/phone' in str(pkt.url):
+                        seen = str(pkt.url)
+                        break
+                if seen is None:
+                    try:
+                        logger.info('ncpssd 诊断: clicked=%s check/phone=无 页面尾=%r' % (
+                            clicked, str(tab.run_js("return document.body.innerText.slice(-120)"))[:120]))
+                    except Exception:
+                        pass
+                else:
+                    logger.info('ncpssd 诊断: check/phone 已发出 %s' % seen[:90])
             src = _open_modal()
             if not src:
                 _js_event_send()
