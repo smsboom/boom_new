@@ -240,8 +240,12 @@ return (function(){var e=document.querySelector('#drag-box');
         if not box:
             return False
         before = _box_left()
-        bx, by = box.rect.location
-        bw, bh = box.rect.size
+        try:
+            bx, by = box.rect.location
+            bw, bh = box.rect.size
+        except Exception:
+            logger.info('CCF：拼图滑块无法取坐标（元素已隐藏/重绘），放弃本次拖动')
+            return False
         cx, cy = bx + bw / 2.0, by + bh / 2.0
         for attempt in range(2):
             px = cx if attempt == 0 else bx + 2      # 第二次贴左边按，减小 clickOffset 影响
