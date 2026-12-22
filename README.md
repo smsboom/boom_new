@@ -216,7 +216,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 37.5%（3/8） |
+| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 44.4%（4/9） |
 | 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 50.0%（4/8） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 60.0%（6/10） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（5/5） |
@@ -263,7 +263,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 111 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 14.3%（1/7） |
+| 111 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 12.5%（1/8） |
 | 112 | ysw | 钻石网 | ⚠️ 注册开新窗口，原 #r_username 图形码节点下线，链路保留待适配 | 0.0%（0/5） |
 | 113 | yunshu | 云书网 | ✅ 腾讯防水墙文字点选：ddddocr 检测+beta 逐字识别，拟人点选后确定；识别失败自动刷新重试 | 62.5%（5/8） |
 | 114 | tjbb | 天天 | ⚠️ 图形码 a8 重试 → /sms.php?act=send&flag=register，本地 OCR 命中率低 | 14.3%（1/7） |
