@@ -323,8 +323,8 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 45.5%（5/11） |
 | 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 9.1%（1/11） |
 | 151 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 83.3%（5/6） |
-| 152 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 14.3%（1/7） |
+| 152 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 25.0%（2/8） |
 | 153 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 100.0%（4/4） |
-| 154 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 0.0%（0/1） |
+| 154 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 0.0%（0/2） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
