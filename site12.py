@@ -7,6 +7,8 @@ _ocr_img / _img_bytes_by_canvas`。
 极验4代 / 阿里云 405 拦截），只有图形码站点保留 a8 重试链路，其余保留原结构并记录失败原因。
 """
 import base64
+import json
+import random
 import re
 import time
 import requests
@@ -139,58 +141,300 @@ def _tcaptcha_word_points(img_bytes, words):
 
 # ---------------------------------------------------------------- 111
 def ccf(tab, browser, phone, dry_run=True):
-    """111 中国计算机学会（原 a12）：原注册页 `#phone` + `#verify-wrap` 纯滑动条 +
-    `user!sendAuthCodePhone.action`，现整站改版为 Vue SPA `memberweb/registerAccount`
-    （`#el-id-...` 动态 id + 「获取验证码」`.codeBtn`）。本地点按钮能出发码链路但被前端
-    拦截（姓名/密码/协议校验 + 手机输入框默认空）；无图形码图/滑块节点暴露。保留改版后
-    的填表链路并尽力点发码，判定看响应内容。"""
-    tab.get('https://web.ccf.org.cn/CCF/regTo.action?flag=0&url=', timeout=35)
-    time.sleep(3)
-    # 切「手机号」注册方式（radio 第 3 个：专业/学生 会员 + 手机号/邮箱）
+    """111 中国计算机学会（新登录中心）：https://passport.ccf.org.cn/sso/login?from=
+
+    流程：切「短信登录」-> 填手机号 -> 勾选《CCF用户隐私政策》-> 点「获取验证码」
+    -> 站点 GET /sso/captcha/?phone=<号> 返回 {image1: 背景, image2: 拼图块(带 alpha)}，
+       页面弹「拖动按钮完成上方拼图验证」(#drag-box) -> 拖到位后前端
+       POST /sso/captcha/verify {x, width, phone}，success 才真正发短信。
+
+    两个坑（实测）：
+      1) 前端 x = pageX - dragX - clickOffsetX，其中 dragX 是弹窗打开那一刻缓存的
+         盒子位置；弹窗有入场动画，所以上报的 x 会比实际拖动距离固定多出约 15px。
+         这里先做一次「标定拖」，用 XHR 钩子读出上报的 x，算出偏差 err，
+         之后每次按「缺口 - err」精确拖。
+      2) 缺口是背景图上一块"压暗"区域：在拼图块所在的 y 带里找最暗的等宽窗口，
+         再和色度模板匹配互相印证，两者一致才采信。
+    """
+    import base64
+    import io
+
     try:
-        radios = tab.eles('css=input.el-radio__original')
-        if len(radios) >= 3:
-            _js(radios[2])
-            time.sleep(1.2)
-    except Exception:
-        pass
-    # Vue 动态 id，用 placeholder 定位字段
-    name = _find(tab, 'css=input[placeholder*="真实姓名"]', timeout=4)
-    pws = tab.eles('css=input[type=password]') or []
-    tel = _find(tab, 'css=input[placeholder*="境外用户"]', 'css=input[placeholder*="手机号"]', timeout=4)
-    if not tel:
-        logger.info('CCF失败：未找到手机号输入框（页面已改版）'); return None
-    try:
-        if name:
-            _fill(name, '张三')
-        for p in pws[:2]:
-            _fill(p, 'Abc123456')
+        import cv2
+        import numpy as np
+        from PIL import Image
+    except Exception as ex:
+        logger.info(f'CCF失败：缺少图像依赖 {ex}'); return None
+
+    URL = 'https://passport.ccf.org.cn/sso/login?from='
+
+    def _b64(s):
+        return base64.b64decode(s.split(',', 1)[1]) if ',' in s else base64.b64decode(s)
+
+    def _solve(cap):
+        """返回 (缺口x_img, 图像宽)。"""
+        bg = np.array(Image.open(io.BytesIO(_b64(cap['image1']))).convert('RGB'))
+        pc = np.array(Image.open(io.BytesIO(_b64(cap['image2']))).convert('RGBA'))
+        a = pc[:, :, 3]
+        ys, xs = np.where(a > 30)
+        if not len(ys):
+            return None, None
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        x0, x1 = int(xs.min()), int(xs.max()) + 1
+        piece = pc[y0:y1, x0:x1, :3]
+        mask = (a[y0:y1, x0:x1] > 30).astype(np.uint8) * 255
+        h, w = mask.shape
+        if h < 5 or w < 5:
+            return None, None
+
+        # 方法一：y 带里最暗的等宽窗口
+        band = cv2.cvtColor(bg[y0:y1], cv2.COLOR_RGB2GRAY).astype(np.float32)
+        col = band.mean(axis=0)
+        dark_x = min((float(col[i:i + w].mean()), i) for i in range(0, len(col) - w))[1]
+
+        # 方法二：色度掩码模板匹配（对整体明暗免疫）
+        def chroma(img, ch):
+            tot = img.astype(np.float32).sum(axis=2, keepdims=True) + 1e-6
+            return (img.astype(np.float32) / tot)[:, :, ch]
+
+        votes = []
+        for ch in (0, 1, 2):
+            m = cv2.matchTemplate(chroma(bg, ch), chroma(piece, ch),
+                                  cv2.TM_CCORR_NORMED, mask=mask)
+            _, _, _, loc = cv2.minMaxLoc(m)
+            votes.append(int(loc[0]))
+        m2 = cv2.matchTemplate(cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY),
+                               cv2.cvtColor(piece, cv2.COLOR_RGB2GRAY),
+                               cv2.TM_CCOEFF_NORMED, mask=mask)
+        _, _, _, loc2 = cv2.minMaxLoc(m2)
+        votes.append(int(loc2[0]))
+        mode_x = max(set(votes), key=votes.count)
+        agree = abs(mode_x - dark_x) <= 6
+        x = dark_x if agree else mode_x
+        logger.info(f'CCF 缺口：暗块={dark_x} 色度票={votes} 取 {x}（{"互相印证" if agree else "有分歧"}）')
+        return x - x0, bg.shape[1]
+
+    def _mouse(kind, x, y, buttons=1):
+        tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
+                    button='left', buttons=int(buttons), clickCount=1)
+
+    def _drag(dist):
+        box = _find(tab, 'css=#drag-box', timeout=6)
+        if not box:
+            return False
+        bx, by = box.rect.location
+        bw, bh = box.rect.size
+        cx, cy = bx + bw / 2.0, by + bh / 2.0
+        _mouse('mouseMoved', cx, cy, 0)
+        time.sleep(0.15)
+        _mouse('mousePressed', cx, cy, 1)
+        time.sleep(random.uniform(0.12, 0.2))
+        n = random.randint(28, 36)
+        for i in range(1, n + 1):
+            p = i / float(n)
+            _mouse('mouseMoved', cx + dist * p, cy + random.uniform(-0.5, 0.5), 1)
+            time.sleep(random.uniform(0.02, 0.045))
+        _mouse('mouseReleased', cx + dist, cy, 0)
+        return True
+
+    def _wait_captcha(timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                p = tab.listen.wait(timeout=0.5)
+            except Exception:
+                continue
+            if not p:
+                continue
+            if '/sso/captcha/?' in str(p.url):
+                try:
+                    bb = p.response.body
+                    if isinstance(bb, dict) and bb.get('image1'):
+                        return bb
+                except Exception:
+                    pass
+        return None
+
+    def _wait_verify(timeout=10):
+        """返回 (x_上报, success)。"""
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                p = tab.listen.wait(timeout=0.5)
+            except Exception:
+                continue
+            if not p:
+                continue
+            if '/sso/captcha/verify' in str(p.url):
+                ok = False
+                try:
+                    ok = 'true' in str(p.response.body).replace(' ', '').split('success":')[1][:5]
+                except Exception:
+                    pass
+                try:
+                    x = json.loads(p.request.postData or '{}').get('x')
+                except Exception:
+                    x = None
+                return x, ok
+        return None, None
+
+    def _autofill():
+        """填手机号 + 勾隐私政策。"""
+        tel = _find(tab, 'css=input[placeholder^="请输入手机号"]', timeout=6)
+        if not tel:
+            return False
         _fill(tel, phone)
-    except Exception:
-        pass
-    # 勾会员条例协议
+        try:
+            tab.run_js("var c=document.querySelector('input[type=checkbox]');"
+                       "if(c&&!c.checked) c.click();")
+        except Exception:
+            pass
+        time.sleep(0.4)
+        return True
+
+    tab.get(URL, timeout=35)
+    time.sleep(4)
+    # 切「短信登录」
     try:
-        for c in (tab.eles('css=.el-checkbox__inner') or []):
-            _click(c)
+        hit = tab.run_js("""
+var hit=null;
+document.querySelectorAll('div,span,a,button,li').forEach(function(e){
+  var t=(e.innerText||'').trim(); if(t==='短信登录') hit=e;});
+if(hit){hit.click(); return true;} return false;""")
     except Exception:
-        pass
-    btn = _find(tab, 'css=button.codeBtn', 'text=获取验证码', timeout=4)
+        hit = False
+    if not hit:
+        logger.info('CCF失败：未找到「短信登录」'); return None
+    time.sleep(2)
+    if not _autofill():
+        logger.info('CCF失败：未找到手机号输入框'); return None
     if dry_run:
         logger.info('CCF dry-run 通过'); return None
-    if not btn:
-        logger.info('CCF失败：未找到获取验证码按钮'); return None
+
+    # 用 XHR 钩子记录 verify 请求体，便于标定偏差
+    try:
+        tab.run_js("""
+(function(){
+  window.__vreq=[];
+  var OX=window.XMLHttpRequest;
+  window.XMLHttpRequest=function(){var x=new OX();var s=x.send;
+    x.send=function(b){try{if(b&&String(b).indexOf('"x"')>=0)window.__vreq.push(String(b));}catch(e){}
+      return s.apply(x,arguments);};return x;};
+  if(window.fetch){var of=window.fetch;window.fetch=function(u,o){try{if(o&&o.body)window.__vreq.push(String(o.body));}catch(e){}return of.apply(this,arguments);};}
+})();""")
+    except Exception:
+        pass
+
     tab.listen.start()
     try:
-        btn.click()
+        tab.run_js("""
+var hit=null;
+document.querySelectorAll('button,span,a,div').forEach(function(e){
+  if((e.innerText||'').trim()==='获取验证码') hit=e;});
+if(hit) hit.click();""")
     except Exception:
-        _js(btn)
-    body = _wait_pkt(tab, 'CCF', ['sendAuthCodePhone', 'sendCode', 'sms', 'verifyCode'], timeout=12)
+        pass
+    time.sleep(3)
+
+    cap = _wait_captcha()
+    if not cap:
+        logger.info('CCF失败：没拿到拼图接口数据'); 
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        return None
+
+    width = 281.0
+    try:
+        w = tab.run_js("return document.querySelector('.check-wrapper').offsetWidth;")
+        if isinstance(w, (int, float)) and w > 100:
+            width = float(w)
+    except Exception:
+        pass
+
+    off, iw = _solve(cap)
+    if off is None:
+        logger.info('CCF失败：拼图块解析失败')
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        return None
+    target = off * width / float(iw)
+    _drag(target)
+    rep_x, ok = _wait_verify()
+    err = (float(rep_x) - target) if rep_x is not None else 0.0
+    logger.info(f'CCF 标定：目标 {target:.1f}，站点上报 {rep_x}，偏差 {err:.1f}')
+
+    for attempt in range(2, 5):
+        if ok:
+            break
+        time.sleep(1.2)
+        try:
+            tab.run_js("window.__vreq=[];")
+        except Exception:
+            pass
+        cap = _wait_captcha(timeout=6)
+        if not cap:
+            # 再点一次「获取验证码」触发新图
+            try:
+                tab.run_js("""
+var hit=null;
+document.querySelectorAll('button,span,a,div').forEach(function(e){
+  if((e.innerText||'').trim()==='获取验证码') hit=e;});
+if(hit) hit.click();""")
+            except Exception:
+                pass
+            cap = _wait_captcha(timeout=6)
+        if not cap:
+            logger.info(f'CCF第{attempt}次：拿不到新拼图')
+            continue
+        off, iw = _solve(cap)
+        if off is None:
+            continue
+        t2 = off * width / float(iw)
+        d2 = max(0.0, t2 - err)
+        _drag(d2)
+        rep_x, ok = _wait_verify()
+        logger.info(f'CCF第{attempt}次：缺口 {t2:.1f}，拖 {d2:.1f}，上报 {rep_x}，'
+                    f'{"通过" if ok else "未通过"}')
+        if rep_x is not None:
+            err = float(rep_x) - d2
+
+    if not ok:
+        logger.info('CCF失败：图形验证未通过（缺口定位可能不准）')
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        return None
+
+    # 验证通过后站点会自动发码，等发码响应
+    body = None
+    end = time.time() + 15
+    while time.time() < end:
+        try:
+            p = tab.listen.wait(timeout=1)
+        except Exception:
+            continue
+        if not p:
+            continue
+        u = str(p.url)
+        if any(k in u for k in ('sms', 'sendCode', 'authCode', 'code')):
+            try:
+                body = p.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                break
     try:
         tab.listen.stop()
     except Exception:
         pass
+    if body is not None:
+        logger.info(f'----CCF{mask_phone(phone)}----：{str(body)[:200]}')
     return body
-
 
 # ---------------------------------------------------------------- 112
 
@@ -955,33 +1199,135 @@ def yunda(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 120
 def fila(tab, browser, phone, dry_run=True):
-    """120 斐乐 FILA（原 j12）：原 `#user` + `#captcha-img` + `#submit_button` 图形码
-    → `/fila/passport/regCheck1`；现点注册弹**极验 4 代**滑块
-   （`geetest_slider_*` + `static.geetest.com/v4`），图形码节点已下线。极验 4 代轨迹加密，
-    按约定不硬攻。"""
-    tab.get('https://www.fila.com.cn/fila/passport/reg', timeout=35)
-    time.sleep(3)
-    tel = _find(tab, '#user', timeout=5)
-    ag = _find(tab, '#agree-check', timeout=5)
-    if ag:
-        _js(ag)
-    if dry_run:
-        logger.info('斐乐 dry-run 通过'); return None
+    """120 FILA 斐乐：https://www.fila.com.cn/m/fila/passport/login
+
+    流程：打开登录页（人形图标入口直接就是这个 /m/fila/passport/login）
+    -> 填 #username 手机号 -> 勾 #agree-check《个人信息保护政策》
+    -> 点「获取验证码」（a.verify-sendbtn）-> 弹 **极验 Geetest v4 滑块**
+       （.geetest_box / .geetest_bg / .geetest_slice / .geetest_slider_button）
+    -> 拖滑块把拼图块拖到缺口 -> 站点发码。
+
+    说明：Geetest v4 的轨迹是加密上传并按风险打分的（w 参数），
+    这里按拟人轨迹尽力一拖，并明确记录是否只到「客户端通过」这一步；
+    极验 Web 端风控判定非脚本可控时，会在日志里写清楚。
+    """
+    tab.get('https://www.fila.com.cn/m/fila/passport/login', timeout=35)
+    time.sleep(4)
+    tel = _find(tab, 'css=#username', timeout=8)
     if not tel:
         logger.info('斐乐失败：未找到手机号输入框'); return None
     _fill(tel, phone)
-    btn = _find(tab, '#submit_button', timeout=4)
+    # 协议
+    try:
+        tab.run_js("var c=document.getElementById('agree-check');"
+                   "if(c&&!c.checked) c.click();")
+    except Exception:
+        pass
+    time.sleep(0.5)
+    if dry_run:
+        logger.info('斐乐 dry-run 通过'); return None
+
     tab.listen.start()
-    if btn:
+    try:
+        clicked = False
+        btn = _find(tab, 'css=a.verify-sendbtn', 'css=.verify-sendbtn', timeout=3)
+        if btn:
+            try:
+                btn.click()
+                clicked = True
+            except Exception:
+                pass
+        if not clicked:
+            tab.run_js("""
+var hit=null;
+document.querySelectorAll('a,div,span,button').forEach(function(e){
+  var t=(e.innerText||'').trim(); if(t==='获取验证码') hit=e;});
+if(hit) hit.click();""")
+    except Exception:
+        pass
+    time.sleep(4)
+
+    # 极验滑块：等 .geetest_box 出现，再在盒子底部找拖动按钮
+    geo = None
+    for _ in range(24):
+        time.sleep(0.5)
         try:
-            btn.click()
+            g = tab.run_js("""
+(function(){
+  var box=document.querySelector('[class*=geetest_box]');
+  if(!box) return '';
+  var br=box.getBoundingClientRect();
+  if(br.width<100) return '';
+  var cands=[].slice.call(box.querySelectorAll('*')).filter(function(e){
+    var r=e.getBoundingClientRect();
+    return r.width>=30 && r.height>=18 && r.top > br.top + br.height - 90;
+  });
+  if(!cands.length) return '';
+  cands.sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+    return rb.width*rb.height - ra.width*ra.height;});
+  var e=cands[0], r=e.getBoundingClientRect();
+  return JSON.stringify({x:r.left+r.width/2, y:r.top+r.height/2, w:r.width, track:br.width});
+})()""")
         except Exception:
-            _js(btn)
-    body = _wait_pkt(tab, '斐乐', ['regCheck1', 'sms', 'send'], timeout=12)
+            g = None
+        if g:
+            geo = json.loads(g)
+            break
+    if not geo:
+        logger.info('斐乐：未出现极验滑块')
+    else:
+        try:
+            total = max(20.0, float(geo['track']) - float(geo['w']))
+            cx, cy = float(geo['x']), float(geo['y'])
+
+            def _mouse(kind, x, y, buttons=1):
+                tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
+                            button='left', buttons=int(buttons), clickCount=1)
+
+            _mouse('mouseMoved', cx, cy, 0)
+            time.sleep(0.15)
+            _mouse('mousePressed', cx, cy, 1)
+            time.sleep(random.uniform(0.1, 0.2))
+            n = random.randint(30, 40)
+            cur = 0.0
+            for i in range(1, n + 1):
+                p = i / float(n)
+                e = 1 - (1 - p) ** 2
+                target = total * min(1.02, e)
+                dx = target - cur
+                _mouse('mouseMoved', cx + cur + dx, cy + random.uniform(-0.6, 0.6), 1)
+                cur += dx
+                time.sleep(random.uniform(0.02, 0.05))
+            _mouse('mouseMoved', cx + total, cy, 1)
+            time.sleep(0.15)
+            _mouse('mouseReleased', cx + total, cy, 0)
+            logger.info(f'斐乐：已拖动极验滑块 {total:.0f}px')
+        except Exception as ex:
+            logger.info(f'斐乐滑块异常：{type(ex).__name__}: {ex}')
+        time.sleep(4)
+
+    body = None
+    end = time.time() + 14
+    while time.time() < end:
+        try:
+            p = tab.listen.wait(timeout=1)
+        except Exception:
+            continue
+        if not p:
+            continue
+        u = str(p.url)
+        if any(k in u for k in ('sendCode', 'sms', 'verifyCode', 'sendSms', 'captcha')):
+            try:
+                body = p.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                logger.info(f'----斐乐{mask_phone(phone)}----：{str(body)[:200]}')
+                break
     try:
         tab.listen.stop()
     except Exception:
         pass
     if body is None:
-        logger.info('斐乐失败：点注册弹极验 4 代滑块（geetest v4），按约定不硬攻')
+        logger.info('斐乐失败：极验 v4 未通过/未抓到发码响应（轨迹加密风控，脚本不可控）')
     return body
