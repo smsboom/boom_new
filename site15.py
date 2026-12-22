@@ -774,3 +774,6 @@ def feishu(tab, browser, phone, dry_run=True):
         return None
     logger.info(f'----飞书{mask_phone(phone)}----：{str(body)[:200]}')
     return body
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [businessai, minimax, ms, shangliao, zaomeng, feishu]
