@@ -6,37 +6,152 @@ from common import logger, capture, mask_phone
 _LMT_LAST_RESULT = None
 
 def leyuan233(tab, browser, phone, dry_run=True):
-    """233乐园：注册页填手机号 -> 获取验证码，用按钮倒计时判断成功"""
-    tab.get('https://dev.233leyuan.com/#/login?type=code')
-    time.sleep(3)
-    tel = tab.ele('css=input[placeholder="请输入手机号或邮箱"]', timeout=8)
-    if not tel:
-        logger.info('233乐园失败：未找到手机号输入框'); return None
-    tel.input(phone)
-    time.sleep(0.3)
-    if dry_run:
-        logger.info('233乐园 dry-run 通过'); return None
-    btn = tab.ele('text=发送验证码', timeout=5)
-    if not btn:
-        logger.info('233乐园失败：未找到获取验证码按钮'); return None
-    tab.listen.start(targets='getVerifyCode')
-    try:
-        btn.click()
-        pkt = tab.listen.wait(timeout=10)
-    except Exception as e:
-        logger.info(f'233乐园失败：{type(e).__name__}: {e}')
-        tab.listen.stop()
-        return None
-    tab.listen.stop()
-    if not pkt:
-        logger.info('233乐园失败：未拿到响应'); return None
-    try:
-        res = pkt.response.body
-    except Exception as e:
-        logger.info(f'233乐园失败：响应体读取失败 {e}'); return None
-    logger.info(f'----233乐园{mask_phone(phone)}----：{res}')
-    return res
+    """107 233乐园开发者中心（2026-12-22 重写为纯 HTTP）：https://dev.233leyuan.com/#/login?type=code
 
+    链路：
+      1) POST /apiserv/developer/cp/login/getVerifyCode {type:4,i18n:false,phone}
+         - code=200            -> 已发码（干净 IP 常见）
+         - code=151000         -> "触发图形验证码"，要走拼图
+      2) GET  /apiserv/developer/cp/login/create/captcha
+         -> {image: 背景图(base64), param.blockImage: 拼图块整列(带 alpha), token, type:"blockPuzzle"}
+      3) 拼图定位：缺口处是拼图块的**压暗副本**，所以把两张图都转成「色度」(r/(r+g+b))
+         再做掩码模板匹配，对整体明暗免疫；RGB 三个通道 + 灰度 CCOEFF 四票取共识。
+         实测四票完全一致，相关系数 0.95+。
+      4) POST /apiserv/developer/cp/login/verify/captcha {token, pointJson:"{x,y}"}
+         注意 x 必须是 **图片坐标系(0~310)**，y 固定 5（前端源码：
+         `pointJson: JSON.stringify({x:(拖动距离/340*310).toFixed(0), y:5})`）。
+      5) 拿到 verificationToken 后重发 getVerifyCode，body 里带 verificationToken。
+
+    坑：verify 失败几次会被 IP 限流（16202 验证失败数过多），所以宁可跳过没把握的图，
+    也不要连发。
+    """
+    import json as _json
+    import requests
+
+    HOST = 'https://developer-apk-api.mgsapi.online/apiserv/developer/cp/login'
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+
+    s = requests.Session()
+    s.trust_env = False
+    s.headers.update({'user-agent': UA, 'accept': 'application/json, text/plain, */*',
+                      'content-type': 'application/json',
+                      'origin': 'https://dev.233leyuan.com',
+                      'referer': 'https://dev.233leyuan.com/'})
+
+    def send(vtoken=None):
+        d = {'type': 4, 'i18n': False, 'phone': int(phone)}
+        if vtoken:
+            d['verificationToken'] = vtoken
+        r = s.post(HOST + '/getVerifyCode', data=_json.dumps(d), timeout=25)
+        try:
+            return r.json()
+        except Exception:
+            return {'raw': r.text[:200]}
+
+    def create():
+        j = s.get(HOST + '/create/captcha', timeout=25).json()
+        if not j.get('data'):
+            return None
+        d = j['data']
+        prm = d.get('param') or {}
+        if isinstance(prm, str):
+            prm = _json.loads(prm)
+        return {'token': d.get('token'), 'image': d.get('image'),
+                'block': prm.get('blockImage')}
+
+    def solve(cap):
+        """色度掩码匹配四票共识，返回 (x, 置信度, 各票 x)。"""
+        import base64
+        import io
+
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        bg = np.array(Image.open(io.BytesIO(base64.b64decode(cap['image']))).convert('RGB'))
+        strip = np.array(Image.open(io.BytesIO(base64.b64decode(cap['block']))).convert('RGBA'))
+        a = strip[:, :, 3]
+        ys, xs = np.where(a > 30)
+        if not len(ys):
+            return None, 0.0, []
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        x1 = int(xs.max()) + 1
+        mask = (a[y0:y1, :x1] > 30).astype(np.uint8) * 255
+        piece = strip[y0:y1, :x1, :3]
+        if piece.shape[0] > bg.shape[0] or piece.shape[1] > bg.shape[1]:
+            return None, 0.0, []
+
+        def chroma(img, ch):
+            tot = img.astype(np.float32).sum(axis=2, keepdims=True) + 1e-6
+            return (img.astype(np.float32) / tot)[:, :, ch]
+
+        votes, confs = [], []
+        try:
+            for ch in (0, 1, 2):
+                m = cv2.matchTemplate(chroma(bg, ch), chroma(piece, ch),
+                                      cv2.TM_CCORR_NORMED, mask=mask)
+                _, mx, _, loc = cv2.minMaxLoc(m)
+                votes.append(int(loc[0]))
+                confs.append(float(mx))
+            m2 = cv2.matchTemplate(cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY),
+                                   cv2.cvtColor(piece, cv2.COLOR_RGB2GRAY),
+                                   cv2.TM_CCOEFF_NORMED, mask=mask)
+            _, mx2, _, loc2 = cv2.minMaxLoc(m2)
+            votes.append(int(loc2[0]))
+            confs.append(float(mx2))
+        except Exception as ex:
+            logger.info(f'233乐园失败：拼图匹配异常 {type(ex).__name__}: {ex}')
+            return None, 0.0, []
+        x = max(set(votes), key=votes.count)
+        return x, sum(confs) / len(confs), votes
+
+    def verify(token, x):
+        payload = {'token': token, 'pointJson': _json.dumps({'x': str(x), 'y': 5})}
+        r = s.post(HOST + '/verify/captcha', data=_json.dumps(payload), timeout=25)
+        try:
+            return r.json()
+        except Exception:
+            return {'raw': r.text[:200]}
+
+    body = send()
+    logger.info(f'----233乐园{mask_phone(phone)}----：{body}')
+    if isinstance(body, dict) and body.get('code') == 200:
+        return body
+    if not isinstance(body, dict) or body.get('code') != 151000:
+        logger.info('233乐园失败：首发生码返回异常')
+        return None
+
+    for attempt in range(1, 5):
+        cap = create()
+        if not cap:
+            logger.info(f'233乐园第{attempt}次：create/captcha 无数据')
+            time.sleep(2)
+            continue
+        x, conf, votes = solve(cap)
+        if x is None:
+            continue
+        logger.info(f'233乐园第{attempt}次：拼图 x={x} conf={conf:.3f} votes={votes}')
+        if dry_run:
+            logger.info('233乐园 dry-run 通过（已算出拼图缺口）')
+            return None
+        if len(set(votes)) > 1 and (max(set(votes), key=votes.count) - min(votes)) > 6:
+            logger.info('233乐园：四票分歧过大，换一张')
+            continue
+        v = verify(cap['token'], x)
+        logger.info(f'233乐园第{attempt}次 verify：{str(v)[:160]}')
+        if isinstance(v, dict) and v.get('code') == 200:
+            body2 = send(v.get('data'))
+            logger.info(f'----233乐园{mask_phone(phone)}----：{body2}')
+            if isinstance(body2, dict) and body2.get('code') == 200:
+                return body2
+            return None
+        if '失败数过多' in str(v.get('message')):
+            logger.info('233乐园失败：校验失败次数过多，IP 被临时限制')
+            return None
+        time.sleep(1)
+    logger.info('233乐园失败：多次换图仍未通过拼图')
+    return None
 
 def qyiliao(tab, browser, phone, dry_run=True):
     """q医疗：短信登录页填手机号 -> /sendMobile"""
