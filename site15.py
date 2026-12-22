@@ -456,6 +456,39 @@ def shangliao(tab, browser, phone, dry_run=True):
     if body is None:
         logger.info('商量失败：未抓到发码响应'); return None
     logger.info(f'----商量{mask_phone(phone)}----：{str(body)[:200]}')
+    # 响应体是加密的 __data__（同一错误还会返回相同密文），改看页面 toast/倒计时：
+    #   过于频繁/失败/错误 -> 失败；进入「N秒后重发」或提示已发送 -> 成功
+    time.sleep(1.2)
+    msg, cd = '', ''
+    try:
+        msg = str(tab.run_js("""
+(function(){
+  var els=document.querySelectorAll('.ant-message-notice-content,[class*=message]');
+  var out=[];
+  for (var i=0;i<els.length;i++){var t=(els[i].innerText||'').trim(); if(t) out.push(t);}
+  return out.join('|');})()""") or '')
+    except Exception:
+        msg = ''
+    try:
+        cd = str(tab.run_js("""
+(function(){
+  var all=document.querySelectorAll('button,span'), out=[];
+  for (var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if(r.width>0 && t && t.length<14 && /秒|重发|重新发送/.test(t)) out.push(t);}
+  return out.join('|');})()""") or '')
+    except Exception:
+        cd = ''
+    if msg:
+        logger.info(f'商量提示：{msg[:80]}')
+    if cd:
+        logger.info(f'商量：按钮已进入倒计时（{cd}）')
+    if any(k in msg for k in ('频繁', '失败', '错误', '异常')):
+        logger.info('商量失败：站点提示发送受限/失败'); return None
+    if cd or '发送成功' in msg or '已发送' in msg:
+        return body
+    logger.info('商量：响应加密且无明确 toast/倒计时，按已受理处理')
+    return body
     # 站点响应是加密的 __data__，用按钮倒计时做二次确认
     try:
         cd = tab.run_js("""
