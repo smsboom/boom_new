@@ -123,7 +123,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 21 | leyuan233 | 233乐园 | ✅ 纯 HTTP：`getVerifyCode` 遇 151000 → `create/captcha` 拼图（色度掩码匹配四票共识）→ `verify/captcha` 拿 `verificationToken` → 带 token 重发 | 28.6%（2/7） |
+| 21 | leyuan233 | 233乐园 | ✅ 纯 HTTP：`getVerifyCode` 遇 151000 → `create/captcha` 拼图（色度掩码匹配四票共识）→ `verify/captcha` 拿 `verificationToken` → 带 token 重发 | 37.5%（3/8） |
 | 22 | qyiliao | q医疗 | ✅ | 100.0%（5/5） |
 | 23 | lmt | 指南者 | ✅ | 25.0%（2/8） |
 | 24 | sd | 闪德 | ✅ | 100.0%（5/5） |
