@@ -628,7 +628,7 @@ return (function(){
         return None
 
     def _open_modal():
-        for _ in range(14):
+        for _ in range(20):
             time.sleep(0.4)
             src = _cap_src()
             if src:
@@ -636,6 +636,10 @@ return (function(){
         return ''
 
     tab.get('https://www.ncpssd.org/register', timeout=35)
+    try:
+        tab.set.window.size(1280, 900)
+    except Exception:
+        pass
     time.sleep(5)
     tel = _find(tab, 'css=#txtUserphone', timeout=8)
     if not tel:
@@ -648,28 +652,32 @@ return (function(){
     if dry_run:
         logger.info('ncpssd dry-run 通过'); return None
 
-    # 主用 JS 点击（headless 下 CDP 合成鼠标偶发不生效），失败再用真实鼠标兜底
-    def _click_send():
-        try:
-            tab.run_js("window.scrollTo(0,0);")
-            time.sleep(0.3)
-            tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
-            return True
-        except Exception:
-            return False
+    # headless 下 element.click() 往往不触发站点绑定的弹窗逻辑：以真实鼠标为主，
+    # 再用「JS 合成 mousedown/mouseup/click」中继，最后才退回 .click()。
+    def _btn_center():
+        return tab.run_js("""
+return (function(){
+  var e=document.getElementById('gainCodeBtn');
+  if(!e) return '';
+  e.scrollIntoView({block:'center'});
+  var r=e.getBoundingClientRect();
+  return r.x+','+r.y+','+r.width+','+r.height;})()""") or ''
 
     def _mouse_send():
         try:
-            r = btn.rect
-            bx, by = r.location
-            bw, bh = r.size
-            cx, cy = bx + bw / 2.0, by + bh / 2.0
+            time.sleep(0.35)
+            box = _btn_center()
+            vals = [float(v) for v in str(box).split(',')]
+            if len(vals) != 4 or vals[2] <= 0:
+                return False
+            x, y, w, h = vals
+            cx, cy = x + w / 2.0, y + h / 2.0
             tab.run_cdp('Input.dispatchMouseEvent', type='mouseMoved', x=float(cx), y=float(cy),
                         button='none', buttons=0)
-            time.sleep(0.15)
+            time.sleep(0.2)
             tab.run_cdp('Input.dispatchMouseEvent', type='mousePressed', x=float(cx), y=float(cy),
                         button='left', buttons=1, clickCount=1)
-            time.sleep(0.1)
+            time.sleep(0.12)
             tab.run_cdp('Input.dispatchMouseEvent', type='mouseReleased', x=float(cx), y=float(cy),
                         button='left', buttons=0, clickCount=1)
             return True
@@ -680,25 +688,38 @@ return (function(){
             except Exception:
                 return False
 
-    _click_send()
+    def _js_event_send():
+        try:
+            tab.run_js("""
+return (function(){
+  var e=document.getElementById('gainCodeBtn');
+  if(!e) return false;
+  var r=e.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+  ['mousedown','mouseup','click'].forEach(function(t){
+    e.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,button:0}));
+  });
+  return true;})()""")
+            return True
+        except Exception:
+            return False
+
+    def _js_send():
+        try:
+            tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
+            return True
+        except Exception:
+            return False
 
     tab.listen.start()
     try:
         for attempt in range(1, 8):
-            if attempt == 1:
-                src = _open_modal()
-            elif attempt == 2:
-                _mouse_send()
-                src = _open_modal()
-            else:
-                _click_send()
+            _mouse_send()
+            src = _open_modal()
+            if not src:
+                _js_event_send()
                 src = _open_modal()
             if not src:
-                # 真实鼠标那次可能被遮挡，兜底 JS 点一次
-                try:
-                    tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
-                except Exception:
-                    pass
+                _js_send()
                 src = _open_modal()
             if not src:
                 logger.info(f'ncpssd第{attempt}次：没出现算术验证码弹窗')
