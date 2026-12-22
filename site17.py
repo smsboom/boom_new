@@ -426,6 +426,21 @@ def mubu(tab, browser, phone, dry_run=True):
         logger.info('幕布失败：未找到手机号输入框'); return None
     tel.input(phone)
     time.sleep(0.6)
+    try:
+        tab.run_js("""
+return (function(){
+  var e=document.getElementById('txtUserphone');
+  if(!e) return 'no-el';
+  if(e.value !== '%s'){
+    var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');
+    if(d && d.set){ d.set.call(e,'%s'); } else { e.value='%s'; }
+    ['input','keyup','change','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+  }
+  return e.value;})()""" % (phone, phone, phone))
+        logger.info('ncpssd 手机号输入框=%r' % tab.run_js(
+            "return (document.getElementById('txtUserphone')||{}).value"))
+    except Exception as e:
+        logger.info('ncpssd 填号校验异常: %s' % e)
     if dry_run:
         logger.info('幕布 dry-run 通过'); return None
 
@@ -474,6 +489,21 @@ def sole(tab, browser, phone, dry_run=True):
         logger.info('搜了网失败：未找到手机号输入框'); return None
     tel.input(phone)
     time.sleep(0.6)
+    try:
+        tab.run_js("""
+return (function(){
+  var e=document.getElementById('txtUserphone');
+  if(!e) return 'no-el';
+  if(e.value !== '%s'){
+    var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');
+    if(d && d.set){ d.set.call(e,'%s'); } else { e.value='%s'; }
+    ['input','keyup','change','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+  }
+  return e.value;})()""" % (phone, phone, phone))
+        logger.info('ncpssd 手机号输入框=%r' % tab.run_js(
+            "return (document.getElementById('txtUserphone')||{}).value"))
+    except Exception as e:
+        logger.info('ncpssd 填号校验异常: %s' % e)
     if dry_run:
         logger.info('搜了网 dry-run 通过'); return None
 
@@ -663,6 +693,21 @@ return (function(){
         logger.info('ncpssd失败：未找到手机号输入框'); return None
     tel.input(phone)
     time.sleep(0.6)
+    try:
+        tab.run_js("""
+return (function(){
+  var e=document.getElementById('txtUserphone');
+  if(!e) return 'no-el';
+  if(e.value !== '%s'){
+    var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');
+    if(d && d.set){ d.set.call(e,'%s'); } else { e.value='%s'; }
+    ['input','keyup','change','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+  }
+  return e.value;})()""" % (phone, phone, phone))
+        logger.info('ncpssd 手机号输入框=%r' % tab.run_js(
+            "return (document.getElementById('txtUserphone')||{}).value"))
+    except Exception as e:
+        logger.info('ncpssd 填号校验异常: %s' % e)
     btn = _find(tab, 'css=#gainCodeBtn', timeout=5)
     if not btn:
         logger.info('ncpssd失败：未找到「获取验证码」'); return None
@@ -698,11 +743,13 @@ return (function(){
             tab.run_cdp('Input.dispatchMouseEvent', type='mouseReleased', x=float(cx), y=float(cy),
                         button='left', buttons=0, clickCount=1)
             return True
-        except Exception:
+        except Exception as ex:
+            logger.info('ncpssd 鼠标点击异常: %s' % ex)
             try:
                 _click(tab, btn)
                 return True
-            except Exception:
+            except Exception as ex2:
+                logger.info('ncpssd _click 也失败: %s' % ex2)
                 return False
 
     def _js_event_send():
@@ -771,6 +818,12 @@ return (function(){
                 s3 = str(body)
                 if "'result': True" in s3 or '"result": true' in s3:
                     return body
+                if '今日验证码发送已达上限' in s3:
+                    logger.info('ncpssd：该号今日发送已达上限（链路是通的，明日再发）')
+                    return None
+                if '验证码5分钟内有效' in s3:
+                    logger.info('ncpssd：5 分钟内已发过（冷却中）')
+                    return None
                 if '503' in s3 or '安全认证失败' in s3:
                     continue
                 return None
