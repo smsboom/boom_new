@@ -188,14 +188,14 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 |---|---|---|---|---|
 | 61 | yiihuu | 翼狐(翼虎) | ✅ iframe 手机号→阿里云滑动条→`POST passport.../js-api.php` | 71.4%（5/7） |
 | 62 | kaola | 考拉 | ❌ 站点 DNS 不通 | 0.0%（0/6） |
-| 63 | heimaohui | 黑猫会 | ✅ `POST /api/userv2/sendCaptcha` → code:0 发送成功 | 100.0%（6/6） |
-| 64 | c3yun | 3C云 | ❌ 干扰线图形验证码，ddddocr 识别不准 | 0.0%（0/7） |
+| 63 | heimaohui | 黑猫会 | ✅ `POST /api/userv2/sendCaptcha` → code:0 发送成功 | 85.7%（6/7） |
+| 64 | c3yun | 3C云 | ❌ 干扰线图形验证码，ddddocr 识别不准 | 0.0%（0/8） |
 | 65 | jcloud | 交大云 | ✅ `POST /api/contrib/captcha/` → 脱敏手机号 | 100.0%（6/6） |
 | 66 | bemfa | 巴法云 | ✅ 注册即发码 `POST /v3/regisPhone` → code:0 | 100.0%（6/6） |
-| 67 | youyan3d | 有言 | ✅ 其他登录方式→勾协议→`POST /user/mobile/send_sms_code/` | 75.0%（6/8） |
-| 68 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 66.7%（4/6） |
+| 67 | youyan3d | 有言 | ✅ 其他登录方式→勾协议→`POST /user/mobile/send_sms_code/` | 77.8%（7/9） |
+| 68 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 71.4%（5/7） |
 | 69 | zuiyouliao | 最有料 | ✅ `POST /sendCode` → 操作成功 | 100.0%（6/6） |
-| 70 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 66.7%（4/6） |
+| 70 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 71.4%（5/7） |
 
 ### `site08.py`（71-80）
 
