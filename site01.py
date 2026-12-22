@@ -175,8 +175,6 @@ def baidu(tab, browser, phone, dry_run=True, timeout=8):
     return None
 
 
-
-
 def fenghuang(tab, browser, phone, dry_run=True):
     tab.get('https://user.ifeng.com/register/')
     pe = 'css=#root > div > div.index_main_x8Om1.clearfix.w1000 > div.index_formContent_IsGlh > div.index_box_tjcy1 > div.index_formList_miyat > div > div.index_innerWrapper_bc67f > div.index_userName_tlg6E.clearfix > label > div > div > input[type=text]'
@@ -409,9 +407,6 @@ def tyyp(tab, browser, phone, dry_run=True):
     res = tab.listen.wait(timeout=10).response.body
     logger.info(f'----天翼云盘----：{res}'); return res
 
-def xhs(tab, browser, phone, dry_run=True):
-    res = None  # 代码错误，未实现
-    logger.info(f'----小红书----：{res}'); return res
     # phone = str(phone)
     # # 无头模式下 UA 带 HeadlessChrome，小红书会判定风险并跳到“安全限制”页，这里改成普通 Chrome
     # ua = tab.run_js('return navigator.userAgent')
