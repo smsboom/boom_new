@@ -218,10 +218,6 @@ def latexlive(tab, browser, phone, dry_run=True):
     return body
 
 
-def baoyueai(tab, browser, phone, dry_run=True):
-    """43 包月AI：站点已无法连接（ERR_CONNECTION_CLOSED），保留结构。"""
-    logger.info('包月AI失败：站点无法连接(ERR_CONNECTION_CLOSED)，跳过')
-    return None
 
 
 def cotticoffee(tab, browser, phone, dry_run=True):
@@ -378,15 +374,6 @@ def flowus(tab, browser, phone, dry_run=True):
     return None
 
 
-def pic49(tab, browser, phone, dry_run=True):
-    """47 演图网：站点改版为七彩学科网，原登录入口(#ieblock/#log-link-window)消失，保留结构。"""
-    tab.get('https://49pic.com/?ref=pidoutv.com', timeout=20)
-    time.sleep(3)
-    if not tab.ele('css=#ieblock', timeout=3):
-        logger.info('演图网失败：站点已改版为七彩学科网，登录入口消失，跳过')
-        return None
-    logger.info('演图网失败：未找到发码入口')
-    return None
 
 
 def ibiling(tab, browser, phone, dry_run=True):
@@ -430,15 +417,6 @@ def ibiling(tab, browser, phone, dry_run=True):
     return body
 
 
-def doudou(tab, browser, phone, dry_run=True):
-    """49 逗逗游戏：站点已迁移到 hakko.ai 账号体系，登录只支持邮箱验证码 + Google，
-    旧的 /send_phone_verification_code 手机号短信接口已下线。
-    2026-12-08 本地复测：旧接口返回 412/404；新登录页邮箱框填手机号被前端直接拦截
-    ("請輸入有效的電子郵件地址")，不产生任何发码请求。手机号短信链路不存在，
-    无法再发码，保留结构并提前 return。"""
-    logger.info('逗逗游戏失败：doudou.fun 已迁移到 hakko.ai，登录仅支持邮箱验证码，'
-                '手机号短信入口与 /send_phone_verification_code 接口均已下线，跳过')
-    return None
 
 
 def wenxiaobai(tab, browser, phone, dry_run=True):
