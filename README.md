@@ -172,7 +172,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 51 | jiuma | 九马AI | ✅ `POST /front/user/sendLoginSmsCode` → code:200 | 71.4%（5/7） |
-| 52 | dcbbs | 佰策地产文库 | ✅ `POST /Reg.aspx/GetUserSMSCode` → OK | 100.0%（5/5） |
+| 52 | dcbbs | 佰策地产文库 | ✅ `POST /Reg.aspx/GetUserSMSCode` → OK | 83.3%（5/6） |
 | 53 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 62.5%（5/8） |
 | 54 | eventwang | 活动汪 | ✅ 右上角登录→手机短信登录→阿里云滑块→`POST /User/getRegistMobileVerify` | 75.0%（6/8） |
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/5） |
