@@ -90,27 +90,45 @@ return (function(){
         return ''
 
 
-def _grab_captcha(tab, wait_src=None, timeout=4.0):
-    """等图片换成新的一张（src 变化且加载完成）后，用 canvas 转成 PNG bytes。
-    wait_src 传上一张的 src，用来确认已经换图，避免重复识别同一张旧图。"""
+def _grab_captcha(tab, wait_src=None, timeout=5.0):
+    """取图形码原始字节：优先 fetch(img.src) 拿服务器原图（避开 canvas/DPR 失真），
+    失败再退回 canvas。返回前校验图片非空白。"""
+    import base64 as _b64
+
     end = time.time() + timeout
+    src = ''
     while time.time() < end:
         src = _cap_src(tab)
         if src and (wait_src is None or src != wait_src):
-            ready = False
+            time.sleep(0.35)   # 给服务器出图留一点时间
+            break
+        time.sleep(0.25)
+
+    raw = b''
+    if src:
+        for _ in range(8):
             try:
-                ready = tab.run_js("""
+                data = tab.run_js("""
 return (function(){
   var img=document.querySelector('.modal.seccode .seccode_img img');
-  return !!(img && img.complete && (img.naturalWidth||img.width)>20);
+  if(!img || !img.src) return '';
+  var done=false, out='';
+  fetch(img.src, {credentials:'include'}).then(function(r){return r.blob();})
+    .then(function(b){var fr=new FileReader();fr.onload=function(){window.__ccfimg=fr.result;};fr.readAsDataURL(b);})
+    .catch(function(){window.__ccfimg='ERR';});
+  return 'started';
 })()""")
+                time.sleep(0.5)
+                d = tab.run_js("return window.__ccfimg || '';")
+                if isinstance(d, str) and d.startswith('data:image'):
+                    raw = _b64.b64decode(d.split(',', 1)[1])
+                    break
             except Exception:
-                ready = False
-            if ready:
                 break
-        time.sleep(0.25)
-    try:
-        data = tab.run_js("""
+    if not raw:
+        # 回退 canvas
+        try:
+            d = tab.run_js("""
 return (function(){
   var img=document.querySelector('.modal.seccode .seccode_img img');
   if(!img || !img.src) return '';
@@ -120,15 +138,30 @@ return (function(){
   var ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
   try { return c.toDataURL('image/png'); } catch(e){ return ''; }
 })()""")
-    except Exception:
+            if isinstance(d, str) and d.startswith('data:image'):
+                raw = _b64.b64decode(d.split(',', 1)[1])
+        except Exception:
+            pass
+
+    if not raw or not _looks_like_captcha(raw):
         return b''
-    if not (isinstance(data, str) and data.startswith('data:image')):
-        return b''
+    return raw
+
+
+def _looks_like_captcha(raw):
+    """粗筛：尺寸合理且不是纯色/空白（无头环境偶发截到空图）。"""
     try:
-        import base64
-        return base64.b64decode(data.split(',', 1)[1])
+        from PIL import Image
+        import numpy as np
+        im = Image.open(io.BytesIO(raw)).convert('L')
+        if im.width < 40 or im.height < 15:
+            return False
+        arr = np.array(im, dtype='float32')
+        if float(arr.std()) < 8.0:
+            return False
+        return True
     except Exception:
-        return b''
+        return True
 
 
 def _refresh_captcha(tab):
