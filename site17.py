@@ -186,30 +186,53 @@ def _drain(tab, quiet=0.15):
 
 
 def _ocr_best(raw):
-    """ddddocr 多尺度识别，优先取 6 位的（集思录图形码是 6 位）。"""
-    out = []
-    try:
-        out.append(_ocr_img(raw))
-    except Exception:
-        pass
-    try:
-        import io as _io
-        from PIL import Image
-        im = Image.open(_io.BytesIO(raw)).convert('RGB')
-        im2 = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
-        buf = _io.BytesIO()
-        im2.save(buf, format='PNG')
-        out.append(_ocr_img(buf.getvalue()))
-    except Exception:
-        pass
-    out = [c for c in out if c]
-    for c in out:
-        if len(c) == 6:
-            return c
-    return out[-1] if out else ''
+    """多预处理识别：原图 / 灰度增强 2x、3x / 二值化 2x，
+    有 2 个以上变体给出同一个 6 位结果就直接采用（一致性投票），否则用原图结果。"""
+    import io as _io
+
+    texts = []
+    for variant in _variants(raw):
+        try:
+            t = (_ocr_img(variant) or '').strip()
+        except Exception:
+            t = ''
+        if t:
+            texts.append(t)
+    if not texts:
+        return ''
+    six = [t for t in texts if len(t) == 6]
+    pool = six or texts
+    counts = {}
+    for t in pool:
+        counts[t] = counts.get(t, 0) + 1
+    best = max(counts.items(), key=lambda kv: kv[1])
+    if best[1] >= 2:
+        return best[0]
+    return texts[0]
 
 
-def _pass_captcha(tab, tries=12):
+def _variants(raw):
+    """返回若干预处理后的图片字节。"""
+    out = [raw]
+    try:
+        from PIL import Image, ImageOps
+        im = Image.open(io.BytesIO(raw)).convert('L') if False else Image.open(__import__('io').BytesIO(raw)).convert('L')
+        im = ImageOps.autocontrast(im)
+        for k in (2, 3):
+            up = im.resize((im.width * k, im.height * k), Image.LANCZOS).convert('RGB')
+            buf = __import__('io').BytesIO()
+            up.save(buf, format='PNG')
+            out.append(buf.getvalue())
+        bw = im.point(lambda v: 255 if v > 128 else 0).convert('RGB')
+        buf = __import__('io').BytesIO()
+        bw.resize((bw.width * 2, bw.height * 2), Image.LANCZOS).save(buf, format='PNG')
+        out.append(buf.getvalue())
+    except Exception:
+        pass
+    return out
+
+
+def _pass_captcha(tab, tries=16):
     """刷图形码直到 check_code_verify 返回 200；每次都确认换成了新图。"""
     prev_src = None
     for attempt in range(1, tries + 1):
