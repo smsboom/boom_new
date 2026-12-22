@@ -1,0 +1,245 @@
+# -*- coding: utf-8 -*-
+"""站点函数 152（jisilu / 集思录）。
+
+2026-12-22 实测（本地无头 Chrome，号码 19908552233）：
+
+流程：
+  1. 打开 https://www.jisilu.cn/account/login/ —— 默认是「帐号密码登录」，
+     手机号短信入口在「立即免费注册」里（弹 .tabs-register 注册框）。
+  2. 点「立即免费注册」-> 注册框里填 `input[name=mobile]`（手机号）。
+  3. 点「获取验证码」(`<a onclick="sms_get()">`) -> 弹 `.modal.seccode` 图形码框：
+     `<img src="/account/captcha/<rand>">`，6 位字母数字，点图可换一张。
+  4. 输入图形码后前端 `POST /webapi/account/check_code_verify/`（参数 code_verify）：
+       成功 -> {'code': 200, 'msg': ''}
+       失败 -> {'code': 411, 'msg': '请填写正确的验证码'}
+     只有 200 才会回调发送短信：
+       `POST /webapi/account/get_sms_verify_code/`
+       参数 {code_verify, mobile: encrypt(mobile)}（mobile 是站点 jslencode 加密后的串）
+       成功 -> {'code': 200, ...}
+       频控 -> {'code': 419, 'msg': '短信发送间隔过短'}（60s 冷却，等一会再发就行）
+
+评分：B（简单图形码，ddddocr 可过；发码接口明文 JSON）。
+"""
+import time
+
+from common import logger, mask_phone
+from site10 import _ocr_img
+
+LOGIN_URL = 'https://www.jisilu.cn/account/login/'
+
+
+def _find(tab, *selectors, timeout=5):
+    for sel in selectors:
+        try:
+            e = tab.ele(sel, timeout=timeout)
+            if e:
+                return e
+        except Exception:
+            continue
+    return None
+
+
+def _click(tab, ele):
+    try:
+        ele.click()
+    except Exception:
+        try:
+            ele.click(by_js=True)
+        except Exception:
+            pass
+
+
+def _visible_mobile(tab):
+    """注册框里可能有多个同名 input，取可见的那个。"""
+    try:
+        for el in tab.eles('css=input[name=mobile]'):
+            try:
+                if el.rect.size[0] > 0:
+                    return el
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def _click_by_text(tab, text):
+    try:
+        return tab.run_js("""
+return (function(){
+  var kw=%s, all=document.querySelectorAll('a,button,span,div'), hit=null;
+  for (var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if (r.width>0 && r.height>0 && t===kw) hit=e;
+  }
+  if(!hit) return false;
+  hit.click(); return true;
+})()""" % repr(text).replace("'", '"'))
+    except Exception:
+        return False
+
+
+def _grab_captcha(tab):
+    """把 seccode 里的图形码用 canvas 转成 PNG bytes。"""
+    try:
+        data = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.modal.seccode .seccode_img img');
+  if(!img || !img.src) return '';
+  var c=document.createElement('canvas');
+  c.width=img.naturalWidth||img.width; c.height=img.naturalHeight||img.height;
+  if(!c.width || !c.height) return '';
+  var ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+  try { return c.toDataURL('image/png'); } catch(e){ return ''; }
+})()""")
+    except Exception:
+        return b''
+    import base64
+    if not (isinstance(data, str) and data.startswith('data:image')):
+        return b''
+    try:
+        return base64.b64decode(data.split(',', 1)[1])
+    except Exception:
+        return b''
+
+
+def _refresh_captcha(tab):
+    try:
+        tab.run_js("var img=document.querySelector('.modal.seccode .seccode_img img');"
+                   "if(img) img.click();")
+    except Exception:
+        pass
+
+
+def _type_code(tab, code):
+    el = _find(tab, 'css=.modal.seccode input[name=code_verify]', timeout=3)
+    if not el:
+        return False
+    try:
+        el.clear()
+    except Exception:
+        pass
+    try:
+        el.input(code)
+        return True
+    except Exception:
+        return False
+
+
+def _wait_pkt(tab, needles, timeout=8):
+    """在 listen 队列里找命中任一关键字的包，返回 (url, body)。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            p = tab.listen.wait(timeout=0.5)
+        except Exception:
+            continue
+        if not p:
+            continue
+        u = str(p.url)
+        if any(n in u for n in needles):
+            try:
+                body = p.response.body
+            except Exception:
+                body = None
+            return u, body
+    return None, None
+
+
+def _pass_captcha(tab, tries=8):
+    """刷图形码直到 check_code_verify 返回 200。"""
+    for attempt in range(1, tries + 1):
+        raw = _grab_captcha(tab)
+        if not raw:
+            logger.info('集思录：没取到图形码')
+            return False
+        code = _ocr_img(raw)
+        if not code:
+            _refresh_captcha(tab)
+            time.sleep(1)
+            continue
+        if len(code) < 4:
+            _refresh_captcha(tab)
+            time.sleep(1)
+            continue
+        logger.info(f'集思录图形码第{attempt}次 OCR：{code!r}')
+        if not _type_code(tab, code):
+            return False
+        url, body = _wait_pkt(tab, ['check_code_verify'], timeout=6)
+        if url is None:
+            logger.info('集思录：图形码校验没响应')
+            _refresh_captcha(tab)
+            time.sleep(1)
+            continue
+        s = str(body)
+        if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
+            logger.info('集思录：图形码已通过')
+            return True
+        logger.info(f'集思录：图形码错误 {s[:80]}')
+        _refresh_captcha(tab)
+        time.sleep(1.2)
+    return False
+
+
+def _send_sms(tab):
+    """点获取验证码 -> 过图形码 -> 抓发码响应。返回 (body, reason)。"""
+    _click_by_text(tab, '获取验证码')
+    time.sleep(2)
+    if not tab.ele('css=.modal.seccode', timeout=5):
+        return None, '图形码弹层没出现'
+    if not _pass_captcha(tab):
+        return None, '图形码未通过'
+    # 图形码通过后前端会自动发
+    url, body = _wait_pkt(tab, ['get_sms_verify_code'], timeout=10)
+    if url is None:
+        return None, '没抓到发码响应'
+    return body, ''
+
+
+def jisilu(tab, browser, phone, dry_run=True):
+    """152 集思录：登录页 ->「立即免费注册」-> 手机号 -> 获取验证码 -> 图形码 -> 发码。"""
+    tab.get(LOGIN_URL, timeout=35)
+    time.sleep(3)
+    if not _click_by_text(tab, '立即免费注册'):
+        # 兜底：有些入口是 <a href="javascript:unregistered_to_register();">
+        try:
+            tab.run_js("if(typeof unregistered_to_register==='function') unregistered_to_register();")
+        except Exception:
+            pass
+    time.sleep(2)
+
+    tel = _visible_mobile(tab)
+    if not tel:
+        logger.info('集思录失败：注册框里没找到手机号输入框'); return None
+    tel.input(phone)
+    time.sleep(0.5)
+
+    if dry_run:
+        logger.info('集思录 dry-run 通过'); return None
+
+    tab.listen.start()
+    try:
+        body, reason = _send_sms(tab)
+        if body is None:
+            logger.info(f'集思录失败：{reason}')
+            return None
+        s = str(body)
+        logger.info(f'----集思录{mask_phone(phone)}----：{s[:200]}')
+        # 419 = 60s 冷却：等一轮再发一次
+        if "'code': 419" in s or '"code":419' in s.replace(' ', '') or '间隔过短' in s:
+            logger.info('集思录：触发 60s 冷却，等 65s 重试一次')
+            time.sleep(65)
+            body, reason = _send_sms(tab)
+            if body is None:
+                logger.info(f'集思录失败：{reason}')
+                return None
+            s = str(body)
+            logger.info(f'----集思录{mask_phone(phone)}----：{s[:200]}')
+        if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
+            return body
+        return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
