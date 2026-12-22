@@ -279,10 +279,10 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 121 | wutong58 | 58同城 | ❌ 点发送返回 code:2630 风控挑战（challengeToken），强风控不硬攻 | 44.4%（4/9） |
-| 122 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/6） |
-| 123 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/6） |
-| 124 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/8） |
-| 125 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 0.0%（0/6） |
+| 122 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/7） |
+| 123 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/7） |
+| 124 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/9） |
+| 125 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 0.0%（0/7） |
 | 126 | jiuwo | 酒窝 | ❌ 原 #resend 下线，仅剩图形码+注册提交，无独立发码接口 | 0.0%（0/6） |
 | 127 | ahm | 安徽博物院 | ❌ 站点挂 NWAF WAF，405 Method Not Allowed 拦截页 | 0.0%（0/6） |
 | 128 | xcar | 爱卡 | ❌ 云端未抓到 check.php 发码响应（本地号被占用） | 0.0%（0/8） |
