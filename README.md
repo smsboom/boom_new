@@ -95,65 +95,65 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 1 | aliyun | 阿里云 | ✅ | 75.0%（12/16） |
-| 2 | baidu | 百度 | ❌ 失败 | 33.3%（7/21） |
-| 3 | fenghuang | 凤凰网 | ✅ | 66.7%（10/15） |
-| 4 | ltyp | 联通云盘 | ✅ | 55.6%（10/18） |
-| 5 | tyyp | 天翼云盘 | ✅ | 72.2%（13/18） |
-| 6 | xueqiu | 雪球 | ✅ | 69.2%（9/13） |
-| 7 | juliang | 巨量 | ✅ | 75.0%（9/12） |
-| 8 | tuxi | 兔喜 | ✅ | 90.9%（10/11） |
-| 9 | shuidichou | 水滴筹 | ✅ | 61.5%（8/13） |
+| 1 | aliyun | 阿里云 | ✅ | 76.5%（13/17） |
+| 2 | baidu | 百度 | ❌ 失败 | 36.4%（8/22） |
+| 3 | fenghuang | 凤凰网 | ✅ | 68.8%（11/16） |
+| 4 | ltyp | 联通云盘 | ✅ | 57.9%（11/19） |
+| 5 | tyyp | 天翼云盘 | ✅ | 73.7%（14/19） |
+| 6 | xueqiu | 雪球 | ✅ | 71.4%（10/14） |
+| 7 | juliang | 巨量 | ✅ | 76.9%（10/13） |
+| 8 | tuxi | 兔喜 | ✅ | 91.7%（11/12） |
+| 9 | shuidichou | 水滴筹 | ✅ | 64.3%（9/14） |
 
 ### `site02.py`（11-20）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 10 | kye | 跨越速运 | ❌ 失败 | 55.6%（5/9） |
-| 11 | webcsdn | CSDN 学院 | ✅ | 88.9%（8/9） |
-| 12 | huoshanyq | 火山引擎 | ✅ | 75.0%（9/12） |
-| 13 | juren | 巨人网络 | ✅ | 100.0%（8/8） |
-| 14 | kzxy | 孔子学院 | ✅ | 100.0%（8/8） |
-| 15 | mita | 秘塔写作猫 | ✅ 头像→手机验证→`/verify?type=signup`；当天重复请求会返 2704 弹 **AJ-Captcha 点选**，用 ddddocr 定位字框后真实点击过验。单号每日上限约 2 条（超了回「明日再试」） | 46.7%（7/15） |
-| 16 | nfby | 南方泵业 | ✅ | 72.7%（8/11） |
-| 17 | ydyp | 移动云盘 | ❌ 失败 | 41.2%（7/17） |
-| 18 | yiche | 易车 | ✅ | 100.0%（8/8） |
+| 10 | kye | 跨越速运 | ❌ 失败 | 60.0%（6/10） |
+| 11 | webcsdn | CSDN 学院 | ✅ | 90.0%（9/10） |
+| 12 | huoshanyq | 火山引擎 | ✅ | 76.9%（10/13） |
+| 13 | juren | 巨人网络 | ✅ | 100.0%（9/9） |
+| 14 | kzxy | 孔子学院 | ✅ | 100.0%（9/9） |
+| 15 | mita | 秘塔写作猫 | ✅ 头像→手机验证→`/verify?type=signup`；当天重复请求会返 2704 弹 **AJ-Captcha 点选**，用 ddddocr 定位字框后真实点击过验。单号每日上限约 2 条（超了回「明日再试」） | 50.0%（8/16） |
+| 16 | nfby | 南方泵业 | ✅ | 75.0%（9/12） |
+| 17 | ydyp | 移动云盘 | ❌ 失败 | 44.4%（8/18） |
+| 18 | yiche | 易车 | ✅ | 100.0%（9/9） |
 
 ### `site03.py`（21-30）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 19 | leyuan233 | 233乐园 | ✅ 纯 HTTP：`getVerifyCode` 遇 151000 → `create/captcha` 拼图（色度掩码匹配四票共识）→ `verify/captcha` 拿 `verificationToken` → 带 token 重发 | 50.0%（5/10） |
-| 20 | qyiliao | q医疗 | ✅ | 85.7%（6/7） |
-| 21 | sd | 闪德 | ✅ | 100.0%（7/7） |
-| 22 | sftc | 顺丰同城 | ✅ | 100.0%（7/7） |
-| 23 | wyyyx | 网易云游戏 | ✅ | 70.0%（7/10） |
-| 24 | ycy | 异次元 | ✅ | 100.0%（7/7） |
+| 19 | leyuan233 | 233乐园 | ✅ 纯 HTTP：`getVerifyCode` 遇 151000 → `create/captcha` 拼图（色度掩码匹配四票共识）→ `verify/captcha` 拿 `verificationToken` → 带 token 重发 | 54.5%（6/11） |
+| 20 | qyiliao | q医疗 | ✅ | 87.5%（7/8） |
+| 21 | sd | 闪德 | ✅ | 100.0%（8/8） |
+| 22 | sftc | 顺丰同城 | ✅ | 100.0%（8/8） |
+| 23 | wyyyx | 网易云游戏 | ✅ | 72.7%（8/11） |
+| 24 | ycy | 异次元 | ✅ | 100.0%（8/8） |
 
 
 ### `site04.py`（31-40）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 25 | aippt | AI PPT | ✅ 免费注册→切换短信验证码登录 | 50.0%（8/16） |
-| 26 | aihaoji | AI好记 | ❌ 阿里云滑块风控，云端返回 10310 | 16.7%（6/36） |
-| 27 | wanxing | 万兴 | ✅ 账号中心验证码登录 | 63.6%（7/11） |
-| 28 | jiuyou | 九游 | ✅ 协议弹窗 + 接口判成功 | 80.0%（8/10） |
-| 29 | dmxm | 大米小米 | ✅ | 100.0%（8/8） |
-| 30 | sina | 手机新浪 | ⚠️ 跳转 passport.weibo.com 后 `sms/send` 回 `need mfa`，随即弹**网易易盾点选验证码**（图片形式给字，非文本），本地 ddddocr 识别率不够，待补专用模型 | 7.7%（1/13） |
-| 31 | wysz | 网易数字 | ✅ | 100.0%（8/8） |
+| 25 | aippt | AI PPT | ✅ 免费注册→切换短信验证码登录 | 52.9%（9/17） |
+| 26 | aihaoji | AI好记 | ❌ 阿里云滑块风控，云端返回 10310 | 16.2%（6/37） |
+| 27 | wanxing | 万兴 | ✅ 账号中心验证码登录 | 66.7%（8/12） |
+| 28 | jiuyou | 九游 | ✅ 协议弹窗 + 接口判成功 | 81.8%（9/11） |
+| 29 | dmxm | 大米小米 | ✅ | 100.0%（9/9） |
+| 30 | sina | 手机新浪 | ⚠️ 跳转 passport.weibo.com 后 `sms/send` 回 `need mfa`，随即弹**网易易盾点选验证码**（图片形式给字，非文本），本地 ddddocr 识别率不够，待补专用模型 | 7.1%（1/14） |
+| 31 | wysz | 网易数字 | ✅ | 100.0%（9/9） |
 
 ### `site05.py`（41-50）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 32 | acfun | AcFun | ✅ 注册页手机号+协议 | 72.7%（8/11） |
-| 33 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（7/7） |
-| 34 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（7/7） |
-| 35 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（7/7） |
-| 36 | flowus | FlowUs息流 | ✅ 验证码登录→继续 | 63.6%（7/11） |
-| 37 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（10/10） |
-| 38 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（7/7） |
+| 32 | acfun | AcFun | ✅ 注册页手机号+协议 | 75.0%（9/12） |
+| 33 | latexlive | LaTeX Live | ✅ 注册+阿里云滑块（云端 IP 通过） | 100.0%（8/8） |
+| 34 | cotticoffee | 库迪咖啡 | ✅ 联营合作页发码（本地会要图形验证码，云端 IP 通过） | 100.0%（8/8） |
+| 35 | qingtu | 氢图 | ✅ 手机号→下一步 | 100.0%（8/8） |
+| 36 | flowus | FlowUs息流 | ✅ 验证码登录→继续 | 66.7%（8/12） |
+| 37 | ibiling | 笔灵AI | ✅ 手机号登录 | 100.0%（11/11） |
+| 38 | wenxiaobai | 问小白 | ✅ 手机号登录+腾讯防水墙 | 100.0%（8/8） |
 
 
 
@@ -161,108 +161,108 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 39 | jiuma | 九马AI | ✅ `POST /front/user/sendLoginSmsCode` → code:200 | 77.8%（7/9） |
-| 40 | dcbbs | 佰策地产文库 | ⚠️ `POST /Reg.aspx/GetUserSMSCode` 任何号码都回「触发月发送限额，上限为:10」——**站点短信配额用完**，换 IP/号码无效 | 45.5%（5/11） |
-| 41 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 70.0%（7/10） |
-| 42 | eventwang | 活动汪 | ✅ 右上角登录→手机短信登录→阿里云滑块→`POST /User/getRegistMobileVerify` | 70.0%（7/10） |
-| 43 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 62.5%（5/8） |
-| 44 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 81.8%（9/11） |
-| 45 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 54.5%（6/11） |
-| 46 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（7/7） |
-| 47 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 75.0%（9/12） |
+| 39 | jiuma | 九马AI | ✅ `POST /front/user/sendLoginSmsCode` → code:200 | 80.0%（8/10） |
+| 40 | dcbbs | 佰策地产文库 | ⚠️ `POST /Reg.aspx/GetUserSMSCode` 任何号码都回「触发月发送限额，上限为:10」——**站点短信配额用完**，换 IP/号码无效 | 41.7%（5/12） |
+| 41 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 72.7%（8/11） |
+| 42 | eventwang | 活动汪 | ✅ 右上角登录→手机短信登录→阿里云滑块→`POST /User/getRegistMobileVerify` | 72.7%（8/11） |
+| 43 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 55.6%（5/9） |
+| 44 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 83.3%（10/12） |
+| 45 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 58.3%（7/12） |
+| 46 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（8/8） |
+| 47 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 76.9%（10/13） |
 
 ### `site07.py`（61-70）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 48 | yiihuu | 翼狐(翼虎) | ✅ iframe 手机号→阿里云滑动条→`POST passport.../js-api.php` | 77.8%（7/9） |
-| 49 | heimaohui | 黑猫会 | ✅ `POST /api/userv2/sendCaptcha` → code:0 发送成功 | 90.0%（9/10） |
-| 50 | c3yun | 3C云 | ❌ 干扰线图形验证码，ddddocr 识别不准 | 0.0%（0/11） |
-| 51 | jcloud | 交大云 | ✅ `POST /api/contrib/captcha/` → 脱敏手机号 | 100.0%（8/8） |
-| 52 | bemfa | 巴法云 | ✅ 注册即发码 `POST /v3/regisPhone` → code:0 | 100.0%（8/8） |
-| 53 | youyan3d | 有言 | ✅ 其他登录方式→勾协议→`POST /user/mobile/send_sms_code/` | 83.3%（10/12） |
-| 54 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 80.0%（8/10） |
-| 55 | zuiyouliao | 最有料 | ✅ `POST /sendCode` → 操作成功 | 100.0%（8/8） |
-| 56 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 80.0%（8/10） |
+| 48 | yiihuu | 翼狐(翼虎) | ✅ iframe 手机号→阿里云滑动条→`POST passport.../js-api.php` | 80.0%（8/10） |
+| 49 | heimaohui | 黑猫会 | ✅ `POST /api/userv2/sendCaptcha` → code:0 发送成功 | 90.9%（10/11） |
+| 50 | c3yun | 3C云 | ❌ 干扰线图形验证码，ddddocr 识别不准 | 0.0%（0/12） |
+| 51 | jcloud | 交大云 | ✅ `POST /api/contrib/captcha/` → 脱敏手机号 | 100.0%（9/9） |
+| 52 | bemfa | 巴法云 | ✅ 注册即发码 `POST /v3/regisPhone` → code:0 | 100.0%（9/9） |
+| 53 | youyan3d | 有言 | ✅ 其他登录方式→勾协议→`POST /user/mobile/send_sms_code/` | 84.6%（11/13） |
+| 54 | qgyyzs | 环球医疗器械 | ✅ JSONP `/SendSmsYzm` → 发送成功 | 81.8%（9/11） |
+| 55 | zuiyouliao | 最有料 | ✅ `POST /sendCode` → 操作成功 | 88.9%（8/9） |
+| 56 | cttamsc | 乒协 | ✅ `POST /api/sms/sendMsg` → code:100 成功 | 81.8%（9/11） |
 
 ### `site08.py`（71-80）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 57 | renrendoc | 人人文库 | ✅ 算术验证码 OCR 算结果+a8 重试 | 35.7%（5/14） |
-| 58 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（11/11） |
-| 59 | fanli | 返利网 | ✅ 图形验证码 OCR→JSONP `status:1` | 83.3%（10/12） |
-| 60 | haier | 海尔招聘 | ✅ base64 图验证码 a8 重试 | 75.0%（9/12） |
-| 61 | abiz | 百卓 ERP | ✅ 百度滑块 `solve_slider` | 57.1%（8/14） |
-| 62 | guhai | 股海网 | ⚠️ 极验滑块：本地可过，云端海外 IP 连不上站点 | 5.6%（1/18） |
-| 63 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 38.5%（5/13） |
-| 64 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 31.2%（5/16） |
+| 57 | renrendoc | 人人文库 | ✅ 算术验证码 OCR 算结果+a8 重试 | 33.3%（5/15） |
+| 58 | gapc | 广州心理协会 | ✅ 纯接口 token→`user_verify_smscode` | 100.0%（12/12） |
+| 59 | fanli | 返利网 | ✅ 图形验证码 OCR→JSONP `status:1` | 84.6%（11/13） |
+| 60 | haier | 海尔招聘 | ✅ base64 图验证码 a8 重试 | 76.9%（10/13） |
+| 61 | abiz | 百卓 ERP | ✅ 百度滑块 `solve_slider` | 60.0%（9/15） |
+| 62 | guhai | 股海网 | ⚠️ 极验滑块：本地可过，云端海外 IP 连不上站点 | 10.5%（2/19） |
+| 63 | todesk | ToDesk | ❌ 站点不可达 + 滑块 | 42.9%（6/14） |
+| 64 | zol | 中关村在线 | ❌ 图形验证码命中率低 | 35.3%（6/17） |
 
 ### `site09.py`（81-90）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 65 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 45.5%（5/11） |
-| 66 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 60.0%（6/10） |
-| 67 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 66.7%（8/12） |
-| 68 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（7/7） |
-| 69 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 66.7%（6/9） |
-| 70 | mockplus | 慕客 | ✅ 阿里云滑动条按轨道宽拖 320px→`captchaVerifyResult:True` | 55.6%（5/9） |
-| 71 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/7） |
-| 72 | sspai | 少数派 | ✅ 阿里云「点击验证」复选框（非滑块）→`{'error':0}` | 90.0%（9/10） |
+| 65 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 50.0%（6/12） |
+| 66 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 63.6%（7/11） |
+| 67 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 69.2%（9/13） |
+| 68 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（8/8） |
+| 69 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 70.0%（7/10） |
+| 70 | mockplus | 慕客 | ✅ 阿里云滑动条按轨道宽拖 320px→`captchaVerifyResult:True` | 60.0%（6/10） |
+| 71 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/8） |
+| 72 | sspai | 少数派 | ✅ 阿里云「点击验证」复选框（非滑块）→`{'error':0}` | 90.9%（10/11） |
 
 
 ### `site10.py`（91-100）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 73 | idcyq | 艺点意创 | ⚠️ 本地图形码 OCR 通过，云端未复现 | 50.0%（4/8） |
-| 74 | onezhlogin | 第一展会网（登录） | ✅ 原 d10 链路：`ValidateCodeReg.asp` 图 OCR → `#gaincode` → `{'states':'ok','message':'发送成功!'}` | 88.9%（8/9） |
-| 75 | jsdesign | 即时设计 | ❌ 原 `#nc_2_n1z` 已下线，改阿里云拼图：缺口可定位但轨迹被拒 `VerifyResult:False` | 25.0%（2/8） |
-| 76 | jlc | 嘉立创 | ❌ 原 `#nc_1_n1z` 已下线，改阿里云滑条后仍风控 `102280` | 12.5%（1/8） |
-| 77 | elecfans | 电子发烧友 | ⚠️ 本地 iframe + 阿里云滑条 340px 通过，云端未过 | 0.0%（0/7） |
-| 78 | tuanjie | 团结网 | ⚠️ 本地 iframe 登录 + layui 滑块通过，云端未过 | 0.0%（0/7） |
-| 79 | zcool | 站酷 | ✅ 阿里云纯滑动条拖 336px → `{'result':True}` | 85.7%（6/7） |
+| 73 | idcyq | 艺点意创 | ⚠️ 本地图形码 OCR 通过，云端未复现 | 55.6%（5/9） |
+| 74 | onezhlogin | 第一展会网（登录） | ✅ 原 d10 链路：`ValidateCodeReg.asp` 图 OCR → `#gaincode` → `{'states':'ok','message':'发送成功!'}` | 90.0%（9/10） |
+| 75 | jsdesign | 即时设计 | ❌ 原 `#nc_2_n1z` 已下线，改阿里云拼图：缺口可定位但轨迹被拒 `VerifyResult:False` | 33.3%（3/9） |
+| 76 | jlc | 嘉立创 | ❌ 原 `#nc_1_n1z` 已下线，改阿里云滑条后仍风控 `102280` | 11.1%（1/9） |
+| 77 | elecfans | 电子发烧友 | ⚠️ 本地 iframe + 阿里云滑条 340px 通过，云端未过 | 0.0%（0/8） |
+| 78 | tuanjie | 团结网 | ⚠️ 本地 iframe 登录 + layui 滑块通过，云端未过 | 0.0%（0/8） |
+| 79 | zcool | 站酷 | ✅ 阿里云纯滑动条拖 336px → `{'result':True}` | 87.5%（7/8） |
 
 
 ### `site11.py`（101-110）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 80 | wanxing2 | 万兴科技 | ✅ 与 site04 `wanxing` 同一账号中心，直接复用 → `api/v3/mobile/captcha` | 100.0%（7/7） |
-| 81 | edraw | 亿图脑图 | ✅ 登录 iframe（`account.edrawsoft.cn/auth.html`）→ 手机验证 + 勾 `img.protocal-checkbox` → `mobile-captcha/send`（iframe 内须 JS 点击） | 88.9%（8/9） |
-| 82 | cmdi | 中国医疗器械信息网 | ✅ 补齐用户名/密码/单位 + 勾注册声明后点 `span.hqyzm` → `/sms/getCode.do` `验证码已发送！` | 100.0%（7/7） |
-| 83 | hepdxs | 中国大学生在线 | ✅ 纯 HTTP：`/api/v2/security/captcha`（SVG 自研光栅化）→ ddddocr → `/api/v2/sms/send`（必带 header `x-authing-app-id`）→ `{'code':200,'message':'发送成功'}`，错码自动换图重试 | 44.4%（4/9） |
-| 84 | yonghong | 永洪社区 | ✅ Discuz 先弹图片验证码（`#image_verify_code` OCR）→ 再点一次 → `{'code':200,'data':'smssuccess'}` | 100.0%（7/7） |
-| 85 | sangfor | 深信服合作伙伴门户 | ✅ 图形验证码是 blob 图（canvas 取字节 + OCR）→ 填图形码 → `sendMobileCaptchaRegister` | 85.7%（6/7） |
-| 86 | modao | 墨刀 | ✅ `auth_box` 默认微信扫码，点 `div.login-way-icon.tel` 切手机登录 → `{'success':'验证码发送成功'}` | 100.0%（7/7） |
-| 87 | doudou2 | 逗逗游戏伙伴 | ❌ `doudou.fun` 已改为纯下载落地页，无登录/注册入口 | 0.0%（0/6） |
-| 88 | hhax | 韩红爱心慈善基金会 | ✅ 点选式文字验证用 ddddocr detection+classification 定位并按序真实点选（元素相对偏移），验证通过后再次点发送 → `{'code':0,'msg':'success'}` | 75.0%（6/8） |
+| 80 | wanxing2 | 万兴科技 | ✅ 与 site04 `wanxing` 同一账号中心，直接复用 → `api/v3/mobile/captcha` | 100.0%（8/8） |
+| 81 | edraw | 亿图脑图 | ✅ 登录 iframe（`account.edrawsoft.cn/auth.html`）→ 手机验证 + 勾 `img.protocal-checkbox` → `mobile-captcha/send`（iframe 内须 JS 点击） | 90.0%（9/10） |
+| 82 | cmdi | 中国医疗器械信息网 | ✅ 补齐用户名/密码/单位 + 勾注册声明后点 `span.hqyzm` → `/sms/getCode.do` `验证码已发送！` | 100.0%（8/8） |
+| 83 | hepdxs | 中国大学生在线 | ✅ 纯 HTTP：`/api/v2/security/captcha`（SVG 自研光栅化）→ ddddocr → `/api/v2/sms/send`（必带 header `x-authing-app-id`）→ `{'code':200,'message':'发送成功'}`，错码自动换图重试 | 50.0%（5/10） |
+| 84 | yonghong | 永洪社区 | ✅ Discuz 先弹图片验证码（`#image_verify_code` OCR）→ 再点一次 → `{'code':200,'data':'smssuccess'}` | 100.0%（8/8） |
+| 85 | sangfor | 深信服合作伙伴门户 | ✅ 图形验证码是 blob 图（canvas 取字节 + OCR）→ 填图形码 → `sendMobileCaptchaRegister` | 87.5%（7/8） |
+| 86 | modao | 墨刀 | ✅ `auth_box` 默认微信扫码，点 `div.login-way-icon.tel` 切手机登录 → `{'success':'验证码发送成功'}` | 100.0%（8/8） |
+| 87 | doudou2 | 逗逗游戏伙伴 | ❌ `doudou.fun` 已改为纯下载落地页，无登录/注册入口 | 0.0%（0/7） |
+| 88 | hhax | 韩红爱心慈善基金会 | ✅ 点选式文字验证用 ddddocr detection+classification 定位并按序真实点选（元素相对偏移），验证通过后再次点发送 → `{'code':0,'msg':'success'}` | 77.8%（7/9） |
 
 ### `site12.py`（111-120）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 89 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 10.0%（1/10） |
-| 90 | yunshu | 云书网 | ✅ 腾讯防水墙文字点选：ddddocr 检测+beta 逐字识别，拟人点选后确定；识别失败自动刷新重试 | 70.0%（7/10） |
-| 91 | tjbb | 天天 | ⚠️ 图形码 a8 重试 → /sms.php?act=send&flag=register，本地 OCR 命中率低 | 22.2%（2/9） |
-| 92 | ydl | 心理 | ✅ 两道图形码用 ele.src() 缓存取图+ddddocr 破解；未注册 Step1 后即发短信，已注册走短信登录第二道码 | 70.0%（7/10） |
-| 93 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 54.5%（6/11） |
-| 94 | ziyi | 紫一商城 | ✅ 勾协议+img.src()缓存取图+ddddocr → POST /verify/sms.html code:0 发送成功 | 50.0%（5/10） |
-| 95 | yunda | 韵达 | ✅ shadow DOM 填号→拼图滑块 ddddocr slide_match 定位+CDP 拟人拖→sendMessageValidImage code:200 | 87.5%（7/8） |
-| 96 | fila | 斐乐 FILA | ❌ 原图形码下线，改弹极验 4 代滑块（轨迹加密），不硬攻 | 0.0%（0/8） |
+| 89 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 9.1%（1/11） |
+| 90 | yunshu | 云书网 | ✅ 腾讯防水墙文字点选：ddddocr 检测+beta 逐字识别，拟人点选后确定；识别失败自动刷新重试 | 72.7%（8/11） |
+| 91 | tjbb | 天天 | ⚠️ 图形码 a8 重试 → /sms.php?act=send&flag=register，本地 OCR 命中率低 | 20.0%（2/10） |
+| 92 | ydl | 心理 | ✅ 两道图形码用 ele.src() 缓存取图+ddddocr 破解；未注册 Step1 后即发短信，已注册走短信登录第二道码 | 72.7%（8/11） |
+| 93 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 58.3%（7/12） |
+| 94 | ziyi | 紫一商城 | ✅ 勾协议+img.src()缓存取图+ddddocr → POST /verify/sms.html code:0 发送成功 | 54.5%（6/11） |
+| 95 | yunda | 韵达 | ✅ shadow DOM 填号→拼图滑块 ddddocr slide_match 定位+CDP 拟人拖→sendMessageValidImage code:200 | 88.9%（8/9） |
+| 96 | fila | 斐乐 FILA | ❌ 原图形码下线，改弹极验 4 代滑块（轨迹加密），不硬攻 | 0.0%（0/9） |
 
 ### `site13.py`（121-130）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 97 | wutong58 | 58同城 | ❌ 点发送返回 code:2630 风控挑战（challengeToken），强风控不硬攻 | 54.5%（6/11） |
-| 98 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/10） |
-| 99 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/10） |
-| 100 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/12） |
-| 101 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 30.0%（3/10） |
-| 102 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 80.0%（8/10） |
-| 103 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 33.3%（3/9） |
+| 97 | wutong58 | 58同城 | ❌ 点发送返回 code:2630 风控挑战（challengeToken），强风控不硬攻 | 58.3%（7/12） |
+| 98 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/11） |
+| 99 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/11） |
+| 100 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/13） |
+| 101 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 36.4%（4/11） |
+| 102 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 81.8%（9/11） |
+| 103 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 40.0%（4/10） |
 
 ### `site14.py`（131-140）
 
@@ -270,30 +270,30 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 104 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 90.0%（9/10） |
-| 105 | xmind | xmind.cn | ✅ 阿里云点击复选框（run_js rect 修复），本地实测发码成功 | 60.0%（6/10） | 20.0%（1/5） |
-| 106 | yunjibang | 云机帮 | ✅ anji-plus 拼图滑块（captcha.solve_slider），Actions 实测 code:0 | 58.3%（7/12） |
-| 107 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（9/9） |
-| 108 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 90.0%（9/10） |
-| 109 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 58.3%（7/12） |
-| 110 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 24.0%（6/25） |
-| 111 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 54.5%（6/11） |
+| 104 | kimi | KIMI | ✅ platform.kimi.com/login 手机号+网易易盾拼图滑块（本地实测通过） | 90.9%（10/11） |
+| 105 | xmind | xmind.cn | ✅ 阿里云点击复选框（run_js rect 修复），本地实测发码成功 | 63.6%（7/11） | 20.0%（1/5） |
+| 106 | yunjibang | 云机帮 | ✅ anji-plus 拼图滑块（captcha.solve_slider），Actions 实测 code:0 | 61.5%（8/13） |
+| 107 | jieqinwang | 婚车网 | ⚠️ 老脚本迁移，待实测 | 100.0%（10/10） |
+| 108 | taoxinyun | 桃心云 | ✅ 控件改版适配（placeholder 定位），本地实测 R:0 Code:0 | 90.9%（10/11） |
+| 109 | zhubajie | 猪八戒 | ✅ 填号+勾协议+点发送（接口 /api/register/sendregistercode，本地实测 success:True） | 61.5%（8/13） |
+| 110 | baichuan | 百川 | ✅ 登录->手机号->阿里云滑块（captcha.solve_slider + CCORR 缺口检测），本地实测滑块通过 | 23.1%（6/26） |
+| 111 | qingting | 蜻蜓 | ⚠️ 老脚本迁移，待实测 | 58.3%（7/12） |
 
 ### `site15.py`（141-150）
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|------|------|------|--------|
-| 112 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/9） |
-| 113 | minimax | MiniMax | ✅ 腾讯防水墙 iframe 拼图（run_js rect 修复），本地实测 success | 60.0%（6/10） | 25.0%（1/4） | 0.0%（0/1） |
-| 114 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 90.0%（9/10） |
-| 115 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 36.4%（4/11） |
-| 116 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 50.0%（6/12） |
-| 117 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 16.7%（2/12） |
-| 118 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 85.7%（6/7） |
-| 119 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 22.2%（2/9） |
-| 120 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 100.0%（5/5） |
-| 121 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 33.3%（1/3） |
-| 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | 100.0%（2/2） |
-| 123 | cv52 | 职徒简历52cv | ✅ 2026-12-22 实测：无头 UA 会被 403，先 Network.setUserAgentOverride 成桌面 Chrome + 抹 webdriver；register 页填手机号 → 勾协议 → 点「获取短信验证码」→ AJ-Captcha blockPuzzle 滑块（背景 310×155 + 拼图块），掩码模板匹配找缺口、按「缺口x × 显示宽/原图宽」拖 .verify-move-block（不要再减拼图块偏移）→ /captcha/check 0000 → /user/login/v4/getRegisterSMSVerificationCode 回 code 1000 success:true | 100.0%（2/2） |
+| 112 | businessai | businessai | ⚠️ 老脚本迁移，待实测 | 0.0%（0/10） |
+| 113 | minimax | MiniMax | ✅ 腾讯防水墙 iframe 拼图（run_js rect 修复），本地实测 success | 63.6%（7/11） | 25.0%（1/4） | 0.0%（0/1） |
+| 114 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 81.8%（9/11） |
+| 115 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 41.7%（5/12） |
+| 116 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 53.8%（7/13） |
+| 117 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 15.4%（2/13） |
+| 118 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 87.5%（7/8） |
+| 119 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 30.0%（3/10） |
+| 120 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 100.0%（6/6） |
+| 121 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 50.0%（2/4） |
+| 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | 100.0%（3/3） |
+| 123 | cv52 | 职徒简历52cv | ✅ 2026-12-22 实测：无头 UA 会被 403，先 Network.setUserAgentOverride 成桌面 Chrome + 抹 webdriver；register 页填手机号 → 勾协议 → 点「获取短信验证码」→ AJ-Captcha blockPuzzle 滑块（背景 310×155 + 拼图块），掩码模板匹配找缺口、按「缺口x × 显示宽/原图宽」拖 .verify-move-block（不要再减拼图块偏移）→ /captcha/check 0000 → /user/login/v4/getRegisterSMSVerificationCode 回 code 1000 success:true | 100.0%（3/3） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，并在该文件末尾的 `FUNCTIONS` 清单里加上函数名即可（main.py 自动汇总）。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
