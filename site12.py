@@ -236,16 +236,34 @@ return (function(){var e=document.querySelector('#drag-box');
     def _drag(dist):
         """拖动，并确认盒子真的动了。"""
         time.sleep(1.2)          # 等弹层入场动画结束，否则按下点会落在移动中的元素上
-        box = _find(tab, 'css=#drag-box', timeout=6)
-        if not box:
-            return False
-        before = _box_left()
+        # 弹层可能被重建过，DOM 里会同时存在旧的隐藏实例，必须挑可见的那个
+        bx = by = bw = bh = None
         try:
-            bx, by = box.rect.location
-            bw, bh = box.rect.size
+            raw = tab.run_js("""
+return (function(){
+  var els=document.querySelectorAll('#drag-box');
+  for (var i=0;i<els.length;i++){
+    var e=els[i], r=e.getBoundingClientRect();
+    if (r.width>10 && r.height>10 && e.offsetParent!==null) return JSON.stringify([r.x,r.y,r.width,r.height]);
+  }
+  return '';
+})()""")
+            if raw:
+                bx, by, bw, bh = [float(v) for v in json.loads(raw)]
         except Exception:
-            logger.info('CCF：拼图滑块无法取坐标（元素已隐藏/重绘），放弃本次拖动')
-            return False
+            bx = None
+        if bx is None:
+            box = _find(tab, 'css=#drag-box', timeout=4)
+            if not box:
+                logger.info('CCF：没有可见的拼图滑块')
+                return False
+            try:
+                bx, by = box.rect.location
+                bw, bh = box.rect.size
+            except Exception:
+                logger.info('CCF：拼图滑块无法取坐标（元素已隐藏/重绘），放弃本次拖动')
+                return False
+        before = _box_left()
         cx, cy = bx + bw / 2.0, by + bh / 2.0
         for attempt in range(2):
             px = cx if attempt == 0 else bx + 2      # 第二次贴左边按，减小 clickOffset 影响
