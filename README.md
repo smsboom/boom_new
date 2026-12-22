@@ -262,7 +262,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 100 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/11） |
 | 101 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 22.2%（2/9） |
 | 102 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 77.8%（7/9） |
-| 103 | meifeiyi | 美非遗 | ❌ 「免费注册」入口改版，点击后无注册表单 | 25.0%（2/8） |
+| 103 | meifeiyi | 美非遗 | ✅ 2026-12-22 修复：直接开 reg.html 主路径（表单完整独立），首页「免费注册」弹窗兜底；实测 POST / m=wxsite&mod=reg&a=code 返回 {"code":"200","msg":"success"} | — |
 
 ### `site14.py`（131-140）
 
