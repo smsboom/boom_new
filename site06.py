@@ -612,3 +612,6 @@ def sdoc(tab, browser, phone, dry_run=True):
         logger.info('超级文档失败：点发送验证码后未进入倒计时'); return None
     logger.info(f'----超级文档{mask_phone(phone)}----：{body}')
     return body
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc]
