@@ -584,67 +584,47 @@ def hua(tab, browser, phone, dry_run=True):
 
 # ---------------------------------------------------------------- 130
 def meifeiyi(tab, browser, phone, dry_run=True):
-    """130 美非遗（2026-12-21 实测）：https://www.meifeiyi.com/
+    """130 美非遗（2026-12-22 实测）：https://www.meifeiyi.com/
 
-    首页右上「免费注册」是 `javascript:reg_fun()`，它用 aui 层弹
-    「注册通行证」，里面内嵌同源 iframe `https://www.meifeiyi.com/reg.html`。
-    iframe 里就是注册表单：#phone_id 手机号、#huoqu「免费获取验证码」。
+    注册页 reg.html 表单：#phone_id 手机号、#huoqu「免费获取验证码」。
     填号点发送会走到：
         POST https://www.meifeiyi.com/   m=wxsite&mod=reg&a=code&tel=<手机号>
     返回 {"code":"200","codeid":6386,"msg":"success"}。
 
-    注意：iframe 是同源的，DrissionPage 的 tab.ele 能直接穿进去，不用切 frame；
+    主路径直接开 reg.html（表单完整独立，不依赖 artDialog 弹窗/iframe，
+    无头环境里弹窗加载不稳定）；首页「免费注册」弹窗只作兜底。
     发送只要求手机号，不勾《会员服务协议》也能发（那条协议只在点「注册」时校验）。
     """
-    url = 'https://www.meifeiyi.com/'
-    tab.get(url, timeout=40)
-    time.sleep(3)
+    # 主路径：直接开注册页（表单完整、独立，不依赖 artDialog 弹窗/iframe，
+    # 无头环境里弹窗加载不稳定，2026-12-22 改为直接开 reg.html）
+    tab.get('https://www.meifeiyi.com/reg.html', timeout=40)
+    time.sleep(2.5)
+    tel = _find(tab, '#phone_id', timeout=8)
 
-    def find_form(timeout=1):
-        return _find(tab, '#phone_id', timeout=timeout)
-
-    tel = None
-    for attempt in range(1, 3):
-        # 点右上角「免费注册」（href=javascript:reg_fun()）
-        clicked = False
+    # 兜底：reg.html 直接打开失败时，才走首页「免费注册」弹窗
+    # （artDialog 弹层内嵌同源 iframe，DrissionPage 的 tab.ele 可直接穿透）
+    if not tel:
+        logger.info('美非遗：reg.html 直接打开未找到表单，改走首页弹窗')
+        tab.get('https://www.meifeiyi.com/', timeout=40)
+        time.sleep(3)
         reg = _find(tab, 'text=免费注册', 'css=a[href*="reg_fun"]', timeout=5)
         if reg:
-            try:
-                _click(reg)
-                clicked = True
-            except Exception:
-                clicked = False
-        if not clicked:
+            _click(reg)
+        else:
             try:
                 tab.run_js('reg_fun && reg_fun()')
-                clicked = True
             except Exception:
                 pass
-        if not clicked:
-            logger.info('美非遗失败：未找到「免费注册」入口')
-            return None
-        # 等 aui 层里的 reg.html iframe 加载完
         for _ in range(12):
             time.sleep(0.8)
-            tel = find_form(timeout=1)
+            tel = _find(tab, '#phone_id', timeout=1)
             if tel:
                 break
-        if tel:
-            break
-        logger.info(f'美非遗第{attempt}次：点「免费注册」后注册表单没出现')
-        # 兜底：直接开注册页（同一份表单）
-        try:
-            tab.get('https://www.meifeiyi.com/reg.html', timeout=40)
-            time.sleep(2.5)
-        except Exception:
-            pass
+
     if not tel:
         logger.info('美非遗失败：注册表单（#phone_id）未出现')
         return None
-    try:
-        tel.input(phone)
-    except Exception as ex:
-        logger.info(f'美非遗失败：手机号输入异常 {type(ex).__name__}: {ex}'); return None
+    _fill(tel, phone)
     time.sleep(0.5)
     btn = _find(tab, '#huoqu', timeout=5)
     if dry_run:
