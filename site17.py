@@ -512,5 +512,204 @@ def sole(tab, browser, phone, dry_run=True):
         except Exception:
             pass
 
+def ncpssd(tab, browser, phone, dry_run=True):
+    """155 国家哲学社会科学文献中心（ncpssd.org）——传统服务端渲染表单 + 算术验证码。
+
+    2026-12-22 实测（号码 19908556666，已实际发出）：
+      https://www.ncpssd.org/register 默认「手机注册」tab：
+        #txtUsername 用户名 / #txtPassword / #txtPassword2
+        #txtUserphone 手机号 / #txtCode 短信验证码 / #chkAgree / 「提交」
+      点「获取验证码」(li#gainCodeBtn) ->
+        GET /common/check/phone?account=<号> -> {'result': True, 'code': 200, 'succee': True}
+        弹「完成下方算数验证码」：GET /common/captchaImage?type=math（160x45 JPEG，形如 6+5）
+        弹窗里一个无 id 的小输入框 + 「确定」
+      填答案点确定 ->
+        GET /common/sms?phone=<号>&type=1&code=<答案>
+        <- {'result': True, 'code': 200, 'succee': True}   # 发码成功
+      答错回 {'msg': '安全认证失败，请重试', 'code': 503}，此时可换候选答案或重开弹窗。
+
+    算术题用 ddddocr 认；'+' 常被读成 x/l/t，这里统一归一化，再把 加/减/乘 三种结果当候选依次试。
+    """
+    import base64
+    import re
+
+    def _cap_src():
+        try:
+            return tab.run_js("""
+return (function(){
+  var s='';
+  document.querySelectorAll('img').forEach(function(e){
+    var r=e.getBoundingClientRect(), src=e.src||'';
+    if(r.width>60 && r.width<260 && /captchaImage/.test(src)) s=src;});
+  return s;})()""") or ''
+        except Exception:
+            return ''
+
+    def _fetch_bytes(src):
+        try:
+            tab.run_js("""
+window.__cap='';
+fetch(%r, {credentials:'include'}).then(function(r){return r.blob();})
+  .then(function(b){var fr=new FileReader();fr.onload=function(){window.__cap=fr.result;};fr.readAsDataURL(b);})
+  .catch(function(){window.__cap='ERR';});""" % src)
+        except Exception:
+            return b''
+        for _ in range(20):
+            time.sleep(0.25)
+            try:
+                d = tab.run_js("return window.__cap||'';")
+            except Exception:
+                d = ''
+            if isinstance(d, str) and d.startswith('data:image'):
+                try:
+                    return base64.b64decode(d.split(',', 1)[1])
+                except Exception:
+                    return b''
+            if d == 'ERR':
+                return b''
+        return b''
+
+    def _answers(raw):
+        texts = []
+        try:
+            texts.append(_ocr_img(raw))
+        except Exception:
+            pass
+        out = []
+        for t in [x for x in texts if x]:
+            s2 = t.lower()
+            s2 = (s2.replace('l', '+').replace('i', '+').replace('t', '+')
+                    .replace('x', '*').replace('×', '*').replace('÷', '/')
+                    .replace('=', '').replace('?', '').replace(' ', ''))
+            nums = re.findall(r'\d+', s2)
+            if len(nums) < 2:
+                continue
+            a, c = int(nums[0]), int(nums[1])
+            for v in (a + c, a - c, a * c):
+                if v >= 0 and v not in out:
+                    out.append(v)
+        logger.info(f'ncpssd 算术题 OCR={texts} 候选答案={out}')
+        return out[:4]
+
+    def _submit(ans):
+        ok = False
+        try:
+            ok = tab.run_js("""
+return (function(){
+  var els=document.querySelectorAll('input');
+  for (var i=0;i<els.length;i++){
+    var e=els[i], r=e.getBoundingClientRect();
+    if (r.width>0 && r.width<160 && !e.id){
+      e.value='%s';
+      ['input','keyup','change'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+      return true;
+    }
+  }
+  return false;})()""" % ans)
+        except Exception:
+            ok = False
+        if not ok:
+            return None
+        time.sleep(0.3)
+        _click_by_text(tab, '确定')
+        end = time.time() + 6
+        while time.time() < end:
+            try:
+                pkt = tab.listen.wait(timeout=0.5)
+            except Exception:
+                continue
+            if not pkt:
+                continue
+            if '/common/sms' in str(pkt.url):
+                try:
+                    return pkt.response.body
+                except Exception:
+                    return None
+        return None
+
+    def _open_modal():
+        for _ in range(14):
+            time.sleep(0.4)
+            src = _cap_src()
+            if src:
+                return src
+        return ''
+
+    tab.get('https://www.ncpssd.org/register', timeout=35)
+    time.sleep(5)
+    tel = _find(tab, 'css=#txtUserphone', timeout=8)
+    if not tel:
+        logger.info('ncpssd失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    time.sleep(0.6)
+    btn = _find(tab, 'css=#gainCodeBtn', timeout=5)
+    if not btn:
+        logger.info('ncpssd失败：未找到「获取验证码」'); return None
+    if dry_run:
+        logger.info('ncpssd dry-run 通过'); return None
+
+    try:
+        tab.run_js("window.scrollTo(0,0);")
+        time.sleep(0.4)
+        r = btn.rect
+        bx, by = r.location
+        bw, bh = r.size
+        cx, cy = bx + bw / 2.0, by + bh / 2.0
+        tab.run_cdp('Input.dispatchMouseEvent', type='mouseMoved', x=float(cx), y=float(cy),
+                    button='none', buttons=0)
+        time.sleep(0.15)
+        tab.run_cdp('Input.dispatchMouseEvent', type='mousePressed', x=float(cx), y=float(cy),
+                    button='left', buttons=1, clickCount=1)
+        time.sleep(0.1)
+        tab.run_cdp('Input.dispatchMouseEvent', type='mouseReleased', x=float(cx), y=float(cy),
+                    button='left', buttons=0, clickCount=1)
+    except Exception:
+        _click(btn)
+
+    tab.listen.start()
+    try:
+        for attempt in range(1, 7):
+            if attempt == 1:
+                src = _open_modal()
+            else:
+                try:
+                    tab.run_js("window.scrollTo(0,0);")
+                    time.sleep(0.3)
+                    tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
+                except Exception:
+                    pass
+                src = _open_modal()
+            if not src:
+                # 真实鼠标那次可能被遮挡，兜底 JS 点一次
+                try:
+                    tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
+                except Exception:
+                    pass
+                src = _open_modal()
+            if not src:
+                logger.info(f'ncpssd第{attempt}次：没出现算术验证码弹窗')
+                continue
+            raw = _fetch_bytes(src)
+            if not raw:
+                continue
+            for ans in _answers(raw):
+                body = _submit(ans)
+                if body is None:
+                    continue
+                logger.info(f'----ncpssd{mask_phone(phone)}----：{str(body)[:200]}')
+                s3 = str(body)
+                if "'result': True" in s3 or '"result": true' in s3:
+                    return body
+                if '503' in s3 or '安全认证失败' in s3:
+                    continue
+                return None
+        return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd]
