@@ -649,7 +649,7 @@ def mita(tab, browser, phone, dry_run=True):
             if '人机验证' in s:
                 need_captcha = True
                 break
-            if '频率过快' in s or '频繁' in s:
+            if '频率' in s or '频繁' in s:
                 break
         try:
             tab.listen.stop()
@@ -663,8 +663,8 @@ def mita(tab, browser, phone, dry_run=True):
             _solve_click_captcha(attempt)
             time.sleep(2)
             continue
-        if '频率过快' in s or '频繁' in s:
-            logger.info(f'秘塔第{attempt}次：频率限制，等 6 秒重试')
+        if '频率' in s or '频繁' in s:
+            logger.info(f'秘塔第{attempt}次：{s[:80]}（站点限流）')
             time.sleep(6)
             continue
         time.sleep(1.5)
