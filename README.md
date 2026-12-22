@@ -216,13 +216,13 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 50.0%（3/6） |
+| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 42.9%（3/7） |
 | 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 50.0%（4/8） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 60.0%（6/10） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（5/5） |
 | 85 | ibaotu | 包图网 | ✅ 阿里云纯滑动条拖到最右→`sendOutCodeNew` `status:1` | 71.4%（5/7） |
 | 86 | moyan | 莫言AI | ❌ 站点不可达/错误页 | 0.0%（0/5） |
-| 87 | mockplus | 慕客 | ✅ 阿里云滑动条按轨道宽拖 320px→`captchaVerifyResult:True` | 50.0%（3/6） |
+| 87 | mockplus | 慕客 | ✅ 阿里云滑动条按轨道宽拖 320px→`captchaVerifyResult:True` | 42.9%（3/7） |
 | 88 | madmen | 广告狂人 | ❌ 站点不可达/错误页 | 0.0%（0/5） |
 | 89 | feemoo | feemoo | ⚠️ 改为扫码/账号登录，短信入口需再找 | 0.0%（0/5） |
 | 90 | sspai | 少数派 | ✅ 阿里云「点击验证」复选框（非滑块）→`{'error':0}` | 87.5%（7/8） |
