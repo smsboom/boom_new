@@ -172,15 +172,15 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 51 | jiuma | 九马AI | ✅ `POST /front/user/sendLoginSmsCode` → code:200 | 71.4%（5/7） |
-| 52 | dcbbs | 佰策地产文库 | ⚠️ `POST /Reg.aspx/GetUserSMSCode` 任何号码都回「触发月发送限额，上限为:10」——**站点短信配额用完**，换 IP/号码无效 | 62.5%（5/8） |
+| 52 | dcbbs | 佰策地产文库 | ⚠️ `POST /Reg.aspx/GetUserSMSCode` 任何号码都回「触发月发送限额，上限为:10」——**站点短信配额用完**，换 IP/号码无效 | 55.6%（5/9） |
 | 53 | talkfun | 欢拓云 | ✅ ddddocr OCR → `POST /sms/send/captcha` → code:0 | 62.5%（5/8） |
 | 54 | eventwang | 活动汪 | ✅ 右上角登录→手机短信登录→阿里云滑块→`POST /User/getRegistMobileVerify` | 75.0%（6/8） |
 | 55 | paikev | 派克配音 | ❌ 站点连不上 | 0.0%（0/5） |
 | 56 | ppt001 | 灵感严选 | ❌ 弹窗表单在无头环境无法稳定触发 | 50.0%（3/6） |
-| 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 75.0%（6/8） |
+| 57 | pdfjm | 笔熊分享 | ✅ `POST /api/tool/sendCodeOther` → code:1 | 77.8%（7/9） |
 | 58 | meike | 美刻云直播 | ❌ 滑块安全验证拦截 | 44.4%（4/9） |
 | 59 | souyun | 搜韵 | ✅ `POST /api/sms/v2/sendCode` → status:ok | 100.0%（5/5） |
-| 60 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 66.7%（6/9） |
+| 60 | sdoc | 超级文档 | ✅ 手机号→继续→勾协议→发送验证码，DDP 倒计时判定 | 70.0%（7/10） |
 
 ### `site07.py`（61-70）
 
