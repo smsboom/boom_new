@@ -690,3 +690,6 @@ def meifeiyi(tab, browser, phone, dry_run=True):
     if "'code': '200'" in txt or '"code":"200"' in txt.replace(' ', '') or 'success' in txt:
         return body
     return None
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [wutong58, bookschina, yougou, pinduoduo, kongfz, hua, meifeiyi]
