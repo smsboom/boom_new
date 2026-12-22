@@ -22,7 +22,7 @@ from site14 import (kimi, xmind, yunjibang,
                     jieqinwang, taoxinyun, zhubajie, baichuan, qingting)
 from site15 import (businessai, minimax, ms, shangliao, zaomeng, feishu)
 from site16 import mathtool
-from site17 import jisilu, mubu
+from site17 import jisilu, mubu, sole
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site15
 SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou,
@@ -38,7 +38,7 @@ SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou
          wutong58, bookschina, yougou, pinduoduo, kongfz, hua, meifeiyi,
          kimi, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
          businessai, minimax, ms, shangliao, zaomeng, feishu,
-         mathtool, jisilu, mubu]
+         mathtool, jisilu, mubu, sole]
 
 
 # 优先组：all 时先跑这些（排后面容易因 IP 信誉/浏览器状态污染失败，

@@ -364,19 +364,26 @@ def jisilu(tab, browser, phone, dry_run=True):
 
 
 def _click_text(tab, text):
-    """点可见的、文本完全匹配的节点，优先 BUTTON。"""
+    """点文本完全匹配的节点：优先 a/button，且取最内层（没有同样文本的子节点）。"""
     try:
         return tab.run_js("""
 return (function(){
-  var kw=%r, best=null;
-  document.querySelectorAll('button,a,div,span').forEach(function(e){
+  var kw=%r, cands=[];
+  document.querySelectorAll('a,button,div,span,li').forEach(function(e){
     var t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
-    if (r.width>0 && r.height>0 && t===kw){
-      if (!best || (e.tagName==='BUTTON' && best.tagName!=='BUTTON')) best=e;
-    }
+    if (r.width>0 && r.height>0 && t===kw) cands.push(e);
   });
-  if(!best) return false;
-  best.click(); return true;
+  if (!cands.length) return false;
+  function depth(e){ var d=0; while(e&&e!==document.body){ d++; e=e.parentElement; } return d; }
+  cands.sort(function(a,b){
+    var pa = (a.tagName==='A'||a.tagName==='BUTTON') ? 0 : 1;
+    var pb = (b.tagName==='A'||b.tagName==='BUTTON') ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    return depth(b) - depth(a);   // 越深越内层
+  });
+  var el=cands[0];
+  el.click();
+  return true;
 })()""" % text)
     except Exception:
         return False
@@ -415,6 +422,71 @@ def mubu(tab, browser, phone, dry_run=True):
         logger.info(f'----幕布{mask_phone(phone)}----：{str(body)[:200]}')
         s = str(body)
         if "'code': 0" in s or '"code":0' in s.replace(' ', ''):
+            return body
+        return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+
+
+def sole(tab, browser, phone, dry_run=True):
+    """154 搜了网（51sole）——服务端渲染的 ASP.NET 注册页，发码接口回明文 JSON。
+
+    2026-12-22 实测（号码 19908556666）：
+      打开 https://zhuce.51sole.com/ 就是注册表单：
+        input#txtMobile（手机号，maxlength=11，placeholder=手机号）
+        input#txtSMSCode（短信验证码）
+        <a class="hqyzmR">获取短信验证码</a>
+        input#btnReg（同意条款并免费注册）+ 已默认勾选的协议 checkbox
+      页面上还挂着一个自建滑条 #vsdr/#vslider1（vslider.js，文案「请按住滑块，拖动到最右边」），
+      但实测**没有触发**（display:none），属于站点风控兜底，正常流程碰不到。
+
+      点「获取短信验证码」->
+        POST https://zhuce.51sole.com/regNew/handler.ashx
+        body: op=getsms&mobile=<手机号>&mb=
+      响应 {'state': 1, 'msg': '短信发送成功！'}，页面同时开始「44 秒后重新获取」倒计时。
+
+    评级 A（无验证码 + 明文 JSON + 传统表单）。
+    """
+    tab.get('https://zhuce.51sole.com/', timeout=35)
+    time.sleep(4)
+    tel = _find(tab, 'css=#txtMobile', 'css=input[placeholder="手机号"]', timeout=8)
+    if not tel:
+        logger.info('搜了网失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    time.sleep(0.6)
+    if dry_run:
+        logger.info('搜了网 dry-run 通过'); return None
+
+    tab.listen.start()
+    try:
+        if not _click_text(tab, '获取短信验证码'):
+            logger.info('搜了网失败：未找到「获取短信验证码」'); return None
+
+        body = None
+        end = time.time() + 12
+        while time.time() < end:
+            try:
+                pkt = tab.listen.wait(timeout=1)
+            except Exception:
+                continue
+            if not pkt:
+                continue
+            if 'handler.ashx' in str(pkt.url):
+                try:
+                    b = pkt.response.body
+                except Exception:
+                    b = None
+                if b is not None and ('state' in str(b) or '短信' in str(b)):
+                    body = b
+                    break
+        if body is None:
+            logger.info('搜了网失败：没抓到 getsms 响应'); return None
+        logger.info(f'----搜了网{mask_phone(phone)}----：{str(body)[:200]}')
+        s = str(body)
+        if "'state': 1" in s or '"state": 1' in s or "'state':1" in s.replace(' ', ''):
             return body
         return None
     finally:
