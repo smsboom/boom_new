@@ -1370,3 +1370,6 @@ if(hit) hit.click();""")
     if body is None:
         logger.info('斐乐失败：极验 v4 未通过/未抓到发码响应（轨迹加密风控，脚本不可控）')
     return body
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [ccf, yunshu, tjbb, ydl, bacaoo, ziyi, yunda, fila]
