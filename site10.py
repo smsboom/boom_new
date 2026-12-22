@@ -396,7 +396,19 @@ if(hit) hit.click();
             except Exception:
                 pass
             if body:
-                return body
+                s = str(body)
+                err = ('"states":"err"' in s.replace(' ', '') or "'states': 'err'" in s)
+                if not err:
+                    return body
+                # 站点明确报错：区分「号码日限」和「图形码错」，前者换图也没用
+                if '天级流控' in s or 'BUSINESS_LIMIT' in s:
+                    logger.info('创配失败：站点短信通道触发号码天级流控（该号码今日额度已用完），换码无用')
+                    return None
+                if '图形验证码' in s:
+                    logger.info(f'创配第{attempt}次：图形验证码错误，换一张重试')
+                else:
+                    logger.info(f'创配失败：{s[:140]}')
+                    return None
         # 失败：点图换一张再试
         try:
             tab.run_js(refresh_js)
@@ -608,16 +620,24 @@ def jsdesign(tab, browser, phone, dry_run=True):
 
 
 def jlc(tab, browser, phone, dry_run=True):
-    """96 嘉立创：原 input.py f10 链路 —— 点「手机号注册」tab 图标 -> 填手机号
-    -> listen /send-security-code -> 按住 #nc_1_n1z 拖 380px -> 勾协议 -> 点提交
-    -> 浏览器发 /send-security-code。
-    站点现在没 #nc_1_n1z，改成点「下一步」弹阿里云滑条，且风控接口恒返回
-    code:102280『检测到当前环境有风险，需要安全验证！』。两种滑块都保留。"""
+    """96 嘉立创：https://passport.jlc.com/register
+    流程：tab 切「手机号注册」-> 填手机号 -> 勾「我已阅读并同意」-> 点「下一步」
+    -> 站点先调 /api/cas/secure/check-sms-risk 判环境（102280 需要安全验证），
+       同时弹出 **阿里云纯滑动条**（#aliyunCaptcha-sliding-body 392px，滑块 34px，
+       「请按住滑块，拖动到最右边」，不是拼图）-> 拖到最右 -> 站点调
+       /api/cas/captcha/v2/check-ali-captcha 做服务端验签 -> 通过后才会发短信。
+
+    手势：原始 CDP Input.dispatchMouseEvent，按下前悬停晃动、按住停顿、
+    先慢后快再减速、中途微停顿、末段回正；mousemove 全程 buttons=1。
+    （注意：即便客户端拖完，站点服务端仍可能回 checkSuccess=False「滑块验证失败」，
+      那是站点侧验签判定，日志里会明确写出来。）
+    """
     page = ('https://passport.jlc.com/register?appId=JLC_OSHWHUB&backCode=1'
             '&redirectUrl=https%3A%2F%2Foshwhub.com')
     tab.get(page, timeout=35)
     time.sleep(5)
-    # 原 f10 的 tab 图标选择器
+
+    # 1) 切「手机号注册」
     icon = _find(tab, '#__layout > div > div > div > main > div > div > div > div.text-center'
                       ' > div.flex.justify-center > button:nth-child(1) > div.icon', timeout=3)
     if icon:
@@ -625,64 +645,85 @@ def jlc(tab, browser, phone, dry_run=True):
     else:
         try:
             tab.run_js("""
+var hit=null;
 document.querySelectorAll('button,div,span').forEach(function(e){
-  if((e.textContent||'').trim()==='手机号注册') e.click();
+  if((e.textContent||'').trim()==='手机号注册') hit=e;
 });
+if(hit) hit.click();
 """)
         except Exception:
             pass
     time.sleep(2)
+
+    # 2) 手机号
     tel = None
     for _ in range(10):
-        tel = _find(tab, '#__layout > div > div > div > main > div > div > div > div.wrapper > form'
-                         ' > div:nth-child(1) > div > div > div > input',
-                    'tag:input@placeholder=请输入手机号码', timeout=1)
+        tel = _find(tab, 'tag:input@placeholder=请输入手机号码',
+                    'css=input[placeholder="请输入手机号码"]', timeout=2)
         if tel:
             break
-        time.sleep(1.5)
+        time.sleep(1)
     if not tel:
         logger.info('嘉立创失败：未找到手机号输入框'); return None
     _fill(tel, phone)
     if dry_run:
         logger.info('嘉立创 dry-run 通过'); return None
 
-    tab.listen.start(targets='/send-security-code')
-    # ---- 原 f10：有 #nc_1_n1z 就拖 380px，再勾协议点提交 ----
-    knob = _find(tab, '#nc_1_n1z', '#nc_2_n1z', timeout=2)
-    if knob:
-        logger.info('嘉立创：命中原始滑块 #nc_*_n1z，按原脚本拖 380px')
-        try:
-            _nc_slide(tab, knob, 380)
-            time.sleep(3)
-        except Exception as ex:
-            logger.info(f'嘉立创拖动异常：{type(ex).__name__}: {ex}')
-        try:
-            tab.run_js("""
-document.querySelectorAll('label span.el-checkbox__input > span, input[type=checkbox]').forEach(function(e){
-  if(e && !(e.checked)) e.click();
-});
-""")
-        except Exception:
-            pass
-        sub = _find(tab, '#__layout > div > div > div > main > div > div > div > div.wrapper > form'
-                        ' > div:nth-child(3) > div > div > button > span', 'text=下一步', timeout=6)
-        if sub:
-            _click(sub)
-        body = _wait_pkt(tab, '嘉立创', ['send-security-code'], timeout=10)
-        try:
-            tab.listen.stop()
-        except Exception:
-            pass
-        if body:
-            return body
-    else:
-        logger.info('嘉立创：原 f10 的 #nc_1_n1z 已下线，改走「下一步」+ 阿里云滑条')
-
-    # ---- 兜底：勾协议 -> 下一步 -> 阿里云滑条 -> check-sms-risk ----
+    # 3) 勾「我已阅读并同意」
     try:
-        tab.run_js("var b=document.querySelector('input[type=checkbox]'); if(b&&!b.checked) b.click();")
+        tab.run_js("var c=document.querySelector('input[type=checkbox]');"
+                   "if(c&&!c.checked) c.click();")
     except Exception:
         pass
+    time.sleep(0.5)
+
+    def _mouse(kind, x, y, buttons=1):
+        tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
+                    button='left', buttons=int(buttons), clickCount=1)
+
+    def _slide():
+        """拖阿里云纯滑条；返回拖距（0 表示没找到）。"""
+        knob = _find(tab, 'css=#aliyunCaptcha-sliding-slider', timeout=8)
+        body_el = _find(tab, 'css=#aliyunCaptcha-sliding-body', timeout=3)
+        if not (knob and body_el):
+            return 0
+        kw, kh = knob.rect.size
+        kx, ky = knob.rect.location
+        bx = body_el.rect.location[0]
+        dist = float(body_el.rect.size[0]) - (kx - bx) - float(kw)
+        cx, cy = kx + kw / 2.0, ky + kh / 2.0
+        for _ in range(3):
+            _mouse('mouseMoved', cx + random.uniform(-6, 6), cy + random.uniform(-4, 4), 0)
+            time.sleep(random.uniform(0.08, 0.18))
+        _mouse('mouseMoved', cx, cy, 0)
+        time.sleep(random.uniform(0.15, 0.26))
+        _mouse('mousePressed', cx, cy, 1)
+        time.sleep(random.uniform(0.18, 0.3))
+        n = random.randint(34, 46)
+        total = random.uniform(1.0, 1.6)
+        cur = 0.0
+        for i in range(1, n + 1):
+            p = i / float(n)
+            if p < 0.25:
+                e = 0.08 * (p / 0.25) ** 2
+            elif p < 0.85:
+                e = 0.08 + (p - 0.25) * 1.23
+            else:
+                e = 0.818 + 0.182 * (1 - ((1 - p) / 0.15) ** 2)
+            target = dist * min(1.0, e)
+            dx = target - cur
+            _mouse('mouseMoved', cx + cur + dx, cy + random.uniform(-0.6, 0.6), 1)
+            cur += dx
+            time.sleep(total / n * random.uniform(0.6, 1.4))
+            if i in (7, 15):
+                time.sleep(random.uniform(0.08, 0.16))
+        _mouse('mouseMoved', cx + dist, cy, 1)
+        time.sleep(random.uniform(0.12, 0.2))
+        _mouse('mouseReleased', cx + dist, cy, 0)
+        return dist
+
+    # 4) 下一步 -> 风控 + 弹滑条 -> 拖 -> 等服务端验签/发码
+    tab.listen.start()
     nxt = _find(tab, 'text=下一步', timeout=6)
     if nxt:
         _click(nxt)
@@ -690,26 +731,59 @@ document.querySelectorAll('label span.el-checkbox__input > span, input[type=chec
         try:
             tab.run_js("""
 var hit=null;
-document.querySelectorAll('button,span,div').forEach(function(e){
-  var t=(e.textContent||'').trim(); var r=e.getBoundingClientRect();
-  if(t==='下一步' && r.width>0 && r.height>0) hit=e;
+document.querySelectorAll('button').forEach(function(e){
+  if((e.innerText||'').trim()==='下一步') hit=e;
 });
 if(hit) hit.click();
 """)
         except Exception:
             pass
-    time.sleep(3)
-    body = _send_any(tab, '嘉立创', phone, ['check-sms-risk', 'send-security-code'],
-                     lambda: None, timeout=8)
-    try:
-        ok_slider = _aliyun_slider(tab, '嘉立创')
-    except Exception:
-        ok_slider = False
-    if body and '102280' in str(body):
-        logger.info('嘉立创失败：站点风控 102280（检测到当前环境有风险），阿里云滑条 '
-                    f'{"已通过" if ok_slider else "未通过"}，属服务端环境判定，不硬攻')
-    return body
+    time.sleep(4)
 
+    dist = _slide()
+    if dist:
+        logger.info(f'嘉立创：已拖动阿里云滑条 {dist:.0f}px')
+    else:
+        logger.info('嘉立创：未出现阿里云滑条')
+
+    check_body = None
+    sms_body = None
+    end = time.time() + 16
+    while time.time() < end:
+        try:
+            pkt = tab.listen.wait(timeout=1)
+        except Exception:
+            continue
+        if not pkt:
+            continue
+        u = str(pkt.url)
+        try:
+            body = pkt.response.body
+        except Exception:
+            body = None
+        if 'check-ali-captcha' in u:
+            check_body = body
+            logger.info(f'嘉立创：验签返回 {str(body)[:160]}')
+        elif 'send-security-code' in u:
+            sms_body = body
+            logger.info(f'----嘉立创{mask_phone(phone)}----：{str(body)[:200]}')
+            break
+    try:
+        tab.listen.stop()
+    except Exception:
+        pass
+
+    if sms_body is not None:
+        return sms_body
+    if check_body is not None and 'checkSuccess' in str(check_body) and 'False' not in str(check_body):
+        # 验签过了但没抓到发码响应，等一会儿再说
+        time.sleep(3)
+        return {'note': '验签通过', 'check': check_body}
+    if check_body is not None:
+        logger.info('嘉立创失败：站点服务端验签未通过（滑块验证失败），非拖拽距离问题')
+        return None
+    logger.info('嘉立创失败：未拿到验签/发码响应')
+    return None
 
 def elecfans(tab, browser, phone, dry_run=True):
     """97 电子发烧友：注册表单在 iframe(passport.elecfans.com/register)。
