@@ -92,3 +92,6 @@ def mathtool(tab, browser, phone, dry_run=True):
     if dry_run:
         logger.info('mathtool dry-run 通过'); return None
     return _capture(tab, 'send', lambda: _click(tab, btn), 'mathtool', phone)
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [mathtool]
