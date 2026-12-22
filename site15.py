@@ -353,28 +353,127 @@ def ms(tab, browser, phone, dry_run=True):
 
 
 def shangliao(tab, browser, phone, dry_run=True):
-    """146 商量（商汤）：登录/注册 -> 手机号 -> /send-sms。"""
-    url = 'https://chat.sensetime.com/'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    entry = _find(tab, 'text=登录/注册')
-    if entry:
-        _click(tab, entry)
-        time.sleep(1)
-    tel = _find(tab, 'css=#normal_login_mobile')
-    btn = _find(tab, 'css=#normal_login > div:nth-child(2) > div > div > div > div > span '
-                   '> span.ant-input-suffix > button > span')
-    if not (tel and btn):
-        logger.info('商量失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
+    """146 商量（商汤）：https://chat.sensetime.com/
+
+    入口：右上角「登录/注册」-> 弹窗默认就是**验证码登录**
+    （`#normal_login_mobile` 手机号 + `#normal_login_sms_code` 验证码，
+     `#normal_login_agreement` 是同意《用户协议》《个人信息处理政策》的勾选框）
+    -> 勾上协议 -> 点「发送验证码」-> 站点直接发码，没有前置图形/滑块验证。
+
+    注意：弹窗有时是页面自己弹出来的（首页未登录会直接展示），
+    所以先找手机号框，找不到再去点右上角入口；发送按钮按文字找最内层的 BUTTON，
+    别用固定 CSS（antd 的层级会变）。
+    """
+    tab.get('https://chat.sensetime.com/', timeout=35)
+    time.sleep(3.5)
+
+    tel = _find(tab, 'css=#normal_login_mobile', timeout=6)
+    if not tel:
+        try:
+            tab.run_js("""
+(function(){
+  var all=document.querySelectorAll('a,button,span,div'), hit=null;
+  for (var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if (r.width>0 && r.y<140 && (t==='登录/注册'||t==='登录 / 注册'||t==='立即登录'||t==='登录')) hit=e;
+  }
+  if(hit) hit.click();
+})()""")
+        except Exception:
+            pass
+        time.sleep(2.5)
+        tel = _find(tab, 'css=#normal_login_mobile', timeout=6)
+    if not tel:
+        logger.info('商量失败：未找到手机号输入框'); return None
+
+    try:
+        tel.input(phone)
+    except Exception as ex:
+        logger.info(f'商量失败：手机号输入异常 {type(ex).__name__}: {ex}'); return None
+
+    # 勾选同意协议
+    try:
+        tab.run_js("""
+(function(){
+  var c=document.querySelector('#normal_login_agreement');
+  if(!c) return false;
+  if(!c.checked){
+    var l=c.closest('label') || c.parentElement;
+    if(l) l.click(); else c.click();
+  }
+  return !!c.checked;
+})()""")
+    except Exception:
+        pass
+    time.sleep(0.4)
+
     if dry_run:
         logger.info('商量 dry-run 通过'); return None
-    return _capture(tab, '/send-sms', lambda: _click(tab, btn), '商量', phone)
 
+    btn = _find(tab, 'text=发送验证码', timeout=4)
+    if not btn:
+        logger.info('商量失败：未找到「发送验证码」'); return None
 
+    tab.listen.start()
+    try:
+        _click(tab, btn)
+    except Exception:
+        try:
+            tab.run_js("""
+(function(){
+  var all=document.querySelectorAll('button,span,div'), cands=[];
+  for (var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if(t==='发送验证码' && r.width>0 && r.height>0) cands.push(e);
+  }
+  if(cands.length) cands[cands.length-1].click();
+})()""")
+        except Exception:
+            pass
 
+    body = None
+    end = time.time() + 12
+    while time.time() < end:
+        try:
+            p = tab.listen.wait(timeout=1)
+        except Exception:
+            continue
+        if not p:
+            continue
+        u = str(p.url)
+        if any(k in u for k in ('send-sms', 'sendSms', 'sms')):
+            try:
+                body = p.response.body
+            except Exception:
+                body = None
+            if body is not None:
+                break
+    try:
+        tab.listen.stop()
+    except Exception:
+        pass
 
-
+    if body is None:
+        logger.info('商量失败：未抓到发码响应'); return None
+    logger.info(f'----商量{mask_phone(phone)}----：{str(body)[:200]}')
+    # 站点响应是加密的 __data__，用按钮倒计时做二次确认
+    try:
+        cd = tab.run_js("""
+(function(){
+  var all=document.querySelectorAll('button,span'), out=[];
+  for (var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if(r.width>0 && t && t.length<14 && /秒|重发|重新发送/.test(t)) out.push(t);}
+  return out.join('|');})()""")
+        if cd:
+            logger.info(f'商量：按钮已进入倒计时（{cd}）')
+    except Exception:
+        pass
+    s = str(body)
+    bad = ('"code": 4' in s.replace(' ', '') or 'error' in s.lower() and 'success' not in s.lower())
+    if bad:
+        return None
+    return body
 
 def zaomeng(tab, browser, phone, dry_run=True):
     """149 造梦次元：dreama.fun/mine -> 登录造梦次元 -> 手机号 -> 获取验证码 -> 拼图滑块。
