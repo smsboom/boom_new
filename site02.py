@@ -1021,3 +1021,6 @@ def yiche(tab, browser, phone, dry_run=True):
         logger.info('易车失败：未拿到响应'); return None
     res = pkt.response.body
     logger.info(f'----易车----：{res}'); return res
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche]
