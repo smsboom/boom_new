@@ -458,3 +458,6 @@ def cttamsc(tab, browser, phone, dry_run=True):
     return _send(tab, '乒协', phone, 'sendMsg',
                  lambda: tab.run_js("""const e=[...document.querySelectorAll('span')].find(x=>(x.textContent||'').trim()==='获取验证码');if(e){e.click();return true}return false"""),
                  timeout=14)
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc]
