@@ -648,36 +648,50 @@ return (function(){
     if dry_run:
         logger.info('ncpssd dry-run 通过'); return None
 
-    try:
-        tab.run_js("window.scrollTo(0,0);")
-        time.sleep(0.4)
-        r = btn.rect
-        bx, by = r.location
-        bw, bh = r.size
-        cx, cy = bx + bw / 2.0, by + bh / 2.0
-        tab.run_cdp('Input.dispatchMouseEvent', type='mouseMoved', x=float(cx), y=float(cy),
-                    button='none', buttons=0)
-        time.sleep(0.15)
-        tab.run_cdp('Input.dispatchMouseEvent', type='mousePressed', x=float(cx), y=float(cy),
-                    button='left', buttons=1, clickCount=1)
-        time.sleep(0.1)
-        tab.run_cdp('Input.dispatchMouseEvent', type='mouseReleased', x=float(cx), y=float(cy),
-                    button='left', buttons=0, clickCount=1)
-    except Exception:
-        _click(btn)
+    # 主用 JS 点击（headless 下 CDP 合成鼠标偶发不生效），失败再用真实鼠标兜底
+    def _click_send():
+        try:
+            tab.run_js("window.scrollTo(0,0);")
+            time.sleep(0.3)
+            tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
+            return True
+        except Exception:
+            return False
+
+    def _mouse_send():
+        try:
+            r = btn.rect
+            bx, by = r.location
+            bw, bh = r.size
+            cx, cy = bx + bw / 2.0, by + bh / 2.0
+            tab.run_cdp('Input.dispatchMouseEvent', type='mouseMoved', x=float(cx), y=float(cy),
+                        button='none', buttons=0)
+            time.sleep(0.15)
+            tab.run_cdp('Input.dispatchMouseEvent', type='mousePressed', x=float(cx), y=float(cy),
+                        button='left', buttons=1, clickCount=1)
+            time.sleep(0.1)
+            tab.run_cdp('Input.dispatchMouseEvent', type='mouseReleased', x=float(cx), y=float(cy),
+                        button='left', buttons=0, clickCount=1)
+            return True
+        except Exception:
+            try:
+                _click(tab, btn)
+                return True
+            except Exception:
+                return False
+
+    _click_send()
 
     tab.listen.start()
     try:
-        for attempt in range(1, 7):
+        for attempt in range(1, 8):
             if attempt == 1:
                 src = _open_modal()
+            elif attempt == 2:
+                _mouse_send()
+                src = _open_modal()
             else:
-                try:
-                    tab.run_js("window.scrollTo(0,0);")
-                    time.sleep(0.3)
-                    tab.run_js("var e=document.getElementById('gainCodeBtn');if(e)e.click();")
-                except Exception:
-                    pass
+                _click_send()
                 src = _open_modal()
             if not src:
                 # 真实鼠标那次可能被遮挡，兜底 JS 点一次
