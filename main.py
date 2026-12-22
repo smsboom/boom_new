@@ -2,11 +2,11 @@ import os
 import argparse
 from datetime import datetime
 from common import safe_execute, save_results, update_readme_success_rate
-from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou
-from site02 import doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
+from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou
+from site02 import kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
 from site03 import leyuan233, qyiliao, sd, sftc, wyyyx, ycy
 from site04 import aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz
-from site05 import acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai
+from site05 import acfun, latexlive, cotticoffee, qingtu, flowus, ibiling, wenxiaobai
 from site06 import jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc
 from site07 import yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
 from site08 import renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol
@@ -25,9 +25,9 @@ from site16 import mathtool
 from site17 import jisilu
 
 # 按序号排列的完整清单：每 10 个一个文件 site01~site15
-SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xhs, xueqiu, juliang, tuxi, shuidichou,
-         doubao, kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
-         leyuan233, qyiliao, sd, sftc, wyyyx, ycy, aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz, acfun, latexlive, baoyueai, cotticoffee, qingtu, flowus, pic49, ibiling, doudou, wenxiaobai,
+SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou,
+         kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
+         leyuan233, qyiliao, sd, sftc, wyyyx, ycy, aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz, acfun, latexlive, cotticoffee, qingtu, flowus, ibiling, wenxiaobai,
          jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc,
          yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc,
          renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol,
