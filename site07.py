@@ -134,47 +134,159 @@ def heimaohui(tab, browser, phone, dry_run=True):
 
 
 def c3yun(tab, browser, phone, dry_run=True):
-    """64 3C云：注册页 #phoneInp -> OCR 图形验证码 #allow_register_phone_captcha
-    填入 #captcha_allow_register_phone_captcha -> 勾协议 -> 获取验证码，
-    接口 POST /register_phone_send。"""
-    tab.get('https://www.3cccy.com/register', timeout=25)
+    """64 3C云：https://www.3cccy.com/register
+
+    表单：#phoneInp 手机号 + #allow_register_phone_captcha 图形码
+    + #captcha_allow_register_phone_captcha 输入框 + #agreePrivacy 协议
+    -> 点「获取验证码」-> `POST /register_phone_send`（body: mk/phone/phone_code/captcha）。
+
+    图形码坑（2026-12-22 实测）：
+      - 图片是 **200x62** 的 PNG，页面上被 CSS 拉成 274x46，
+        直接截元素图再 OCR 会得到乱码（「三三乙一」那种），
+        必须用 `img.src`（data:image/png;base64,...）里的原图；
+      - 4 位扭曲字符，单模型偶尔看错（3527 / 362k），
+        用「原图 / 2倍+Otsu / 开运算去噪」×「标准模型 / beta 模型」投票取多数，
+        实测能稳定过验证码；
+      - 码错时站点回 400「图形验证码有误」并自动换一张，所以失败就重读重试；
+        若回的是「验证码发送失败」，那是站点短信通道的问题，换码也没用，直接返回。
+    """
+    import base64
+    import io
+
+    try:
+        import cv2
+        import ddddocr
+        import numpy as np
+        from PIL import Image
+    except Exception as ex:
+        logger.info(f'3C云失败：缺少 OCR 依赖 {ex}'); return None
+
+    tab.get('https://www.3cccy.com/register', timeout=30)
     time.sleep(2)
-    tel = _find(tab, 'css=#phoneInp', timeout=5)
+    tel = _find(tab, 'css=#phoneInp', timeout=6)
     if not tel:
         logger.info('3C云失败：未找到手机号输入框'); return None
     tel.input(phone)
     if dry_run:
         logger.info('3C云 dry-run 通过'); return None
-    # 图形验证码 OCR（截图走内存 bytes，不落盘污染仓库）
-    if ddddocr:
-        try:
-            img = tab.ele('css=#allow_register_phone_captcha', timeout=3)
-            if img:
-                raw = img.get_screenshot()
-                if isinstance(raw, str):  # 老版本返回路径
-                    raw = open(raw, 'rb').read()
-                ocr = ddddocr.DdddOcr(show_ad=False)
-                ocr.set_ranges(3)
-                code = ocr.classification(raw)
-                if isinstance(code, dict):
-                    code = ''.join(code['charsets'][i.index(max(i))] for i in code['probability'])
-                logger.info(f'3C云 OCR 识别：{code}')
-                cap = _find(tab, 'css=#captcha_allow_register_phone_captcha', timeout=3)
-                if cap:
-                    cap.input(code)
-        except Exception as ex:
-            logger.info(f'3C云 OCR 跳过：{type(ex).__name__}: {ex}')
-    agree = _find(tab, 'css=#agreePrivacy', timeout=2)
-    if agree:
-        try:
-            if not agree.is_checked():
-                agree.click(by_js=True)
-        except Exception:
-            _click(agree)
-    return _send(tab, '3C云', phone, 'register_phone_send',
-                 lambda: _click(_find(tab, 'text=获取验证码', timeout=4)),
-                 timeout=14)
 
+    ocr = ddddocr.DdddOcr(show_ad=False)
+    try:
+        beta = ddddocr.DdddOcr(show_ad=False, beta=True)
+    except Exception:
+        beta = None
+
+    def read_captcha():
+        """取图形码原图 bytes：优先 data URI，兜底 canvas。"""
+        src = str(tab.run_js(
+            "var e=document.getElementById('allow_register_phone_captcha');"
+            "return e?e.src:'';") or '')
+        if src.startswith('data:'):
+            try:
+                return base64.b64decode(src.split(',', 1)[1])
+            except Exception:
+                return None
+        b64 = tab.run_js(
+            "var e=document.getElementById('allow_register_phone_captcha');"
+            "if(!e)return '';"
+            "try{var c=document.createElement('canvas');c.width=e.naturalWidth;"
+            "c.height=e.naturalHeight;c.getContext('2d').drawImage(e,0,0);"
+            "return c.toDataURL('image/png').split(',')[1];}catch(err){return '';}")
+        try:
+            return base64.b64decode(b64) if b64 else None
+        except Exception:
+            return None
+
+    def ocr_vote(png):
+        """多形态 × 多模型投票。"""
+        im = Image.open(io.BytesIO(png)).convert('L')
+        arr = np.array(im)
+        variants = []
+        buf = io.BytesIO(); im.save(buf, format='PNG'); variants.append(buf.getvalue())
+        try:
+            big = cv2.resize(arr, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+            _, th = cv2.threshold(big, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            buf = io.BytesIO(); Image.fromarray(th).save(buf, format='PNG'); variants.append(buf.getvalue())
+            op = cv2.morphologyEx(arr, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+            buf = io.BytesIO(); Image.fromarray(op).save(buf, format='PNG'); variants.append(buf.getvalue())
+        except Exception:
+            pass
+        votes = {}
+        for v in variants:
+            for o in (ocr, beta):
+                if o is None:
+                    continue
+                try:
+                    r = (o.classification(v) or '').strip()
+                except Exception:
+                    continue
+                r = ''.join(ch for ch in r if ch.isalnum())
+                if 3 <= len(r) <= 5:
+                    votes[r] = votes.get(r, 0) + 1
+        if not votes:
+            return ''
+        return sorted(votes.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+
+    def click_send():
+        return tab.run_js(
+            "var es=[...document.querySelectorAll('a,button,span,div')]"
+            ".filter(function(e){return (e.innerText||'').trim()==='获取验证码'"
+            " && e.getBoundingClientRect().width>0;});"
+            "if(!es.length)return false;es[es.length-1].click();return true;")
+
+    last = None
+    for attempt in range(1, 7):
+        png = read_captcha()
+        if not png:
+            logger.info(f'3C云第{attempt}次：没取到图形码'); time.sleep(1); continue
+        code = ocr_vote(png)
+        if not code:
+            logger.info(f'3C云第{attempt}次：图形码没识别出来'); time.sleep(1); continue
+        cap = _find(tab, 'css=#captcha_allow_register_phone_captcha', timeout=3)
+        if not cap:
+            logger.info('3C云失败：未找到图形码输入框'); return None
+        try:
+            cap.input(code)
+        except Exception:
+            _fill(cap, code)
+        agree = _find(tab, 'css=#agreePrivacy', timeout=2)
+        if agree:
+            try:
+                if not agree.is_checked():
+                    agree.click(by_js=True)
+            except Exception:
+                _click(agree)
+        tab.listen.start(targets='register_phone_send')
+        body = None
+        try:
+            click_send()
+            pkt = tab.listen.wait(timeout=12)
+            if pkt:
+                body = pkt.response.body
+        except Exception as ex:
+            logger.info(f'3C云第{attempt}次：点击异常 {type(ex).__name__}: {ex}')
+        finally:
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+        last = body
+        s = str(body)
+        logger.info(f'3C云第{attempt}次：图形码 {code} -> {s[:160]}')
+        if body is None:
+            time.sleep(1.5)
+            continue
+        if ('"status":200' in s.replace(' ', '')) or ('成功' in s and '失败' not in s):
+            return body
+        if '图形验证码' in s or '验证码有误' in s:
+            time.sleep(1.5)      # 站点已换图，重读重试
+            continue
+        if '发送失败' in s:
+            logger.info(f'3C云失败：站点短信通道返回「发送失败」（图形码已通过），非识别问题')
+            return None
+        time.sleep(1.5)
+    logger.info('3C云失败：多次尝试仍未发码')
+    return last if False else None
 
 def jcloud(tab, browser, phone, dry_run=True):
     """65 交大云：注册页 #phone -> div.btn.send 发送验证码，
