@@ -730,3 +730,6 @@ def hhax(tab, browser, phone, dry_run=True):
         logger.info(f'韩红失败：{s[:160]}')
         return None
     return sms_body
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, hhax]
