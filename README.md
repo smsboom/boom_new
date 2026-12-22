@@ -262,7 +262,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 100 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/11） |
 | 101 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 22.2%（2/9） |
 | 102 | hua | 花礼网 | ✅ 后台自动过极验 → POST /SmsAuthenCode/SendV3 返回「验证码已经发送到」 | 77.8%（7/9） |
-| 103 | meifeiyi | 美非遗 | ✅ 2026-12-22 修复：直接开 reg.html 主路径（表单完整独立），首页「免费注册」弹窗兜底；实测 POST / m=wxsite&mod=reg&a=code 返回 {"code":"200","msg":"success"} | — |
+| 103 | meifeiyi | 美非遗 | ✅ 2026-12-22 修复：直接开 reg.html 主路径（表单完整独立），首页「免费注册」弹窗兜底；实测 POST / m=wxsite&mod=reg&a=code 返回 {"code":"200","msg":"success"} | 25.0%（2/8） |
 
 ### `site14.py`（131-140）
 
@@ -294,6 +294,6 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 120 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 100.0%（4/4） |
 | 121 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 0.0%（0/2） |
 | 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | 100.0%（1/1） |
-| 123 | cv52 | 职徒简历52cv | ✅ 2026-12-22 实测：无头 UA 会被 403，先 Network.setUserAgentOverride 成桌面 Chrome + 抹 webdriver；register 页填手机号 → 勾协议 → 点「获取短信验证码」→ AJ-Captcha blockPuzzle 滑块（背景 310×155 + 拼图块），掩码模板匹配找缺口、按「缺口x × 显示宽/原图宽」拖 .verify-move-block（不要再减拼图块偏移）→ /captcha/check 0000 → /user/login/v4/getRegisterSMSVerificationCode 回 code 1000 success:true | — |
+| 123 | cv52 | 职徒简历52cv | ✅ 2026-12-22 实测：无头 UA 会被 403，先 Network.setUserAgentOverride 成桌面 Chrome + 抹 webdriver；register 页填手机号 → 勾协议 → 点「获取短信验证码」→ AJ-Captcha blockPuzzle 滑块（背景 310×155 + 拼图块），掩码模板匹配找缺口、按「缺口x × 显示宽/原图宽」拖 .verify-move-block（不要再减拼图块偏移）→ /captcha/check 0000 → /user/login/v4/getRegisterSMSVerificationCode 回 code 1000 success:true | 100.0%（1/1） |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，并在该文件末尾的 `FUNCTIONS` 清单里加上函数名即可（main.py 自动汇总）。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
