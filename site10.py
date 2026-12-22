@@ -948,3 +948,6 @@ def _find_frame(tab, key):
                 return f
         time.sleep(1.5)
     return None
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [idcyq, onezhlogin, jsdesign, jlc, elecfans, tuanjie, zcool]
