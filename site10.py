@@ -406,6 +406,11 @@ if(hit) hit.click();
                     return None
                 if '图形验证码' in s:
                     logger.info(f'创配第{attempt}次：图形验证码错误，换一张重试')
+                elif '频率太高' in s or '分钟后再' in s:
+                    # 和 onezh 共用同一阿里云账号 + 同一号码，连跑必然撞 1 分钟频控
+                    logger.info('创配：触发 1 分钟频控，等 65s 再试')
+                    time.sleep(65)
+                    continue
                 else:
                     logger.info(f'创配失败：{s[:140]}')
                     return None

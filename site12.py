@@ -143,18 +143,19 @@ def _tcaptcha_word_points(img_bytes, words):
 def ccf(tab, browser, phone, dry_run=True):
     """111 中国计算机学会（新登录中心）：https://passport.ccf.org.cn/sso/login?from=
 
-    流程：切「短信登录」-> 填手机号 -> 勾选《CCF用户隐私政策》-> 点「获取验证码」
-    -> 站点 GET /sso/captcha/?phone=<号> 返回 {image1: 背景, image2: 拼图块(带 alpha)}，
-       页面弹「拖动按钮完成上方拼图验证」(#drag-box) -> 拖到位后前端
-       POST /sso/captcha/verify {x, width, phone}，success 才真正发短信。
+    流程：短信登录 -> 手机号 -> 勾《CCF用户隐私政策》-> 获取验证码
+    -> GET /sso/captcha/?phone= 返回 {image1: 背景, image2: 拼图块}，弹「拖动按钮完成上方拼图验证」
+       (#drag-box) -> 拖到位后前端 POST /sso/captcha/verify {x, width, phone} -> success 才发码。
 
-    两个坑（实测）：
-      1) 前端 x = pageX - dragX - clickOffsetX，其中 dragX 是弹窗打开那一刻缓存的
-         盒子位置；弹窗有入场动画，所以上报的 x 会比实际拖动距离固定多出约 15px。
-         这里先做一次「标定拖」，用 XHR 钩子读出上报的 x，算出偏差 err，
-         之后每次按「缺口 - err」精确拖。
-      2) 缺口是背景图上一块"压暗"区域：在拼图块所在的 y 带里找最暗的等宽窗口，
-         再和色度模板匹配互相印证，两者一致才采信。
+    定位缺口的关键改动：以前用「最暗窗口」+「色度模板」投票，背景里大片暗部会把最暗窗口带偏，
+    两者经常 4 个答案打架（日志里 [6,211,138,108] 这种）。现在改用**局部压暗**：
+        dark = GaussianBlur(gray, 9) - gray      # 正 = 比周围暗
+      缺口是"压暗块"，整块都会是较大正值，而大片暗区的内部 blur≈gray 接近 0，
+      再用拼图块 alpha 当模板做 TM_CCORR 求和，取极值就是缺口。
+      色度票只用来交叉印证、写日志。
+
+    前端 x = pageX - dragX - clickOffsetX，dragX 是弹窗打开瞬间缓存的，固定差约 15px，
+    这里先做一次标定拖、用 XHR 钩子读上报的 x 算偏差，再按「缺口 - 偏差」重拖。
     """
     import base64
     import io
@@ -181,61 +182,85 @@ def ccf(tab, browser, phone, dry_run=True):
             return None, None
         y0, y1 = int(ys.min()), int(ys.max()) + 1
         x0, x1 = int(xs.min()), int(xs.max()) + 1
-        piece = pc[y0:y1, x0:x1, :3]
-        mask = (a[y0:y1, x0:x1] > 30).astype(np.uint8) * 255
+        mask = (a[y0:y1, x0:x1] > 30).astype(np.uint8)
         h, w = mask.shape
         if h < 5 or w < 5:
             return None, None
 
-        # 方法一：y 带里最暗的等宽窗口
-        band = cv2.cvtColor(bg[y0:y1], cv2.COLOR_RGB2GRAY).astype(np.float32)
-        col = band.mean(axis=0)
-        dark_x = min((float(col[i:i + w].mean()), i) for i in range(0, len(col) - w))[1]
+        gray = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY).astype(np.float32)
+        blur = cv2.GaussianBlur(gray, (0, 0), 9)
+        dark = blur - gray                     # 正 = 比周围暗
+        band = dark[y0:y1]
+        tmpl = mask.astype(np.float32)
+        m = cv2.matchTemplate(band, tmpl, cv2.TM_CCORR)   # 窗口内 dark 之和
+        _, mx, _, loc = cv2.minMaxLoc(m)
+        dark_x = int(loc[0])
 
-        # 方法二：色度掩码模板匹配（对整体明暗免疫）
+        # 色度交叉验证（仅记录 + 兜底）
+        piece = pc[y0:y1, x0:x1, :3]
+        msk = (mask * 255).astype(np.uint8)
+
         def chroma(img, ch):
             tot = img.astype(np.float32).sum(axis=2, keepdims=True) + 1e-6
             return (img.astype(np.float32) / tot)[:, :, ch]
 
         votes = []
         for ch in (0, 1, 2):
-            m = cv2.matchTemplate(chroma(bg, ch), chroma(piece, ch),
-                                  cv2.TM_CCORR_NORMED, mask=mask)
-            _, _, _, loc = cv2.minMaxLoc(m)
-            votes.append(int(loc[0]))
-        m2 = cv2.matchTemplate(cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY),
-                               cv2.cvtColor(piece, cv2.COLOR_RGB2GRAY),
-                               cv2.TM_CCOEFF_NORMED, mask=mask)
-        _, _, _, loc2 = cv2.minMaxLoc(m2)
-        votes.append(int(loc2[0]))
-        mode_x = max(set(votes), key=votes.count)
-        agree = abs(mode_x - dark_x) <= 6
-        x = dark_x if agree else mode_x
-        logger.info(f'CCF 缺口：暗块={dark_x} 色度票={votes} 取 {x}（{"互相印证" if agree else "有分歧"}）')
-        return x - x0, bg.shape[1]
+            try:
+                mm = cv2.matchTemplate(chroma(bg, ch), chroma(piece, ch),
+                                       cv2.TM_CCORR_NORMED, mask=msk)
+                _, _, _, l2 = cv2.minMaxLoc(mm)
+                votes.append(int(l2[0]))
+            except Exception:
+                pass
+        mode_x = max(set(votes), key=votes.count) if votes else dark_x
+        agree = abs(mode_x - dark_x) <= 8
+        logger.info(f'CCF 缺口：压暗={dark_x} 色度票={votes} 取 {dark_x}'
+                    f'（{"互相印证" if agree else "有分歧"}）')
+        return dark_x - x0, bg.shape[1]
 
     def _mouse(kind, x, y, buttons=1):
         tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
                     button='left', buttons=int(buttons), clickCount=1)
 
+    def _box_left():
+        try:
+            v = tab.run_js("""
+return (function(){var e=document.querySelector('#drag-box');
+  if(!e) return ''; var t=e.style.left||e.style.transform||'';
+  return t+'|'+Math.round(e.getBoundingClientRect().x);})()""")
+            return str(v or '')
+        except Exception:
+            return ''
+
     def _drag(dist):
+        """拖动，并确认盒子真的动了。"""
+        time.sleep(1.2)          # 等弹层入场动画结束，否则按下点会落在移动中的元素上
         box = _find(tab, 'css=#drag-box', timeout=6)
         if not box:
             return False
+        before = _box_left()
         bx, by = box.rect.location
         bw, bh = box.rect.size
         cx, cy = bx + bw / 2.0, by + bh / 2.0
-        _mouse('mouseMoved', cx, cy, 0)
-        time.sleep(0.15)
-        _mouse('mousePressed', cx, cy, 1)
-        time.sleep(random.uniform(0.12, 0.2))
-        n = random.randint(28, 36)
-        for i in range(1, n + 1):
-            p = i / float(n)
-            _mouse('mouseMoved', cx + dist * p, cy + random.uniform(-0.5, 0.5), 1)
-            time.sleep(random.uniform(0.02, 0.045))
-        _mouse('mouseReleased', cx + dist, cy, 0)
-        return True
+        for attempt in range(2):
+            px = cx if attempt == 0 else bx + 2      # 第二次贴左边按，减小 clickOffset 影响
+            _mouse('mouseMoved', px, cy, 0)
+            time.sleep(0.15)
+            _mouse('mousePressed', px, cy, 1)
+            time.sleep(random.uniform(0.12, 0.2))
+            n = random.randint(26, 34)
+            for i in range(1, n + 1):
+                p = i / float(n)
+                _mouse('mouseMoved', px + dist * p, cy + random.uniform(-0.5, 0.5), 1)
+                time.sleep(random.uniform(0.02, 0.045))
+            _mouse('mouseReleased', px + dist, cy, 0)
+            time.sleep(0.8)
+            if _box_left() != before:
+                return True
+            logger.info('CCF：盒子没动，重按一次')
+            time.sleep(0.5)
+        return False
 
     def _wait_captcha(timeout=8):
         end = time.time() + timeout
@@ -256,7 +281,7 @@ def ccf(tab, browser, phone, dry_run=True):
         return None
 
     def _wait_verify(timeout=10):
-        """返回 (x_上报, success)。"""
+        """返回 (x_上报, ok)。"""
         end = time.time() + timeout
         while time.time() < end:
             try:
@@ -270,7 +295,7 @@ def ccf(tab, browser, phone, dry_run=True):
                 try:
                     ok = 'true' in str(p.response.body).replace(' ', '').split('success":')[1][:5]
                 except Exception:
-                    pass
+                    ok = False
                 try:
                     x = json.loads(p.request.postData or '{}').get('x')
                 except Exception:
@@ -278,23 +303,8 @@ def ccf(tab, browser, phone, dry_run=True):
                 return x, ok
         return None, None
 
-    def _autofill():
-        """填手机号 + 勾隐私政策。"""
-        tel = _find(tab, 'css=input[placeholder^="请输入手机号"]', timeout=6)
-        if not tel:
-            return False
-        _fill(tel, phone)
-        try:
-            tab.run_js("var c=document.querySelector('input[type=checkbox]');"
-                       "if(c&&!c.checked) c.click();")
-        except Exception:
-            pass
-        time.sleep(0.4)
-        return True
-
     tab.get(URL, timeout=35)
     time.sleep(4)
-    # 切「短信登录」
     try:
         hit = tab.run_js("""
 var hit=null;
@@ -306,12 +316,20 @@ if(hit){hit.click(); return true;} return false;""")
     if not hit:
         logger.info('CCF失败：未找到「短信登录」'); return None
     time.sleep(2)
-    if not _autofill():
+    tel = _find(tab, 'css=input[placeholder^="请输入手机号"]', timeout=6)
+    if not tel:
         logger.info('CCF失败：未找到手机号输入框'); return None
+    _fill(tel, phone)
+    try:
+        tab.run_js("var c=document.querySelector('input[type=checkbox]');"
+                   "if(c&&!c.checked) c.click();")
+    except Exception:
+        pass
+    time.sleep(0.5)
     if dry_run:
         logger.info('CCF dry-run 通过'); return None
 
-    # 用 XHR 钩子记录 verify 请求体，便于标定偏差
+    # XHR 钩子：记录 verify 请求体（拿上报的 x）
     try:
         tab.run_js("""
 (function(){
@@ -338,7 +356,7 @@ if(hit) hit.click();""")
 
     cap = _wait_captcha()
     if not cap:
-        logger.info('CCF失败：没拿到拼图接口数据'); 
+        logger.info('CCF失败：没拿到拼图接口数据')
         try:
             tab.listen.stop()
         except Exception:
@@ -362,22 +380,21 @@ if(hit) hit.click();""")
             pass
         return None
     target = off * width / float(iw)
-    _drag(target)
+    moved = _drag(target)
     rep_x, ok = _wait_verify()
     err = (float(rep_x) - target) if rep_x is not None else 0.0
-    logger.info(f'CCF 标定：目标 {target:.1f}，站点上报 {rep_x}，偏差 {err:.1f}')
+    logger.info(f'CCF 标定：目标 {target:.1f}，上报 {rep_x}，偏差 {err:.1f}，拖动生效={moved}')
 
     for attempt in range(2, 5):
         if ok:
             break
-        time.sleep(1.2)
+        time.sleep(1.0)
         try:
             tab.run_js("window.__vreq=[];")
         except Exception:
             pass
-        cap = _wait_captcha(timeout=6)
+        cap = _wait_captcha(timeout=7)
         if not cap:
-            # 再点一次「获取验证码」触发新图
             try:
                 tab.run_js("""
 var hit=null;
@@ -386,7 +403,7 @@ document.querySelectorAll('button,span,a,div').forEach(function(e){
 if(hit) hit.click();""")
             except Exception:
                 pass
-            cap = _wait_captcha(timeout=6)
+            cap = _wait_captcha(timeout=7)
         if not cap:
             logger.info(f'CCF第{attempt}次：拿不到新拼图')
             continue
@@ -395,22 +412,21 @@ if(hit) hit.click();""")
             continue
         t2 = off * width / float(iw)
         d2 = max(0.0, t2 - err)
-        _drag(d2)
+        moved = _drag(d2)
         rep_x, ok = _wait_verify()
         logger.info(f'CCF第{attempt}次：缺口 {t2:.1f}，拖 {d2:.1f}，上报 {rep_x}，'
-                    f'{"通过" if ok else "未通过"}')
+                    f'{"通过" if ok else "未通过"}，生效={moved}')
         if rep_x is not None:
             err = float(rep_x) - d2
 
     if not ok:
-        logger.info('CCF失败：图形验证未通过（缺口定位可能不准）')
+        logger.info('CCF失败：图形验证未通过')
         try:
             tab.listen.stop()
         except Exception:
             pass
         return None
 
-    # 验证通过后站点会自动发码，等发码响应
     body = None
     end = time.time() + 15
     while time.time() < end:
@@ -435,6 +451,7 @@ if(hit) hit.click();""")
     if body is not None:
         logger.info(f'----CCF{mask_phone(phone)}----：{str(body)[:200]}')
     return body
+
 
 # ---------------------------------------------------------------- 112
 
