@@ -80,7 +80,20 @@ return (function(){
 
 
 def _grab_captcha(tab):
-    """把 seccode 里的图形码用 canvas 转成 PNG bytes。"""
+    """把 seccode 里的图形码用 canvas 转成 PNG bytes（先等图片加载完）。"""
+    for _ in range(10):
+        ready = False
+        try:
+            ready = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.modal.seccode .seccode_img img');
+  return !!(img && img.complete && (img.naturalWidth||img.width)>20 && img.src);
+})()""")
+        except Exception:
+            ready = False
+        if ready:
+            break
+        time.sleep(0.3)
     try:
         data = tab.run_js("""
 return (function(){
@@ -94,10 +107,10 @@ return (function(){
 })()""")
     except Exception:
         return b''
-    import base64
     if not (isinstance(data, str) and data.startswith('data:image')):
         return b''
     try:
+        import base64
         return base64.b64decode(data.split(',', 1)[1])
     except Exception:
         return b''
@@ -146,36 +159,68 @@ def _wait_pkt(tab, needles, timeout=8):
     return None, None
 
 
-def _pass_captcha(tab, tries=8):
+def _drain(tab, quiet=0.15):
+    """把监听队列里已有的包读掉，避免把上一次的响应当成本次的。"""
+    while True:
+        try:
+            p = tab.listen.wait(timeout=quiet)
+        except Exception:
+            return
+        if not p:
+            return
+
+
+def _ocr_best(raw):
+    """ddddocr 多尺度识别，优先取 6 位的（集思录图形码是 6 位）。"""
+    out = []
+    try:
+        out.append(_ocr_img(raw))
+    except Exception:
+        pass
+    try:
+        import io as _io
+        from PIL import Image
+        im = Image.open(_io.BytesIO(raw)).convert('RGB')
+        im2 = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+        buf = _io.BytesIO()
+        im2.save(buf, format='PNG')
+        out.append(_ocr_img(buf.getvalue()))
+    except Exception:
+        pass
+    out = [c for c in out if c]
+    for c in out:
+        if len(c) == 6:
+            return c
+    return out[-1] if out else ''
+
+
+def _pass_captcha(tab, tries=10):
     """刷图形码直到 check_code_verify 返回 200。"""
     for attempt in range(1, tries + 1):
+        _drain(tab)
         raw = _grab_captcha(tab)
         if not raw:
             logger.info('集思录：没取到图形码')
             return False
-        code = _ocr_img(raw)
-        if not code:
+        code = _ocr_best(raw)
+        if not code or len(code) < 4:
             _refresh_captcha(tab)
-            time.sleep(1)
-            continue
-        if len(code) < 4:
-            _refresh_captcha(tab)
-            time.sleep(1)
+            time.sleep(1.0)
             continue
         logger.info(f'集思录图形码第{attempt}次 OCR：{code!r}')
         if not _type_code(tab, code):
             return False
-        url, body = _wait_pkt(tab, ['check_code_verify'], timeout=6)
+        url, body = _wait_pkt(tab, ['check_code_verify'], timeout=8)
         if url is None:
             logger.info('集思录：图形码校验没响应')
             _refresh_captcha(tab)
-            time.sleep(1)
+            time.sleep(1.0)
             continue
         s = str(body)
         if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
             logger.info('集思录：图形码已通过')
             return True
-        logger.info(f'集思录：图形码错误 {s[:80]}')
+        logger.info(f'集思录：图形码错误 {s[:70]}')
         _refresh_captcha(tab)
         time.sleep(1.2)
     return False
