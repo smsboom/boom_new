@@ -431,5 +431,139 @@ def cv52(tab, browser, phone, dry_run=True):
     return body
 
 
+def wjx(tab, browser, phone, dry_run=True):
+    """156 问卷星 wjx（2026-12-22 实测）：https://www.wjx.cn/login.aspx
+
+    链路：登录页切「验证码登录」tab -> `#txtMobile` 填手机号 -> 点「获取验证码」
+    -> 弹阿里云验证码，但这里是**一键复选框**（`#aliyunCaptcha-checkbox-icon`，
+    270×70 的「点击开始智能验证」），不是拼图也不是点选，点一下即过
+    -> 站点自动发码 `POST /handler/sendsms.ashx?type=5&mob=…&capt=2`，响应体是纯文本 `1`。
+
+    关键点：
+    - 弹窗是阿里云，但 `#aliyunCaptcha-puzzle` 不存在（没有拼图），只有 checkbox，
+      所以完全不用识图，点一下就行；
+    - 一定要点 checkbox 图标本身，点外层「点击开始智能验证」区域只会触发 Verify 请求、
+      弹窗不关；
+    - 发码接口返回 `1`（不是 JSON），判成功看这个 1。
+    """
+    # safe_execute 里 window.max() 会把无头视口压到 ~774×498，tab 和按钮会错位
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+    except Exception:
+        pass
+    tab.get('https://www.wjx.cn/login.aspx', timeout=40)
+    time.sleep(6)
+
+    # 切「验证码登录」
+    tab_pos = None
+    for _ in range(12):
+        tab_pos = tab.run_js("""
+        var es=[].slice.call(document.querySelectorAll('a,span,div,li')).filter(function(e){
+          var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
+          return r.width>5&&r.height>5&&t==='验证码登录';});
+        if(!es.length)return null;var r=es[0].getBoundingClientRect();
+        return [r.x+r.width/2,r.y+r.height/2];
+        """)
+        if tab_pos:
+            break
+        time.sleep(1)
+    if not tab_pos:
+        logger.info('问卷星失败：没找到「验证码登录」tab')
+        return None
+    try:
+        tab.actions.move_to((int(tab_pos[0]), int(tab_pos[1]))).click()
+    except Exception:
+        tab.run_js("""
+        var es=[].slice.call(document.querySelectorAll('a,span,div,li')).filter(function(e){
+          return (e.innerText||'').trim()==='验证码登录';});
+        if(es.length)es[0].click();
+        """)
+    time.sleep(2.5)
+
+    tel = _find(tab, 'css=#txtMobile', timeout=8)
+    if not tel:
+        logger.info('问卷星失败：没找到手机号输入框')
+        return None
+    try:
+        tel.input(phone)
+    except Exception:
+        _fill(tel, phone)
+    time.sleep(0.5)
+    if dry_run:
+        logger.info('问卷星 dry-run 通过')
+        return None
+
+    body = None
+    for attempt in range(1, 4):
+        tab.listen.start()
+        gp = tab.run_js("""
+        var es=[].slice.call(document.querySelectorAll('a,span,div,button')).filter(function(e){
+          var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
+          return r.width>5&&r.height>5&&t==='获取验证码';});
+        if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
+        return [r.x+r.width/2,r.y+r.height/2];
+        """)
+        if not gp:
+            try: tab.listen.stop()
+            except Exception: pass
+            logger.info(f'问卷星第{attempt}次：没找到「获取验证码」')
+            return None
+        try:
+            tab.actions.move_to((int(gp[0]), int(gp[1]))).click()
+        except Exception:
+            pass
+
+        # 等阿里云 checkbox 出现，点它
+        cb = None
+        for _ in range(16):
+            time.sleep(0.5)
+            cb = tab.run_js("""
+            var e=document.getElementById('aliyunCaptcha-checkbox-icon');
+            if(!e)return null;var r=e.getBoundingClientRect();
+            if(r.width<2)return null;
+            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
+            """)
+            if cb:
+                break
+        if cb:
+            try:
+                tab.actions.move_to((int(cb[0]), int(cb[1]))).click()
+                logger.info(f'问卷星第{attempt}次：已点阿里云复选框')
+            except Exception as e:
+                logger.info(f'问卷星第{attempt}次：点复选框异常 {type(e).__name__}')
+        else:
+            logger.info(f'问卷星第{attempt}次：没出现阿里云复选框')
+
+        # 等发码响应
+        end = time.time() + 10
+        while time.time() < end:
+            try:
+                pkt = tab.listen.wait(timeout=0.5)
+            except Exception:
+                pkt = None
+            if not pkt:
+                continue
+            url = str(getattr(pkt, 'url', '') or '')
+            if 'sendsms' not in url:
+                continue
+            try:
+                body = pkt.response.body
+            except Exception:
+                body = None
+            break
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
+        if body is not None:
+            logger.info(f'----问卷星{mask_phone(phone)}----：{body}')
+            return body
+        logger.info(f'问卷星第{attempt}次：没抓到 sendsms 响应，重来')
+        time.sleep(2)
+    logger.info('问卷星失败：多次尝试没拿到发码响应')
+    return None
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [mathtool, editor135, cv52]
+FUNCTIONS = [mathtool, editor135, cv52, wjx]
