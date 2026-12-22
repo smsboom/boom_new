@@ -451,3 +451,6 @@ def wenxiaobai(tab, browser, phone, dry_run=True):
         body = None
     logger.info(f'----问小白{mask_phone(phone)}----：{body}')
     return body
+
+# 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
+FUNCTIONS = [acfun, latexlive, cotticoffee, qingtu, flowus, ibiling, wenxiaobai]
