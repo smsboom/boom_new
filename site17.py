@@ -728,9 +728,20 @@ return (function(){
     def _mouse_send():
         try:
             time.sleep(0.35)
-            box = _btn_center()
-            vals = [float(v) for v in str(box).split(',')]
+            vals = []
+            for _ in range(4):
+                box = _btn_center()
+                vals = [float(v) for v in str(box).split(',')]
+                if len(vals) == 4 and vals[2] > 0 and vals[3] > 0:
+                    break
+                # headless 首次布局可能还没撑开，等一下再看
+                try:
+                    tab.run_js("window.dispatchEvent(new Event('resize'));")
+                except Exception:
+                    pass
+                time.sleep(0.6)
             if len(vals) != 4 or vals[2] <= 0:
+                logger.info('ncpssd 按钮尺寸异常 box=%r' % (box,))
                 return False
             x, y, w, h = vals
             cx, cy = x + w / 2.0, y + h / 2.0
