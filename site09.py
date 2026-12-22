@@ -739,12 +739,23 @@ def ibaotu(tab, browser, phone, dry_run=True):
 
 def mockplus(tab, browser, phone, dry_run=True):
     """87 慕客 mockplus：注册页 #captcha-phone -> #phone-register-first-button
-    -> 阿里云纯滑动条（#aliyunCaptcha-sliding-body 宽 360，滑块 40，需拖 320）
-    -> alismsVerify 返回 payload.captchaVerifyResult=True。
-    坑：拖距必须用 body 宽度减滑块宽，不能用滑块自身 rect.size[0]；单段瞬移会被判机器。"""
-    tab.get('https://user.mockplus.cn/signup', timeout=25)
+    -> 阿里云「纯滑动条」(#aliyunCaptcha-sliding-body 宽 360，滑块 40，需拖 320)
+    -> POST /alismsVerify，返回 payload.captchaVerifyResult=True 才算发码成功。
+
+    手势要点（2026-12-22 调整）：
+      - 用 **原始 CDP Input.dispatchMouseEvent** 发事件，mousemove 必须带 buttons=1
+        （DrissionPage 的 actions.move 组合在部分站点会被识别成"未按住"，轨迹作废）；
+      - 轨迹：按下前先小幅晃动 -> 按住停顿 150~280ms -> 先慢后快再减速，
+        步长/间隔随机，中途两次微停顿，末段轻微过冲再回正 -> 松开；
+      - 拖距必须用 body 宽 - 滑块宽（320），不能用滑块自身宽度。
+
+    服务端可能返回 captchaVerifyResult=False（客户端滑块已通过、阿里云 CertifyId 也 Success），
+    常见两种：error 里有「请稍后再请求新的手机验证码」= 号码/频率限制；
+    只有 False 没有 error = 站点侧验签未通过（账号/额度问题），换手势也未必有用。
+    """
+    tab.get('https://user.mockplus.cn/signup', timeout=30)
     time.sleep(3)
-    tel = _find(tab, '#captcha-phone', timeout=5)
+    tel = _find(tab, '#captcha-phone', timeout=6)
     if not tel:
         logger.info('慕客失败：未找到手机号输入框'); return None
     tel.input(phone)
@@ -753,55 +764,123 @@ def mockplus(tab, browser, phone, dry_run=True):
         logger.info('慕客 dry-run 通过'); return None
     if not btn:
         logger.info('慕客失败：未找到下一步按钮'); return None
-    tab.listen.start(targets='alismsVerify')
-    _click(btn)
-    time.sleep(3)
-    slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=5)
-    body_el = _find(tab, '#aliyunCaptcha-sliding-body', timeout=2)
-    if slider and body_el:
+
+    def _mouse(kind, x, y, buttons=1):
+        tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
+                    button='left', buttons=int(buttons), clickCount=1)
+
+    def _drag(slider, body_el):
+        sw, sh = slider.rect.size
+        sx, sy = slider.rect.location
+        bw = float(body_el.rect.size[0])
+        dist = bw - float(sw)
+        cx, cy = sx + sw / 2.0, sy + sh / 2.0
+        # 按下前晃两下
+        for _ in range(3):
+            _mouse('mouseMoved', cx + random.uniform(-6, 6), cy + random.uniform(-4, 4), 0)
+            time.sleep(random.uniform(0.06, 0.16))
+        _mouse('mouseMoved', cx, cy, 0)
+        time.sleep(random.uniform(0.10, 0.20))
+        _mouse('mousePressed', cx, cy, 1)
+        time.sleep(random.uniform(0.15, 0.28))
+        n = random.randint(34, 46)
+        total = random.uniform(0.9, 1.5)
+        cur = 0.0
+        for i in range(1, n + 1):
+            p = i / float(n)
+            if p < 0.2:
+                e = 0.1 * (p / 0.2) ** 2
+            elif p < 0.8:
+                e = 0.1 + (p - 0.2) * 1.2
+            else:
+                e = 0.82 + 0.22 * (1 - ((1 - p) / 0.2) ** 2)
+            target = dist * min(1.03, e)
+            dx = target - cur
+            _mouse('mouseMoved', cx + cur + dx,
+                   cy + (random.uniform(-0.8, 0.8) if i % 3 else 0), 1)
+            cur += dx
+            time.sleep(total / n * random.uniform(0.6, 1.5))
+            if i in (5, 9):
+                time.sleep(random.uniform(0.06, 0.14))
+        _mouse('mouseMoved', cx + dist, cy + 0.5, 1)
+        time.sleep(random.uniform(0.10, 0.20))
+        _mouse('mouseReleased', cx + dist, cy + 0.5, 0)
+        return dist
+
+    for attempt in range(1, 4):
+        tab.listen.start(targets='alismsVerify')
+        _click(btn)
+        slider = None
+        for _ in range(20):
+            time.sleep(0.5)
+            slider = _find(tab, '#aliyunCaptcha-sliding-slider', timeout=1)
+            if slider:
+                break
+        body_el = _find(tab, '#aliyunCaptcha-sliding-body', timeout=2) if slider else None
+        if not (slider and body_el):
+            logger.info(f'慕客第{attempt}次：滑动条未出现')
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+            time.sleep(1)
+            continue
         try:
-            dist = float(body_el.rect.size[0]) - 40.0
-            tab.actions.move_to(slider)
-            tab.actions.hold()
-            cur = 0.0
-            n = 55
-            for i in range(1, n + 1):
-                p = i / float(n)
-                target = dist * (1 - (1 - p) ** 2)     # ease_out_quad，前快后慢
-                dx = target - cur + random.uniform(-0.8, 0.8)
-                tab.actions.move(dx, random.uniform(-0.5, 0.5), duration=random.uniform(0.03, 0.07))
-                cur += dx
-                if i in (18, 34):
-                    time.sleep(random.uniform(0.12, 0.25))   # 中段停顿
-            tab.actions.move(-4, 0, duration=0.12)           # 到位小幅回退
-            time.sleep(0.15)
-            tab.actions.move(4, 0, duration=0.12)
-            time.sleep(0.3)
-            tab.actions.release()
-            time.sleep(3)
+            dist = _drag(slider, body_el)
+            logger.info(f'慕客第{attempt}次：已拖动 {dist:.0f}px')
         except Exception as ex:
-            logger.info(f'慕客滑块异常：{type(ex).__name__}: {ex}')
-    else:
-        logger.info('慕客未弹出滑动条')
-    pkt = None
-    try:
-        pkt = tab.listen.wait(timeout=12)
-    except Exception as ex:
-        logger.info(f'慕客失败：{type(ex).__name__}: {ex}')
-    finally:
+            logger.info(f'慕客第{attempt}次：拖拽异常 {type(ex).__name__}: {ex}')
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+            continue
+
+        body = None
+        end = time.time() + 15
+        while time.time() < end:
+            try:
+                pkt = tab.listen.wait(timeout=1)
+            except Exception:
+                continue
+            if pkt:
+                try:
+                    body = pkt.response.body
+                except Exception:
+                    body = None
+                if body is not None:
+                    break
         try:
             tab.listen.stop()
         except Exception:
             pass
-    if not pkt:
-        logger.info('慕客失败：未抓到响应'); return None
-    try:
-        body = pkt.response.body
-    except Exception:
-        return None
-    logger.info(f'----慕客{mask_phone(phone)}----：{str(body)[:300]}')
-    return body
-
+        logger.info(f'----慕客{mask_phone(phone)}----：{str(body)[:300]}')
+        if body is None:
+            time.sleep(1.5)
+            continue
+        s = str(body)
+        if "'captchaVerifyResult': True" in s or '"captchaVerifyResult": true' in s.replace(' ', ''):
+            return body
+        if '请稍后' in s:
+            logger.info('慕客失败：站点限流（稍后再请求），不是手势问题')
+            return None
+        if '无法发送验证码' in s:
+            logger.info('慕客失败：站点侧短信通道/验签未通过（客户端滑块已过），非手势问题')
+            return None
+        # 只有 captchaVerifyResult=False、没有 error：站点侧验签没过，换个新页面再来一次
+        logger.info(f'慕客第{attempt}次：验签返回 False，重开页面重试')
+        try:
+            tab.get('https://user.mockplus.cn/signup', timeout=30)
+            time.sleep(3)
+            tel2 = _find(tab, '#captcha-phone', timeout=6)
+            if tel2:
+                tel2.input(phone)
+            btn = _find(tab, '#phone-register-first-button', timeout=4) or btn
+        except Exception:
+            pass
+        time.sleep(1.5)
+    logger.info('慕客失败：多次尝试未发码')
+    return None
 
 def madmen(tab, browser, phone, dry_run=True):
     """88 广告狂人 mad-men.com：站点当前返回错误页，页面不可达，保留结构记失败原因。"""
