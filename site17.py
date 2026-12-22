@@ -265,8 +265,31 @@ def _variants(raw):
     return out
 
 
+_CONFUSE = str.maketrans({'0': 'o', 'o': '0', '1': 'l', 'l': '1', '5': 's', 's': '5',
+                           '8': 'b', 'b': '8', '2': 'z', 'z': '2', 'u': 'v', 'v': 'u'})
+
+
+def _variants_of(code):
+    """同一张图形码上自己构造若干候选（大小写 + 易混字符替换），逐个试。"""
+    out = []
+    for v in (code, code.lower(), code.upper(),
+              code.translate(_CONFUSE), code.translate(_CONFUSE).upper()):
+        if v and v not in out:
+            out.append(v)
+    return out[:4]
+
+
+def _submit_code(tab, code):
+    """填一个候选并等 check_code_verify，返回 (是否通过, 响应)。"""
+    if not _type_code(tab, code):
+        return False, ''
+    url, body = _wait_pkt(tab, ['check_code_verify'], timeout=8)
+    txt = str(body or '')
+    return ("'code': 200" in txt or '"code":200' in txt.replace(' ', '')), txt
+
+
 def _pass_captcha(tab, tries=16):
-    """刷图形码直到 check_code_verify 返回 200；每次都确认换成了新图。"""
+    """刷图形码 + 每个码自己构造多个变体去试，直到 check_code_verify 返回 200。"""
     prev_src = None
     for attempt in range(1, tries + 1):
         _drain(tab)
@@ -281,19 +304,13 @@ def _pass_captcha(tab, tries=16):
             time.sleep(1.0)
             continue
         logger.info(f'集思录图形码第{attempt}次 OCR：{code!r}')
-        if not _type_code(tab, code):
-            return False
-        url, body = _wait_pkt(tab, ['check_code_verify'], timeout=8)
-        if url is None:
-            logger.info('集思录：图形码校验没响应')
-            _refresh_captcha(tab)
-            time.sleep(1.0)
-            continue
-        s = str(body)
-        if "'code': 200" in s or '"code":200' in s.replace(' ', ''):
-            logger.info('集思录：图形码已通过')
-            return True
-        logger.info(f'集思录：图形码错误 {s[:70]}')
+        for v in _variants_of(code):
+            ok, txt = _submit_code(tab, v)
+            if ok:
+                logger.info(f'集思录：图形码通过（{v!r}）')
+                return True
+            logger.info(f'  变体 {v!r} 未通过 {txt[:40]}')
+            time.sleep(0.4)
         _refresh_captcha(tab)
         time.sleep(1.0)
     return False
