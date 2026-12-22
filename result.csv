@@ -1724,3 +1724,4 @@
 2026-12-22 19:39:11,****4544,editor135,✅ 成功,189.02,"{'ret': 0, 'user_id': 0, 'email': '', 'msg': '短信已发送，请注意查收'}"
 2026-12-22 20:08:59,****4544,cv52,✅ 成功,18.62,"{'code': '1000', 'msg': '请求成功', 'success': True, 'conditionMap': {}, 'conditionList': [], 'data': None}"
 2026-12-22 21:13:38,****4544,wjx,✅ 成功,22.88,1
+2026-12-22 21:22:41,****6666,ncpssd,❌ 失败,157.14,TypeError: _click() missing 1 required positional argument: 'ele'
