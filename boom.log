@@ -4980,3 +4980,20 @@
 2026-12-22 09:29:35,003 - INFO - 结果文件：result.csv
 2026-12-22 09:29:35,005 - INFO - README 站点成功率已更新（152 个站点）
 2026-12-22 09:29:35,187 - INFO - README 站点成功率无需更新
+
+========== RUN START 2026-12-22 10:15:34 ==========
+2026-12-22 10:15:51,223 - INFO - 秘塔第1次：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-22 10:15:51,585 - INFO - 秘塔第1次：https://xiezuocat.com/verify?type=signup | {'code': 2701, 'msg': '发送频率过高,明日再试或联系客服'}
+2026-12-22 10:16:03,877 - INFO - 秘塔第2次：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-22 10:16:04,328 - INFO - 秘塔第2次：https://xiezuocat.com/verify?type=signup | {'code': 2701, 'msg': '发送频率过高,明日再试或联系客服'}
+2026-12-22 10:16:18,078 - INFO - 秘塔第3次：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-22 10:16:18,439 - INFO - 秘塔第3次：https://xiezuocat.com/verify?type=signup | {'code': 2701, 'msg': '发送频率过高,明日再试或联系客服'}
+2026-12-22 10:16:31,569 - INFO - 秘塔第4次：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-22 10:16:31,960 - INFO - 秘塔第4次：https://xiezuocat.com/verify?type=signup | {'code': 2701, 'msg': '发送频率过高,明日再试或联系客服'}
+2026-12-22 10:16:45,611 - INFO - 秘塔第5次：https://xiezuocat.com/verify?type=login_sms | {'code': 2701, 'msg': '手机号不存在,请先注册!'}
+2026-12-22 10:16:45,943 - INFO - 秘塔第5次：https://xiezuocat.com/verify?type=signup | {'code': 2701, 'msg': '发送频率过高,明日再试或联系客服'}
+2026-12-22 10:16:58,760 - INFO - 秘塔失败：多次尝试未拿到 code==0
+2026-12-22 10:16:58,760 - INFO - mita 失败: 未拿到响应或站点返回失败
+2026-12-22 10:16:59,783 - INFO - 结果文件：result.csv
+2026-12-22 10:16:59,785 - INFO - README 站点成功率已更新（152 个站点）
+2026-12-22 10:16:59,958 - INFO - README 站点成功率无需更新
