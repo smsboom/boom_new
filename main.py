@@ -1,51 +1,25 @@
 import os
 import argparse
+import glob
+import importlib
 from datetime import datetime
 from common import safe_execute, save_results, update_readme_success_rate
-from site01 import aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou
-from site02 import kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche
-from site03 import leyuan233, qyiliao, sd, sftc, wyyyx, ycy
-from site04 import aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz
-from site05 import acfun, latexlive, cotticoffee, qingtu, flowus, ibiling, wenxiaobai
-from site06 import jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc
-from site07 import yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc
-from site08 import renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol
-from site09 import onezh, sony, alo7, hstong, ibaotu, mockplus, madmen, sspai
-from site10 import idcyq, onezhlogin, jsdesign, jlc, elecfans, tuanjie, zcool
-from site11 import (wanxing2, edraw, cmdi, hepdxs, yonghong,
-                    sangfor, modao, doudou2, hhax)
-from site12 import (ccf, yunshu, tjbb, ydl,
-                    bacaoo, ziyi, yunda, fila)
-from site13 import (wutong58, bookschina, yougou, pinduoduo, kongfz,
-                    hua, meifeiyi)
-from site14 import (kimi, xmind, yunjibang,
-                    jieqinwang, taoxinyun, zhubajie, baichuan, qingting)
-from site15 import (businessai, minimax, ms, shangliao, zaomeng, feishu)
-from site16 import mathtool
-from site17 import jisilu, mubu, sole
 
-# 按序号排列的完整清单：每 10 个一个文件 site01~site15
-SITES = [aliyun, baidu, fenghuang, ltyp, tyyp, xueqiu, juliang, tuxi, shuidichou,
-         kye, webcsdn, huoshanyq, juren, kzxy, mita, nfby, ydyp, yiche,
-         leyuan233, qyiliao, sd, sftc, wyyyx, ycy, aippt, aihaoji, wanxing, jiuyou, dmxm, sina, wysz, acfun, latexlive, cotticoffee, qingtu, flowus, ibiling, wenxiaobai,
-         jiuma, dcbbs, talkfun, eventwang, ppt001, pdfjm, meike, souyun, sdoc,
-         yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc,
-         renrendoc, gapc, fanli, haier, abiz, guhai, todesk, zol,
-         onezh, sony, alo7, hstong, ibaotu, mockplus, madmen, sspai,
-         idcyq, onezhlogin, jsdesign, jlc, elecfans, tuanjie, zcool,
-         wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, doudou2, hhax,
-         ccf, yunshu, tjbb, ydl, bacaoo, ziyi, yunda, fila,
-         wutong58, bookschina, yougou, pinduoduo, kongfz, hua, meifeiyi,
-         kimi, xmind, yunjibang, jieqinwang, taoxinyun, zhubajie, baichuan, qingting,
-         businessai, minimax, ms, shangliao, zaomeng, feishu,
-         mathtool, jisilu, mubu, sole]
-
+# 自动汇总各 site 文件自带的 FUNCTIONS 清单。
+# 新增站点：新建 siteNN.py，函数写好后在文件末尾加 FUNCTIONS = [函数名]，
+# 本文件不用再改，all / --scope <名字> / --list 自动认。
+SITES = []
+for _path in sorted(glob.glob('site*.py')):
+    _mod = importlib.import_module(_path[:-3])
+    SITES.extend(getattr(_mod, 'FUNCTIONS', []))
 
 # 优先组：all 时先跑这些（排后面容易因 IP 信誉/浏览器状态污染失败，
 # 单独跑能成功）。只影响 all 的执行顺序，序号和按名选择不变。
-PRIORITY = [baichuan, flowus, meike, zol, sony,
-            baidu, xueqiu, webcsdn, acfun, jiuma,
-            ibaotu, idcyq, edraw, yunshu, mathtool]
+_PRIORITY_NAMES = ['baichuan', 'flowus', 'meike', 'zol', 'sony',
+                   'baidu', 'xueqiu', 'webcsdn', 'acfun', 'jiuma',
+                   'ibaotu', 'idcyq', 'edraw', 'yunshu', 'mathtool']
+_BY_NAME = {f.__name__: f for f in SITES}
+PRIORITY = [_BY_NAME[n] for n in _PRIORITY_NAMES if n in _BY_NAME]
 
 
 def select_tasks(scope):
