@@ -118,19 +118,52 @@ def yiihuu(tab, browser, phone, dry_run=True):
 
 
 def heimaohui(tab, browser, phone, dry_run=True):
-    """63 黑猫会：注册页填手机号 -> span.sendClass 发送验证码，
-    接口 api.heimaohui.com/api/userv2/sendCaptcha。"""
-    tab.get('https://www.heimaohui.com/register', timeout=25)
-    time.sleep(2)
-    tel = _find(tab, 'css=input[placeholder="请输入手机号"]', timeout=5)
+    """63 黑猫会：注册页填手机号 -> 点「发送验证码」，
+    接口 api.heimaohui.com/api/userv2/sendCaptcha，成功返回 {'code':0,'msg':'发送成功'}。
+
+    Actions 上偶尔首屏还没渲染出表单（之前报「未找到手机号输入框」、耗时 115s），
+    所以这里改成：多选择器轮询 15s -> 还找不到就整页重载再等一轮。
+    点按钮也不再用 span.sendClass（页面改版后不一定有这个 class），
+    改按可见文字挑最内层那个元素点，避免点到外层容器。
+    """
+    def _wait_form():
+        for sel in ('css=input[placeholder="请输入手机号"]',
+                    'css=input[placeholder*="手机号"]',
+                    'css=input.ant-input[type="text"]'):
+            end = time.time() + 15
+            while time.time() < end:
+                e = _find(tab, sel, timeout=2)
+                if e:
+                    return e
+                time.sleep(0.5)
+        return None
+
+    tab.get('https://www.heimaohui.com/register', timeout=45)
+    tel = _wait_form()
+    if not tel:
+        logger.info('黑猫会：首屏未渲染出表单，重载一次')
+        try:
+            tab.get('https://www.heimaohui.com/register', timeout=45)
+        except Exception:
+            pass
+        tel = _wait_form()
     if not tel:
         logger.info('黑猫会失败：未找到手机号输入框'); return None
     tel.input(phone)
     if dry_run:
         logger.info('黑猫会 dry-run 通过'); return None
-    return _send(tab, '黑猫会', phone, 'sendCaptcha',
-                 lambda: _click(_find(tab, 'css=span.sendClass', 'text=发送验证码', timeout=4)),
-                 timeout=14)
+
+    def _click_send():
+        return tab.run_js("""
+        var es=[...document.querySelectorAll('span,div,a,button')].filter(function(e){
+          if((e.innerText||'').trim()!=='发送验证码') return false;
+          var r=e.getBoundingClientRect(); return r.width>0 && r.height>0;});
+        if(!es.length) return false;
+        es.sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+          return ra.width*ra.height - rb.width*rb.height;});
+        es[0].click(); return true;""")
+
+    return _send(tab, '黑猫会', phone, 'sendCaptcha', _click_send, timeout=16)
 
 
 def c3yun(tab, browser, phone, dry_run=True):
@@ -235,7 +268,8 @@ def c3yun(tab, browser, phone, dry_run=True):
             "if(!es.length)return false;es[es.length-1].click();return true;")
 
     last = None
-    for attempt in range(1, 7):
+    send_fail = 0
+    for attempt in range(1, 9):
         png = read_captcha()
         if not png:
             logger.info(f'3C云第{attempt}次：没取到图形码'); time.sleep(1); continue
@@ -282,11 +316,17 @@ def c3yun(tab, browser, phone, dry_run=True):
             time.sleep(1.5)      # 站点已换图，重读重试
             continue
         if '发送失败' in s:
-            logger.info(f'3C云失败：站点短信通道返回「发送失败」（图形码已通过），非识别问题')
-            return None
+            # 图形码已经通过，是站点短信通道自己失败；偶发可重试，连续失败就放弃
+            send_fail += 1
+            logger.info(f'3C云第{attempt}次：站点短信通道「发送失败」（图形码已通过），第 {send_fail} 次')
+            if send_fail >= 3:
+                logger.info('3C云失败：站点短信通道连续失败（图形码已通过），换码无意义')
+                return None
+            time.sleep(3)
+            continue
         time.sleep(1.5)
     logger.info('3C云失败：多次尝试仍未发码')
-    return last if False else None
+    return None
 
 def jcloud(tab, browser, phone, dry_run=True):
     """65 交大云：注册页 #phone -> div.btn.send 发送验证码，
