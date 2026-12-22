@@ -305,3 +305,64 @@ def jisilu(tab, browser, phone, dry_run=True):
             tab.listen.stop()
         except Exception:
             pass
+
+
+def _click_text(tab, text):
+    """点可见的、文本完全匹配的节点，优先 BUTTON。"""
+    try:
+        return tab.run_js("""
+return (function(){
+  var kw=%r, best=null;
+  document.querySelectorAll('button,a,div,span').forEach(function(e){
+    var t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if (r.width>0 && r.height>0 && t===kw){
+      if (!best || (e.tagName==='BUTTON' && best.tagName!=='BUTTON')) best=e;
+    }
+  });
+  if(!best) return false;
+  best.click(); return true;
+})()""" % text)
+    except Exception:
+        return False
+
+
+def mubu(tab, browser, phone, dry_run=True):
+    """153 幕布（mubu.com）——纯手机号 + 短信，无任何前置验证码。
+
+    2026-12-22 实测（号码 19908556666）：
+      打开 https://mubu.com/login 默认就是「验证码登录」：
+        input[placeholder="输入手机号"] + input[placeholder="验证码"]
+        「获取验证码」按钮（页面上有多个同名节点，真实可点的是最后一个 BUTTON）
+      填号 -> 点获取验证码 -> POST https://api2.mubu.com/v3/api/user/sms_login_reg/captcha
+        请求体 {'phone': '<手机号>'}
+        响应   {'code': 0}         # 0 = 已发送；页面同时出现「已发送 45s」倒计时
+      无图形码、无滑块、无风控跳转。评级 A。
+    """
+    tab.get('https://mubu.com/login', timeout=35)
+    time.sleep(4)
+    tel = _find(tab, 'css=input[placeholder="输入手机号"]',
+                'css=input[placeholder*="手机号"]', timeout=8)
+    if not tel:
+        logger.info('幕布失败：未找到手机号输入框'); return None
+    tel.input(phone)
+    time.sleep(0.6)
+    if dry_run:
+        logger.info('幕布 dry-run 通过'); return None
+
+    tab.listen.start()
+    try:
+        if not _click_text(tab, '获取验证码'):
+            logger.info('幕布失败：未找到「获取验证码」'); return None
+        url, body = _wait_pkt(tab, ['sms_login_reg/captcha'], timeout=12)
+        if url is None:
+            logger.info('幕布失败：没抓到发码响应'); return None
+        logger.info(f'----幕布{mask_phone(phone)}----：{str(body)[:200]}')
+        s = str(body)
+        if "'code': 0" in s or '"code":0' in s.replace(' ', ''):
+            return body
+        return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass

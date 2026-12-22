@@ -31,7 +31,7 @@ pip install -r requirements.txt
 | `site14.py` | 站点函数 131-140 |
 | `site15.py` | 站点函数 141-150 |
 | `site16.py` | 站点函数 151 |
-| `site17.py` | 站点函数 152 |
+| `site17.py` | 站点函数 152-153 |
 | `main.py` | 入口，支持选择性运行 |
 | `.github/workflows/input.yaml` | GitHub Actions 手动触发配置 |
 | `result.csv` | 运行结果（追加，Excel 可直接打开） |
@@ -324,5 +324,6 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 150 | feishu | 飞书 | ⚠️ 老脚本迁移，待实测 | 9.1%（1/11） |
 | 151 | mathtool | 睿知云 | ⚠️ 新建待验证（本地 sendSMS 返回 result:False，服务端待确认） | 83.3%（5/6） |
 | 152 | jisilu | 集思录 | ✅ 纯前端：登录页「立即免费注册」-> 手机号 -> 获取验证码 -> 6 位图形码（ddddocr）-> `check_code_verify` 200 -> `get_sms_verify_code` 回 `code:200` | 25.0%（1/4） |
+| 153 | mubu | 幕布 | 无验证码：登录页默认验证码登录 -> 填手机号 -> 获取验证码 -> `POST /v3/api/user/sms_login_reg/captcha` 回 `{"code":0}` | 待统计 |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，再到 `main.py` 的 `SITES` 清单里登记即可。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
