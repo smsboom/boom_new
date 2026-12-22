@@ -295,5 +295,6 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 121 | sole | 搜了网 | 无验证码：zhuce.51sole.com 传统 ASP.NET 表单 -> `POST /regNew/handler.ashx` (op=getsms&mobile=) 回 `{"state":1,"msg":"短信发送成功！"}` | 0.0%（0/2） |
 | 122 | editor135 | 135编辑器 | ✅ 2026-12-22 实测：register.html 填 #register-mobile → 勾 #register-agree → 点 #btn-send-msg → tncode 拼图滑块（答案 x 由 /new/User/getTncode 直接返回，按 x 拖 .slider-block 即过）→ /new/User/checkTncode 验证成功 → /users/send_msg/0 回 {"ret":0,"msg":"短信已发送，请注意查收"} | 100.0%（1/1） |
 | 123 | cv52 | 职徒简历52cv | ✅ 2026-12-22 实测：无头 UA 会被 403，先 Network.setUserAgentOverride 成桌面 Chrome + 抹 webdriver；register 页填手机号 → 勾协议 → 点「获取短信验证码」→ AJ-Captcha blockPuzzle 滑块（背景 310×155 + 拼图块），掩码模板匹配找缺口、按「缺口x × 显示宽/原图宽」拖 .verify-move-block（不要再减拼图块偏移）→ /captcha/check 0000 → /user/login/v4/getRegisterSMSVerificationCode 回 code 1000 success:true | 100.0%（1/1） |
+| 124 | wjx | 问卷星 | ✅ 2026-12-22 实测：login.aspx 切「验证码登录」→ #txtMobile 填号 → 点「获取验证码」→ 弹阿里云验证码，但这是**一键复选框** `#aliyunCaptcha-checkbox-icon`（没有 #aliyunCaptcha-puzzle，不识字不用拖），点一下即过 → `POST /handler/sendsms.ashx?type=5&mob=…&capt=2` 返回纯文本 `1`；注意必须点 checkbox 图标本身，点外层「点击开始智能验证」区域只会触发 Verify、弹窗不关 | — |
 
 新增站点：在对应 `site0N.py` 末尾追加 `func(tab, browser, phone, dry_run=True)` 形式的函数，并在该文件末尾的 `FUNCTIONS` 清单里加上函数名即可（main.py 自动汇总）。失败的函数保留位置，在日志里打印失败原因，不影响其他站点运行。
