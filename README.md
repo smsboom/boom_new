@@ -216,7 +216,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 42.9%（3/7） |
+| 81 | onezh | 第一展会网 | ✅ 注册页图片验证码 OCR→`registerCode.asp` `states:ok` | 37.5%（3/8） |
 | 82 | sony | 索尼中国 | ❌ 站点 403 Forbidden | 50.0%（4/8） |
 | 83 | alo7 | 爱乐奇 | ✅ 点「立即注册」→ 图片验证码 ddddocr → POST /uniform_account/register/sms_verify_code 发激活码（本地实测通过） | 60.0%（6/10） |
 | 84 | hstong | 华盛通 | ✅ 字符验证码 OCR→`rest/login/sms/code` `success:True` | 100.0%（5/5） |
@@ -235,7 +235,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 91 | cnki | 中国知网 | ❌ 原 `#nc_2_n1z` 滑块已下线，现为腾讯防水墙拼图（轨迹加密，不硬攻） | 0.0%（0/5） |
 | 92 | idcyq | 艺点意创 | ⚠️ 本地图形码 OCR 通过，云端未复现 | 33.3%（2/6） |
 | 93 | jfbym | 金币云商 | ❌ 原 `#sentCode` 已下线，注册改走 QQ 邮箱（无短信入口） | 0.0%（0/5） |
-| 94 | onezhlogin | 第一展会网（登录） | ✅ 原 d10 链路：`ValidateCodeReg.asp` 图 OCR → `#gaincode` → `{'states':'ok','message':'发送成功!'}` | 83.3%（5/6） |
+| 94 | onezhlogin | 第一展会网（登录） | ✅ 原 d10 链路：`ValidateCodeReg.asp` 图 OCR → `#gaincode` → `{'states':'ok','message':'发送成功!'}` | 85.7%（6/7） |
 | 95 | jsdesign | 即时设计 | ❌ 原 `#nc_2_n1z` 已下线，改阿里云拼图：缺口可定位但轨迹被拒 `VerifyResult:False` | 16.7%（1/6） |
 | 96 | jlc | 嘉立创 | ❌ 原 `#nc_1_n1z` 已下线，改阿里云滑条后仍风控 `102280` | 16.7%（1/6） |
 | 97 | elecfans | 电子发烧友 | ⚠️ 本地 iframe + 阿里云滑条 340px 通过，云端未过 | 0.0%（0/5） |
@@ -263,14 +263,14 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
-| 111 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 16.7%（1/6） |
+| 111 | ccf | 中国计算机学会 | ⚠️ 注册页改版为 Vue SPA，原滑块下线，填表链路保留待适配 | 14.3%（1/7） |
 | 112 | ysw | 钻石网 | ⚠️ 注册开新窗口，原 #r_username 图形码节点下线，链路保留待适配 | 0.0%（0/5） |
 | 113 | yunshu | 云书网 | ✅ 腾讯防水墙文字点选：ddddocr 检测+beta 逐字识别，拟人点选后确定；识别失败自动刷新重试 | 62.5%（5/8） |
 | 114 | tjbb | 天天 | ⚠️ 图形码 a8 重试 → /sms.php?act=send&flag=register，本地 OCR 命中率低 | 14.3%（1/7） |
 | 115 | ydl | 心理 | ✅ 两道图形码用 ele.src() 缓存取图+ddddocr 破解；未注册 Step1 后即发短信，已注册走短信登录第二道码 | 62.5%（5/8） |
-| 116 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 37.5%（3/8） |
+| 116 | bacaoo | 拔草 | ✅ 真实 UA+首页 warm 绕 405，img.src 取图+ddddocr 过 4 位混合码，POST getcode error:0 发码成功 | 44.4%（4/9） |
 | 117 | bce | 百度智能云 | ❌ 原百度滑块下线，改弹百度旋转验证码，不硬攻 | 0.0%（0/5） |
-| 118 | ziyi | 紫一商城 | ✅ 勾协议+img.src()缓存取图+ddddocr → POST /verify/sms.html code:0 发送成功 | 28.6%（2/7） |
+| 118 | ziyi | 紫一商城 | ✅ 勾协议+img.src()缓存取图+ddddocr → POST /verify/sms.html code:0 发送成功 | 37.5%（3/8） |
 | 119 | yunda | 韵达 | ✅ shadow DOM 填号→拼图滑块 ddddocr slide_match 定位+CDP 拟人拖→sendMessageValidImage code:200 | 83.3%（5/6） |
 | 120 | fila | 斐乐 FILA | ❌ 原图形码下线，改弹极验 4 代滑块（轨迹加密），不硬攻 | 0.0%（0/6） |
 
@@ -279,10 +279,10 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | # | 函数 | 站点 | 状态 | 成功率 |
 |---|---|---|---|---|
 | 121 | wutong58 | 58同城 | ❌ 点发送返回 code:2630 风控挑战（challengeToken），强风控不硬攻 | 44.4%（4/9） |
-| 122 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/7） |
-| 123 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/7） |
-| 124 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/9） |
-| 125 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 0.0%（0/7） |
+| 122 | bookschina | 中图网 | ❌ 点发送弹阿里云 CHECK_BOX 勾选验证（VerifyResult:False），不硬攻 | 0.0%（0/8） |
+| 123 | yougou | 优购 | ❌ 点发送触发极验 slide3 滑块（api.geevisit.com），不硬攻 | 0.0%（0/8） |
+| 124 | pinduoduo | 多多买菜 | ❌ 本地发码成功，云端 IP 触发 54001 需图形验证码 | 0.0%（0/10） |
+| 125 | kongfz | 孔夫子旧书网 | ❌ 注册入口改版，点击后无 #phone 弹窗 | 12.5%（1/8） |
 | 126 | jiuwo | 酒窝 | ❌ 原 #resend 下线，仅剩图形码+注册提交，无独立发码接口 | 0.0%（0/6） |
 | 127 | ahm | 安徽博物院 | ❌ 站点挂 NWAF WAF，405 Method Not Allowed 拦截页 | 0.0%（0/6） |
 | 128 | xcar | 爱卡 | ❌ 云端未抓到 check.php 发码响应（本地号被占用） | 0.0%（0/8） |
