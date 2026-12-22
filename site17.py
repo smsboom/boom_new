@@ -79,21 +79,36 @@ return (function(){
         return False
 
 
-def _grab_captcha(tab):
-    """把 seccode 里的图形码用 canvas 转成 PNG bytes（先等图片加载完）。"""
-    for _ in range(10):
-        ready = False
-        try:
-            ready = tab.run_js("""
+def _cap_src(tab):
+    try:
+        return str(tab.run_js("""
 return (function(){
   var img=document.querySelector('.modal.seccode .seccode_img img');
-  return !!(img && img.complete && (img.naturalWidth||img.width)>20 && img.src);
-})()""")
-        except Exception:
+  return img ? (img.src||'') : '';
+})()""") or '')
+    except Exception:
+        return ''
+
+
+def _grab_captcha(tab, wait_src=None, timeout=4.0):
+    """等图片换成新的一张（src 变化且加载完成）后，用 canvas 转成 PNG bytes。
+    wait_src 传上一张的 src，用来确认已经换图，避免重复识别同一张旧图。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        src = _cap_src(tab)
+        if src and (wait_src is None or src != wait_src):
             ready = False
-        if ready:
-            break
-        time.sleep(0.3)
+            try:
+                ready = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.modal.seccode .seccode_img img');
+  return !!(img && img.complete && (img.naturalWidth||img.width)>20);
+})()""")
+            except Exception:
+                ready = False
+            if ready:
+                break
+        time.sleep(0.25)
     try:
         data = tab.run_js("""
 return (function(){
@@ -194,11 +209,13 @@ def _ocr_best(raw):
     return out[-1] if out else ''
 
 
-def _pass_captcha(tab, tries=10):
-    """刷图形码直到 check_code_verify 返回 200。"""
+def _pass_captcha(tab, tries=12):
+    """刷图形码直到 check_code_verify 返回 200；每次都确认换成了新图。"""
+    prev_src = None
     for attempt in range(1, tries + 1):
         _drain(tab)
-        raw = _grab_captcha(tab)
+        raw = _grab_captcha(tab, wait_src=prev_src)
+        prev_src = _cap_src(tab)
         if not raw:
             logger.info('集思录：没取到图形码')
             return False
@@ -222,7 +239,7 @@ def _pass_captcha(tab, tries=10):
             return True
         logger.info(f'集思录：图形码错误 {s[:70]}')
         _refresh_captcha(tab)
-        time.sleep(1.2)
+        time.sleep(1.0)
     return False
 
 
