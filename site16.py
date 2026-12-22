@@ -11,6 +11,7 @@
 - dry_run=True 只检查关键元素，不点发送
 - 真实运行 tab.listen 抓发码接口响应，交给 common.judge_success 判定
 """
+import json
 import time
 
 from common import logger, mask_phone
@@ -93,5 +94,135 @@ def mathtool(tab, browser, phone, dry_run=True):
         logger.info('mathtool dry-run 通过'); return None
     return _capture(tab, 'send', lambda: _click(tab, btn), 'mathtool', phone)
 
+def editor135(tab, browser, phone, dry_run=True):
+    """152 135编辑器（2026-12-22 实测）：https://www.135editor.com/users/register.html
+
+    链路：注册页 `#register-mobile` 填手机号 -> 勾 `#register-agree`
+    -> 点 `#btn-send-msg` -> 弹出 tncode 拖拽拼图
+    -> `POST /new/User/getTncode?inajax=1` 返回 `{'code':200,'data':{'x':168,'y':25,...}}`
+    -> 拖 `.slider-block` 水平移动 x 像素（滑块轨道 310px，和背景图 310px 同宽，1:1）
+    -> `POST /new/User/checkTncode?inajax=1  tncode=168` -> `{'code':200,'info':'验证成功'}`
+    -> 自动发码 `POST /users/send_msg/0?inajax=1  mobile=…`
+    -> `{'ret': 0, 'msg': '短信已发送，请注意查收'}`。
+
+    这个坑很实在：tncode 把答案 x 直接放在了接口返回里，不用识图，照着拖就过。
+    注意滑块答案是 bg 图上的绝对横坐标，不是「相对起点」的增量。
+    """
+    tab.get('https://www.135editor.com/users/register.html', timeout=40)
+    tel = None
+    for _ in range(20):
+        time.sleep(1)
+        tel = _find(tab, 'css=#register-mobile', timeout=2)
+        if tel:
+            break
+    if not tel:
+        logger.info('135编辑器失败：未找到手机号输入框')
+        return None
+    try:
+        tel.input(phone)
+    except Exception:
+        _fill(tel, phone)
+    time.sleep(0.4)
+    tab.run_js("var e=document.querySelector('#register-agree');"
+               "if(e&&!e.checked)e.click();")
+    time.sleep(0.4)
+    btn = _find(tab, 'css=#btn-send-msg', timeout=6)
+    if dry_run:
+        logger.info('135编辑器 dry-run 通过')
+        return None
+    if not btn:
+        logger.info('135编辑器失败：未找到发送验证码按钮')
+        return None
+
+    tab.listen.start()
+    try:
+        _click(tab, btn)
+    except Exception:
+        pass
+
+    # 1) 等 tncode 下发（带答案 x）
+    x = None
+    end = time.time() + 12
+    while time.time() < end:
+        try:
+            pkt = tab.listen.wait(timeout=0.5)
+        except Exception:
+            pkt = None
+        if not pkt:
+            continue
+        url = str(getattr(pkt, 'url', '') or '')
+        if 'getTncode' not in url:
+            continue
+        try:
+            body = pkt.response.body
+        except Exception:
+            body = None
+        data = None
+        if isinstance(body, dict):
+            data = body.get('data') or {}
+        else:
+            try:
+                data = json.loads(str(body)).get('data') or {}
+            except Exception:
+                data = None
+        if data and isinstance(data.get('x'), (int, float)):
+            x = float(data['x'])
+            logger.info(f'135编辑器：拼图答案 x={x}（y={data.get("y")}）')
+        break
+
+    # 2) 拖滑块
+    if x is not None:
+        handle = _find(tab, 'css=.slider-block', timeout=5)
+        if handle:
+            try:
+                tab.actions.move_to(handle)
+                tab.actions.hold()
+                time.sleep(0.2)
+                moved = 0.0
+                for i in range(1, 26):
+                    tgt = x * i / 25
+                    tab.actions.move(tgt - moved, 0, duration=0.03)
+                    moved = tgt
+                    time.sleep(0.02)
+                time.sleep(0.25)
+                tab.actions.release()
+            except Exception as e:
+                logger.info(f'135编辑器：拖动异常 {type(e).__name__}: {e}')
+                try:
+                    tab.actions.release()
+                except Exception:
+                    pass
+        else:
+            logger.info('135编辑器：没找到 .slider-block')
+
+    # 3) 等发码结果
+    body = None
+    end = time.time() + 15
+    while time.time() < end:
+        try:
+            pkt = tab.listen.wait(timeout=0.5)
+        except Exception:
+            pkt = None
+        if not pkt:
+            continue
+        url = str(getattr(pkt, 'url', '') or '')
+        if 'send_msg' not in url:
+            continue
+        try:
+            body = pkt.response.body
+        except Exception:
+            body = None
+        break
+    try:
+        tab.listen.stop()
+    except Exception:
+        pass
+    if body is None:
+        logger.info('135编辑器失败：没抓到 send_msg 响应')
+        return None
+    logger.info(f'----135编辑器{mask_phone(phone)}----：{body}')
+    return body
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [mathtool]
+FUNCTIONS = [mathtool, editor135]
