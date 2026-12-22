@@ -315,7 +315,7 @@ Actions → 左侧 `run_boom` → **Run workflow**，填手机号即可全量运
 | 143 | minimax | MiniMax | ✅ 腾讯防水墙 iframe 拼图（run_js rect 修复），本地实测 success | 50.0%（4/8） | 25.0%（1/4） | 0.0%（0/1） |
 | 144 | ms | ModelScope | ✅ 注册页 iframe 内表单：tel.input+原生 setter 提交 React 状态->勾协议->点发送->unify_process.do 发码（XHR hook 验证），本地实测请求已发出 | 87.5%（7/8） |
 | 145 | maopaoya | 冒泡鸭 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
-| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
+| 146 | shangliao | 商量 | ⚠️ 老脚本迁移，待实测 | 12.5%（1/8） |
 | 147 | mijiazhi | 蜜汁ai | ⚠️ 老脚本迁移，按钮倒计时判定（无独立接口） | 0.0%（0/7） |
 | 148 | tongyi | 通义星辰 | ⚠️ 老脚本迁移，待实测 | 0.0%（0/7） |
 | 149 | zaomeng | 造梦次元 | ⚠️ 老脚本迁移，待实测 | 40.0%（4/10） |
