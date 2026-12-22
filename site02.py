@@ -2,9 +2,6 @@ import time, re,os
 from common import logger, capture, mask_phone
 from captcha import solve_slider, HAS_CV2, decode_img, gen_trajectory
 
-def doubao(tab, browser, phone, dry_run=True):
-    res = None  # 代码错误，未实现
-    logger.info(f'----豆包----：{res}'); return res
     # phone = str(phone)
     # tab.get('https://www.doubao.com/chat/')
     # time.sleep(2)
@@ -45,8 +42,6 @@ def doubao(tab, browser, phone, dry_run=True):
     #     logger.info('豆包失败：未拿到响应'); return None
     # res = pkt.response.body
     # logger.info(f'----豆包----：{安全限制}'); return res
-
-
 
 
 def kye(tab, browser, phone, dry_run=True):
