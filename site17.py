@@ -546,23 +546,27 @@ return (function(){
 def ncpssd(tab, browser, phone, dry_run=True):
     """155 国家哲学社会科学文献中心（ncpssd.org）——传统服务端渲染表单 + 算术验证码。
 
-    2026-12-22 实测（号码 19908556666，已实际发出）：
+    2026-12-23 实测（号码 19908556666）：
       https://www.ncpssd.org/register 默认「手机注册」tab：
-        #txtUsername 用户名 / #txtPassword / #txtPassword2
-        #txtUserphone 手机号 / #txtCode 短信验证码 / #chkAgree / 「提交」
-      点「获取验证码」(li#gainCodeBtn) ->
-        GET /common/check/phone?account=<号> -> {'result': True, 'code': 200, 'succee': True}
-        弹「完成下方算数验证码」：GET /common/captchaImage?type=math（160x45 JPEG，形如 6+5）
-        弹窗里一个无 id 的小输入框 + 「确定」
-      填答案点确定 ->
-        GET /common/sms?phone=<号>&type=1&code=<答案>
-        <- {'result': True, 'code': 200, 'succee': True}   # 发码成功
-      答错回 {'msg': '安全认证失败，请重试', 'code': 503}，此时可换候选答案或重开弹窗。
+        #txtUserphone 手机号 / 「获取验证码」(li#gainCodeBtn onclick=search())
+      点「获取验证码」-> search() 弹 layui 层「请完成下方算数验证码」：
+        .verificationCodeImg（160x45 JPEG，形如 6+5）
+        .verificationCodeNum（无 id 小输入框）+「确定」
+      填答案点确定 -> GET /common/sms?phone=<号>&type=1&code=<答案>
+        200 = 发码成功 / 503 = 答案错（可换候选或刷新验证码）/ 500 = 5分钟内已发
 
-    算术题用 ddddocr 认；'+' 常被读成 x/l/t，这里统一归一化，再把 加/减/乘 三种结果当候选依次试。
+    修复要点（2026-12-23）：
+      1. canvas 取图替代 fetch——fetch 重新请求同一 URL 可能拿到不同验证码（竞态），
+         canvas 读的是浏览器实际显示的图，与服务器 session 存的答案一致。
+      2. OCR 多预处理变体 + 一致性投票，提高识别率。
+      3. OCR 漏识运算符时（如 "112"），对纯数字做拆分候选（1+12 / 11+2 / 1*12 …）。
+      4. 候选含除法（a/c、c/a），不只加减乘。
+      5. 精确填 .verificationCodeNum，不靠 "width<160 && !id" 猜。
+      6. 503 后点「刷新验证码」换新题重试，不死磕同一张图。
     """
     import base64
     import re
+    import io as _io
 
     def _cap_src():
         try:
@@ -576,19 +580,20 @@ return (function(){
         except Exception:
             return ''
 
-    def _fetch_bytes(src):
-        try:
-            tab.run_js("""
-window.__cap='';
-fetch(%r, {credentials:'include'}).then(function(r){return r.blob();})
-  .then(function(b){var fr=new FileReader();fr.onload=function(){window.__cap=fr.result;};fr.readAsDataURL(b);})
-  .catch(function(){window.__cap='ERR';});""" % src)
-        except Exception:
-            return b''
-        for _ in range(20):
-            time.sleep(0.25)
+    def _grab_bytes(timeout=6.0):
+        """canvas 取浏览器实际显示的验证码图（避免 fetch 竞态）。"""
+        end = time.time() + timeout
+        while time.time() < end:
             try:
-                d = tab.run_js("return window.__cap||'';")
+                d = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.verificationCodeImg');
+  if(!img || !img.complete || !img.naturalWidth) return '';
+  var c=document.createElement('canvas');
+  c.width=img.naturalWidth; c.height=img.naturalHeight;
+  var ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+  try { return c.toDataURL('image/png'); } catch(e){ return ''; }
+})()""")
             except Exception:
                 d = ''
             if isinstance(d, str) and d.startswith('data:image'):
@@ -596,47 +601,90 @@ fetch(%r, {credentials:'include'}).then(function(r){return r.blob();})
                     return base64.b64decode(d.split(',', 1)[1])
                 except Exception:
                     return b''
-            if d == 'ERR':
-                return b''
+            time.sleep(0.4)
         return b''
 
-    def _answers(raw):
+    def _ocr_variants(raw):
+        """多预处理 OCR：原图 / 灰度2x / 灰度3x / 自动对比度2x / 二值化2x。"""
         texts = []
         try:
             texts.append(_ocr_img(raw))
         except Exception:
             pass
+        try:
+            from PIL import Image, ImageOps
+            im = Image.open(_io.BytesIO(raw)).convert('L')
+            ac = ImageOps.autocontrast(im)
+            for k in (2, 3):
+                up = ac.resize((ac.width * k, ac.height * k), Image.LANCZOS).convert('RGB')
+                buf = _io.BytesIO(); up.save(buf, format='PNG')
+                try:
+                    texts.append(_ocr_img(buf.getvalue()))
+                except Exception:
+                    pass
+            bw = ac.point(lambda v: 255 if v > 140 else 0)
+            up2 = bw.resize((bw.width * 2, bw.height * 2), Image.LANCZOS).convert('RGB')
+            buf = _io.BytesIO(); up2.save(buf, format='PNG')
+            try:
+                texts.append(_ocr_img(buf.getvalue()))
+            except Exception:
+                pass
+        except Exception:
+            pass
+        return [t for t in texts if t]
+
+    def _answers(raw):
+        """从 OCR 文本生成候选答案：归一化运算符 + 数字拆分 + 加减乘除。"""
+        texts = _ocr_variants(raw)
+        # 一致性投票
+        from collections import Counter
+        cnt = Counter(texts)
+        best_text = cnt.most_common(1)[0][0] if cnt else (texts[0] if texts else '')
+
         out = []
-        for t in [x for x in texts if x]:
+        seen = set()
+
+        def _add(v):
+            if v >= 0 and v not in seen:
+                seen.add(v)
+                out.append(v)
+
+        for t in texts:
             s2 = t.lower()
             s2 = (s2.replace('l', '+').replace('i', '+').replace('t', '+')
                     .replace('x', '*').replace('×', '*').replace('÷', '/')
-                    .replace('=', '').replace('?', '').replace(' ', ''))
+                    .replace('＝', '').replace('=', '').replace('?', '').replace(' ', ''))
             nums = re.findall(r'\d+', s2)
-            if len(nums) < 2:
-                continue
-            a, c = int(nums[0]), int(nums[1])
-            for v in (a + c, a - c, a * c):
-                if v >= 0 and v not in out:
-                    out.append(v)
-        logger.info(f'ncpssd 算术题 OCR={texts} 候选答案={out}')
-        return out[:4]
+            if len(nums) >= 2:
+                a, c = int(nums[0]), int(nums[1])
+                _add(a + c); _add(a - c); _add(a * c)
+                if c != 0:
+                    _add(a // c)   # 整除
+                if a != 0:
+                    _add(c // a)
+            # OCR 漏识运算符：纯数字时做拆分候选
+            if not out:
+                digits = ''.join(nums)
+                if len(digits) >= 2:
+                    for split in range(1, len(digits)):
+                        a2 = int(digits[:split])
+                        c2 = int(digits[split:])
+                        _add(a2 + c2); _add(a2 - c2); _add(a2 * c2)
+                        if c2 != 0:
+                            _add(a2 // c2)
+        logger.info(f'ncpssd 算术题 OCR={texts} 投票={best_text!r} 候选={out}')
+        return out[:6]
 
     def _submit(ans):
         ok = False
         try:
             ok = tab.run_js("""
 return (function(){
-  var els=document.querySelectorAll('input');
-  for (var i=0;i<els.length;i++){
-    var e=els[i], r=e.getBoundingClientRect();
-    if (r.width>0 && r.width<160 && !e.id){
-      e.value='%s';
-      ['input','keyup','change'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
-      return true;
-    }
-  }
-  return false;})()""" % ans)
+  var e=document.querySelector('.verificationCodeNum');
+  if(!e) return false;
+  e.value='%s';
+  ['input','keyup','change','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+  return true;})()""" % ans)
         except Exception:
             ok = False
         if not ok:
@@ -657,6 +705,32 @@ return (function(){
                 except Exception:
                     return None
         return None
+
+    def _refresh_captcha():
+        """点「刷新验证码」换新题，确认 src 真的变了才返回。"""
+        try:
+            before = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.verificationCodeImg');
+  return img ? img.src : '';})()""") or ''
+            tab.run_js("var e=document.querySelector('.verificationCodeBox span[onclick*=showCaptcha]');"
+                       "if(e)e.click();")
+        except Exception:
+            pass
+        # 等 src 变化（最多 4s）
+        for _ in range(10):
+            time.sleep(0.4)
+            try:
+                after = tab.run_js("""
+return (function(){
+  var img=document.querySelector('.verificationCodeImg');
+  return img ? img.src : '';})()""") or ''
+            except Exception:
+                after = ''
+            if after and after != before:
+                time.sleep(0.6)   # 等新图加载完
+                return True
+        return False
 
     def _open_modal():
         for _ in range(20):
@@ -788,39 +862,43 @@ return (function(){
 
     tab.listen.start()
     try:
-        for attempt in range(1, 8):
-            clicked = _mouse_send()
-            if attempt == 1:
-                seen = None
-                end = time.time() + 3
-                while time.time() < end:
-                    try:
-                        pkt = tab.listen.wait(timeout=0.5)
-                    except Exception:
-                        continue
-                    if pkt and '/common/check/phone' in str(pkt.url):
-                        seen = str(pkt.url)
-                        break
-                if seen is None:
-                    try:
-                        logger.info('ncpssd 诊断: clicked=%s check/phone=无 页面尾=%r' % (
-                            clicked, str(tab.run_js("return document.body.innerText.slice(-120)"))[:120]))
-                    except Exception:
-                        pass
-                else:
-                    logger.info('ncpssd 诊断: check/phone 已发出 %s' % seen[:90])
-            src = _open_modal()
-            if not src:
-                _js_event_send()
+        modal_open = False
+        for attempt in range(1, 10):
+            if not modal_open:
+                clicked = _mouse_send()
+                if attempt == 1:
+                    seen = None
+                    end = time.time() + 3
+                    while time.time() < end:
+                        try:
+                            pkt = tab.listen.wait(timeout=0.5)
+                        except Exception:
+                            continue
+                        if pkt and '/common/check/phone' in str(pkt.url):
+                            seen = str(pkt.url)
+                            break
+                    if seen is None:
+                        try:
+                            logger.info('ncpssd 诊断: clicked=%s check/phone=无 页面尾=%r' % (
+                                clicked, str(tab.run_js("return document.body.innerText.slice(-120)"))[:120]))
+                        except Exception:
+                            pass
+                    else:
+                        logger.info('ncpssd 诊断: check/phone 已发出 %s' % seen[:90])
                 src = _open_modal()
-            if not src:
-                _js_send()
-                src = _open_modal()
-            if not src:
-                logger.info(f'ncpssd第{attempt}次：没出现算术验证码弹窗')
-                continue
-            raw = _fetch_bytes(src)
+                if not src:
+                    _js_event_send()
+                    src = _open_modal()
+                if not src:
+                    _js_send()
+                    src = _open_modal()
+                if not src:
+                    logger.info(f'ncpssd第{attempt}次：没出现算术验证码弹窗')
+                    continue
+                modal_open = True
+            raw = _grab_bytes()
             if not raw:
+                _refresh_captcha()
                 continue
             for ans in _answers(raw):
                 body = _submit(ans)
@@ -839,6 +917,24 @@ return (function(){
                 if '503' in s3 or '安全认证失败' in s3:
                     continue
                 return None
+            # 候选全 503：点「刷新验证码」换新题再试（弹窗不关，避免叠加 layer）
+            logger.info(f'ncpssd第{attempt}次：候选全 503，刷新验证码换新题')
+            if not _refresh_captcha():
+                # 刷新没换图：关掉弹窗重开（避免叠加 layer）
+                try:
+                    tab.run_js("""
+return (function(){
+  var layers=document.querySelectorAll('.layui-layer');
+  for (var i=0;i<layers.length;i++){
+    var btn=layers[i].querySelector('.layui-layer-btn a');
+    if(btn && (btn.innerText||'').trim()==='关闭'){ btn.click(); return true; }
+  }
+  return false;})()""")
+                except Exception:
+                    pass
+                time.sleep(1.5)
+                modal_open = False
+                continue
         return None
     finally:
         try:
@@ -967,85 +1063,5 @@ window.__reqs = [];
     return parsed
 
 
-def jinshuju(tab, browser, phone, dry_run=True):
-    """158 金数据 jinshuju（2026-12-23 实测）：https://jinshuju.net/signup
-
-    打开 signup 会 302 到 `/signin`（金数据是「未注册手机号自动建号」，所以登录页就是注册入口）：
-      手机号 `input[placeholder*="手机号"]` + 手机验证码 `input[placeholder*="手机验证码"]` + 「获取验证码」
-
-    点获取验证码：
-      `POST https://jinshuju.net/mobile_verifications` -> **HTTP 201** + `{"cooling_time": 60}`
-      201 表示已下发，cooling_time 是 60 秒冷却（响应里没冷却字段就是没发出去）。
-
-    没有图形码 / 没有滑块，纯 JSON，判成功看 status=201 且 body 带 cooling_time。
-    """
-    for attempt in range(1, 4):
-        tab.get('https://jinshuju.net/signup', timeout=40)
-        tel = None
-        for _ in range(20):
-            time.sleep(1)
-            tel = _find(tab, 'css=input[placeholder*="手机号"]', timeout=2)
-            if tel:
-                break
-        if not tel:
-            logger.info(f'金数据第{attempt}次：没找到手机号输入框')
-            continue
-        try:
-            tel.input(phone)
-        except Exception:
-            _fill(tel, phone)
-        time.sleep(0.8)
-        if dry_run:
-            logger.info('金数据 dry-run 通过')
-            return None
-
-        tab.listen.start(targets='mobile_verifications')
-        pkt = None
-        try:
-            pos = tab.run_js("""
-            var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
-              var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
-              return r.width>5&&r.height>5&&/获取验证码|发送验证码|获取短信验证码/.test(t)&&t.length<14;});
-            if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
-            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
-            """)
-            if not pos:
-                logger.info(f'金数据第{attempt}次：没找到「获取验证码」')
-                continue
-            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
-            pkt = tab.listen.wait(timeout=12)
-        except Exception as e:
-            logger.info(f'金数据第{attempt}次：点击/监听异常 {type(e).__name__}: {e}')
-        finally:
-            try:
-                tab.listen.stop()
-            except Exception:
-                pass
-
-        if not pkt:
-            logger.info(f'金数据第{attempt}次：没抓到 mobile_verifications 响应')
-            time.sleep(2)
-            continue
-        try:
-            body = pkt.response.body
-        except Exception:
-            body = None
-        status = None
-        try:
-            status = pkt.response.status
-        except Exception:
-            pass
-        logger.info(f'----金数据{mask_phone(phone)}----：status={status} {body}')
-        # 201 + cooling_time 才算真发出去
-        if isinstance(body, dict) and body.get('cooling_time'):
-            return body
-        if status == 201:
-            return body
-        logger.info(f'金数据第{attempt}次：返回不符合成功条件')
-        time.sleep(2)
-    logger.info('金数据失败：多次尝试没发出去')
-    return None
-
-
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, jinshuju]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform]
