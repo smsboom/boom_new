@@ -21,7 +21,6 @@
 评分：B（简单图形码，ddddocr 可过；发码接口明文 JSON）。
 """
 import json
-import random
 import time
 
 from common import logger, mask_phone
@@ -1064,195 +1063,168 @@ window.__reqs = [];
     return parsed
 
 
-def jinshuju(tab, browser, phone, dry_run=True):
-    """158 金数据 jinshuju（2026-12-23 实测）：https://jinshuju.net/signup
+def hanyi(tab, browser, phone, dry_run=True):
+    """156 汉仪字库（hanyi.com.cn）——首页弹窗注册：手机号 + 图形识别码 + 短信验证码 + 设置密码。
 
-    打开 signup 会 302 到 `/signin`（金数据是「未注册手机号自动建号」，所以登录页就是注册入口）：
-      手机号 `input[placeholder*="手机号"]` + 手机验证码 `input[placeholder*="手机验证码"]` + 「获取验证码」
+    2026-12-23 实测（号码 19908556666，已实际发出）：
+      打开 https://www.hanyi.com.cn/ -> 点右上登录图标 `img[src*=login]`
+        弹窗内先点「注册」tab（a，文本正好是「注册」）
+        出现 4 个输入框：手机号 / 请输入右侧图中的识别码 / 请输入验证码 / 设置密码
+      图形识别码：<img src="https://www.hanyi.com.cn/api/captcha/image?t=…">（100x30 PNG）
+      点「发送验证码」->
+        POST https://www.hanyi.com.cn/api/captcha/sms
+        form: tel=%2B86<手机号>&type=Register&captcha=<识别码>
+        成功 -> {'status': True, 'message': '验证码通过'}
+        失败 -> {'Exception': True, 'ExceptionMessage': '识别码错误，请您重新填写'}（同时换一张图）
 
-    点获取验证码：
-      `POST https://jinshuju.net/mobile_verifications` -> **HTTP 201** + `{"cooling_time": 60}`
-      201 表示已下发，cooling_time 是 60 秒冷却（响应里没冷却字段就是没发出去）。
-
-    没有图形码 / 没有滑块，纯 JSON，判成功看 status=201 且 body 带 cooling_time。
+    评分：B（普通英数图形码，ddddocr 基本一两把就过；发码接口明文 JSON）。
     """
-    for attempt in range(1, 4):
-        tab.get('https://jinshuju.net/signup', timeout=40)
-        tel = None
-        for _ in range(20):
-            time.sleep(1)
-            tel = _find(tab, 'css=input[placeholder*="手机号"]', timeout=2)
-            if tel:
-                break
-        if not tel:
-            logger.info(f'金数据第{attempt}次：没找到手机号输入框')
-            continue
+    import base64
+
+    def _set_by_placeholder(keyword, value):
+        """按 placeholder 关键字写值（原生 setter + 事件），返回写入结果。"""
         try:
-            tel.input(phone)
+            return tab.run_js("""
+return (function(){
+  var els=document.querySelectorAll('input');
+  for(var i=0;i<els.length;i++){
+    var e=els[i], r=e.getBoundingClientRect();
+    if(r.width>0 && (e.placeholder||'').indexOf(%r)>=0){
+      var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');
+      if(d && d.set){ d.set.call(e,%r); } else { e.value=%r; }
+      ['input','keyup','change','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}));});
+      return e.value; } }
+  return 'none';})()""" % (keyword, value, value))
         except Exception:
-            _fill(tel, phone)
-        time.sleep(0.8)
-        if dry_run:
-            logger.info('金数据 dry-run 通过')
             return None
 
-        tab.listen.start(targets='mobile_verifications')
-        pkt = None
+    def _cap_src():
         try:
-            pos = tab.run_js("""
-            var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
-              var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
-              return r.width>5&&r.height>5&&/获取验证码|发送验证码|获取短信验证码/.test(t)&&t.length<14;});
-            if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
-            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
-            """)
-            if not pos:
-                logger.info(f'金数据第{attempt}次：没找到「获取验证码」')
-                continue
-            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
-            pkt = tab.listen.wait(timeout=12)
-        except Exception as e:
-            logger.info(f'金数据第{attempt}次：点击/监听异常 {type(e).__name__}: {e}')
-        finally:
-            try:
-                tab.listen.stop()
-            except Exception:
-                pass
-
-        if not pkt:
-            logger.info(f'金数据第{attempt}次：没抓到 mobile_verifications 响应')
-            time.sleep(2)
-            continue
-        try:
-            body = pkt.response.body
+            return tab.run_js("""
+return (function(){
+  var imgs=document.querySelectorAll('img');
+  for(var i=0;i<imgs.length;i++){
+    if(/captcha\\/image/.test(imgs[i].src||'')) return imgs[i].src; }
+  return '';})()""") or ''
         except Exception:
-            body = None
-        status = None
+            return ''
+
+    def _fetch_bytes(src):
         try:
-            status = pkt.response.status
+            tab.run_js("""
+window.__cap='';
+fetch(%r,{credentials:'include'}).then(function(r){return r.blob();})
+ .then(function(b){var fr=new FileReader();fr.onload=function(){window.__cap=fr.result;};fr.readAsDataURL(b);})
+ .catch(function(){window.__cap='ERR';});""" % src)
+        except Exception:
+            return b''
+        for _ in range(20):
+            time.sleep(0.25)
+            try:
+                d = tab.run_js("return window.__cap||'';")
+            except Exception:
+                d = ''
+            if isinstance(d, str) and d.startswith('data:image'):
+                try:
+                    return base64.b64decode(d.split(',', 1)[1])
+                except Exception:
+                    return b''
+            if d == 'ERR':
+                return b''
+        return b''
+
+    def _click_send():
+        try:
+            return tab.run_js("""
+return (function(){
+  var all=document.querySelectorAll('a,div,span,button'), hit=null;
+  for(var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if(r.width>0 && /^(发送验证码|获取验证码|重新发送)$/.test(t)) hit=e; }
+  if(!hit) return 'none'; hit.click(); return 'ok';})()""")
+        except Exception:
+            return 'none'
+
+    tab.get('https://www.hanyi.com.cn/', timeout=35)
+    time.sleep(5)
+    # 1) 点右上登录图标
+    try:
+        tab.run_js("""
+return (function(){
+  var imgs=document.querySelectorAll('img');
+  for(var i=0;i<imgs.length;i++){
+    if(/login/.test(imgs[i].src||'')){ imgs[i].click(); return 'ok'; } }
+  return 'none';})()""")
+    except Exception:
+        pass
+    time.sleep(2.5)
+
+    # 2) 切到「注册」tab
+    try:
+        tab.run_js("""
+return (function(){
+  var all=document.querySelectorAll('a,div,span,button'), hit=null;
+  for(var i=0;i<all.length;i++){
+    var e=all[i], t=(e.innerText||'').trim(), r=e.getBoundingClientRect();
+    if(r.width>0 && t==='注册') hit=e; }
+  if(!hit) return 'none'; hit.click(); return 'ok';})()""")
+    except Exception:
+        pass
+    time.sleep(2.5)
+
+    # 3) 确认注册表单在
+    if _set_by_placeholder('手机号', phone) in (None, 'none'):
+        logger.info('hanyi失败：未找到手机号输入框'); return None
+    _set_by_placeholder('设置密码', 'Abc123456')
+    if dry_run:
+        logger.info('hanyi dry-run 通过'); return None
+
+    tab.listen.start()
+    try:
+        for attempt in range(1, 11):
+            src = _cap_src()
+            if not src:
+                logger.info('hanyi：没找到图形识别码图片'); break
+            raw = _fetch_bytes(src)
+            code = _ocr_img(raw) if raw else ''
+            logger.info(f'hanyi 识别码第{attempt}次 OCR：{code!r}')
+            if not code:
+                _click_send()
+                time.sleep(1.5)
+                continue
+            _set_by_placeholder('识别码', code)
+            time.sleep(0.4)
+            if _click_send() == 'none':
+                logger.info('hanyi失败：没找到「发送验证码」'); break
+            body = None
+            end = time.time() + 7
+            while time.time() < end:
+                try:
+                    pkt = tab.listen.wait(timeout=0.5)
+                except Exception:
+                    continue
+                if pkt and 'captcha/sms' in str(pkt.url):
+                    try:
+                        body = pkt.response.body
+                    except Exception:
+                        body = None
+                    break
+            if body is None:
+                time.sleep(1.2)
+                continue
+            logger.info(f'----hanyi{mask_phone(phone)}----：{str(body)[:200]}')
+            s = str(body)
+            if 'Exception' not in s and "'status': True" in s:
+                return body
+            # 识别码错 -> 图会自动换一张，继续
+            time.sleep(1.2)
+        return None
+    finally:
+        try:
+            tab.listen.stop()
         except Exception:
             pass
-        logger.info(f'----金数据{mask_phone(phone)}----：status={status} {body}')
-        # 201 + cooling_time 才算真发出去
-        if isinstance(body, dict) and body.get('cooling_time'):
-            return body
-        if status == 201:
-            return body
-        logger.info(f'金数据第{attempt}次：返回不符合成功条件')
-        time.sleep(2)
-    logger.info('金数据失败：多次尝试没发出去')
-    return None
-
-
-def nowcn(tab, browser, phone, dry_run=True):
-    """159 时代互联 now.cn（2026-12-23 实测）：https://www.now.cn/user/register
-
-    注册页（Next.js + 阿里云验证码）：
-      邮箱 / 密码 / 确认密码 / **手机号 `input[placeholder*="手机号码"]`** /
-      **短信验证码** / 「发送验证码」按钮 / 「立即注册」。
-
-    点「发送验证码」会先弹阿里云验证码，实测 `CaptchaType = SLIDING`（360×40 轨道 + 40×40 滑块），
-    拖到底即过，随后真发码：
-      `POST https://www.now.cn/api/user/GetVerifyCode` -> `{"RequestId":"…","minute":15}`
-      （minute=15 是 15 分钟冷却，说明已下发）
-
-    坑：滑块面板是异步插入的，点完按钮要轮询等 `#aliyunCaptcha-sliding-slider` 出现再拖；
-    拖动量 = 轨道宽 - 滑块宽（实测 320px）。
-    """
-    for attempt in range(1, 4):
-        tab.get('https://www.now.cn/user/register', timeout=40)
-        tel = None
-        for _ in range(20):
-            time.sleep(1)
-            tel = _find(tab, 'css=input[placeholder*="手机号码"]',
-                        'css=input[placeholder*="手机号"]', timeout=2)
-            if tel:
-                break
-        if not tel:
-            logger.info(f'时代互联第{attempt}次：没找到手机号输入框')
-            continue
-        try:
-            tel.input(phone)
-        except Exception:
-            _fill(tel, phone)
-        time.sleep(0.8)
-        if dry_run:
-            logger.info('时代互联 dry-run 通过')
-            return None
-
-        tab.listen.start(targets='GetVerifyCode')
-        body = None
-        try:
-            bp = tab.run_js("""
-            var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
-              var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
-              return r.width>5&&r.height>5&&t==='发送验证码';});
-            if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
-            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
-            """)
-            if not bp:
-                logger.info(f'时代互联第{attempt}次：没找到「发送验证码」')
-                continue
-            tab.actions.move_to((int(bp[0]), int(bp[1]))).click()
-
-            # 等滑块出现
-            geo = None
-            for _ in range(16):
-                time.sleep(0.5)
-                geo = tab.run_js("""
-                var s=document.getElementById('aliyunCaptcha-sliding-slider');
-                var b=document.getElementById('aliyunCaptcha-sliding-body');
-                if(!s||!b)return null;
-                var rs=s.getBoundingClientRect(), rb=b.getBoundingClientRect();
-                if(rs.width<2)return null;
-                return {x:Math.round(rs.x), y:Math.round(rs.y), w:Math.round(rs.width),
-                        h:Math.round(rs.height), travel:Math.round(rb.width-rs.width)};
-                """)
-                if geo:
-                    break
-            if not geo:
-                logger.info(f'时代互联第{attempt}次：没等到阿里云滑块')
-                continue
-            # 拖到底
-            tab.actions.move_to((int(geo['x'] + geo['w'] / 2), int(geo['y'] + geo['h'] / 2)))
-            tab.actions.hold()
-            time.sleep(0.25)
-            moved = 0
-            steps = 40
-            for i in range(1, steps + 1):
-                tgt = geo['travel'] * i / steps
-                dx = tgt - moved
-                moved = tgt
-                tab.actions.move(dx, random.uniform(-0.4, 0.4), duration=0.02)
-                time.sleep(0.012)
-            time.sleep(0.3)
-            tab.actions.release()
-            logger.info(f'时代互联第{attempt}次：滑块已拖 {geo["travel"]}px')
-
-            pkt = tab.listen.wait(timeout=12)
-            if pkt:
-                try:
-                    body = pkt.response.body
-                except Exception:
-                    body = None
-        except Exception as e:
-            logger.info(f'时代互联第{attempt}次：异常 {type(e).__name__}: {e}')
-        finally:
-            try:
-                tab.listen.stop()
-            except Exception:
-                pass
-
-        if body:
-            logger.info(f'----时代互联{mask_phone(phone)}----：{body}')
-            if isinstance(body, dict) and (body.get('minute') or body.get('RequestId')):
-                return body
-            return body
-        logger.info(f'时代互联第{attempt}次：没抓到 GetVerifyCode 响应')
-        time.sleep(2)
-    logger.info('时代互联失败：多次尝试没发出去')
-    return None
 
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, jinshuju, nowcn]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, hanyi]
