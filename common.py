@@ -1,9 +1,10 @@
-import sys, time, csv, os, logging
+import sys, time, csv, os, logging, threading
 from datetime import datetime
 from DrissionPage import Chromium, ChromiumOptions
 
 LOG_FILE = "boom.log"        # 所有日志都进这一个文件，追加模式
 RESULT_FILE = "result.csv"   # 所有结果都进这一个 CSV，追加模式
+SITE_TIMEOUT = 90            # 单站超时封顶（秒），超时算失败跳过
 def mask_phone(phone):
     """手机号脱敏: 取后4位, 前面用 ****"""
     return '****' + phone[-4:] if phone and len(phone) >= 4 else ''
@@ -184,7 +185,24 @@ def safe_execute(func, phone, dry_run=True):
         tab = browser.latest_tab
         tab.set.window.max()
         tab.set.auto_handle_alert()
-        res = func(tab, browser, phone, dry_run)
+        # 单站超时封顶 90 秒：超时算失败并关浏览器打断，避免慢站拖住整期
+        _box = {}
+        def _run():
+            try:
+                _box['res'] = func(tab, browser, phone, dry_run)
+            except BaseException as e:
+                _box['err'] = e
+        _th = threading.Thread(target=_run, daemon=True)
+        _th.start()
+        _th.join(SITE_TIMEOUT)
+        if _th.is_alive():
+            try: browser.quit()
+            except Exception: pass
+            _th.join(5)
+            raise TimeoutError(f'单站超时 {SITE_TIMEOUT} 秒，已跳过')
+        if 'err' in _box:
+            raise _box['err']
+        res = _box.get('res')
         if dry_run:
             # dry-run 只检查元素，没抛异常就算通过
             item["ok"] = True

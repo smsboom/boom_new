@@ -1039,4 +1039,4 @@ def _sspai_puzzle(tab):
         return False
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [onezh, sony, alo7, hstong, ibaotu, mockplus, madmen, sspai]
+FUNCTIONS = [onezh, sony, alo7, hstong, ibaotu, mockplus, sspai]  # madmen 已下线：慢且近三次全量零成功
