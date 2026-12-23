@@ -370,27 +370,146 @@ return (function(){
 
 # ---------------------------------------------------------------- 124
 def pinduoduo(tab, browser, phone, dry_run=True):
-    """124 多多买菜（原 d13）：选择器简化为 `#mobile` + `text=获取验证码`
-    （原超长 CSS 已失效）。接口 `POST /sixers/api/verifyCode/sendVerifyCode` 返回
-    `success:True, errorCode:1000000` 即发码成功。"""
-    tab.get('https://mdkd.pinduoduo.com/login', timeout=35)
-    time.sleep(3)
-    tel = _find(tab, '#mobile', timeout=6)
+    """124 多多买菜：mdkd.pinduoduo.com/login
+
+    2026-12-23 实测：
+      SPA 首屏：#mobile（placeholder 手机号）+ button.rocket-btn「获取验证码」。
+      点发送 -> POST /sixers/api/verifyCode/sendVerifyCode
+        成功   -> {'success': True, 'errorCode': 1000000, ...}
+        已发过 -> {'success': False, 'errorCode': 2000000, 'errorMsg': '验证码已发送...'}
+        风控   -> errorCode 54001：前端把 result.verifyAuthToken 存 sessionStorage，
+                  派发 FLOATING_CAPTCHA 事件，弹**极验滑块**（.geetest_box），
+                  过滑块后前端自动带 VerifyAuthToken 重发。
+
+    修复：54001 时等极验滑块出现并按拟人轨迹拖动，再等重发响应。
+    """
+    import random
+
+    tab.get('https://mdkd.pinduoduo.com/login', timeout=40)
+    time.sleep(5)   # SPA 首屏要几秒
+    tel = _find(tab, 'css=#mobile', timeout=8)
     btn = _find(tab, 'text=获取验证码', timeout=6)
     if dry_run:
         logger.info('多多买菜 dry-run 通过' if tel and btn else '多多买菜 dry-run：元素缺失'); return None
     if not (tel and btn):
         logger.info('多多买菜失败：未找到手机号/发送按钮'); return None
     _fill(tel, phone)
-    body = _listen(tab, ['sendVerifyCode'], timeout=12, click=btn)
-    # success:True 且 errorCode:1000000 才是真实成功，其它 errorCode 不算
-    if body is None:
-        logger.info('多多买菜失败：未抓到发码响应'); return None
-    s = str(body)
-    if 'success' in s and 'True' in s and ('1000000' in s or 'errorCode\': 0' in s):
-        logger.info(f'多多买菜成功：{s[:160]}'); return body
-    logger.info(f'多多买菜失败：{s[:160]}')
-    return None
+    time.sleep(0.5)
+
+    def _wait_send(sec=10):
+        """等 sendVerifyCode 响应。"""
+        end = time.time() + sec
+        while time.time() < end:
+            try:
+                p = tab.listen.wait(timeout=0.5)
+            except Exception:
+                continue
+            if not p:
+                continue
+            if 'sendVerifyCode' in str(p.request.url):
+                try:
+                    return p.response.body
+                except Exception:
+                    return None
+        return None
+
+    def _solve_geetest():
+        """极验滑块：找 .geetest_box 底部滑块，按拟人轨迹拖动。"""
+        geo = None
+        for _ in range(20):
+            time.sleep(0.5)
+            try:
+                g = tab.run_js("""
+return (function(){
+  var box=document.querySelector('[class*=geetest_box]');
+  if(!box) return '';
+  var br=box.getBoundingClientRect();
+  if(br.width<100) return '';
+  var cands=[].slice.call(box.querySelectorAll('*')).filter(function(e){
+    var r=e.getBoundingClientRect();
+    return r.width>=30 && r.height>=18 && r.top > br.top + br.height - 90;
+  });
+  if(!cands.length) return '';
+  cands.sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+    return rb.width*rb.height - ra.width*ra.height;});
+  var e=cands[0], r=e.getBoundingClientRect();
+  return JSON.stringify({x:r.left+r.width/2, y:r.top+r.height/2, w:r.width, track:br.width});
+})()""")
+            except Exception:
+                g = None
+            if g:
+                geo = json.loads(g)
+                break
+        if not geo:
+            logger.info('多多买菜：未出现极验滑块')
+            return False
+        try:
+            total = max(20.0, float(geo['track']) - float(geo['w']))
+            cx, cy = float(geo['x']), float(geo['y'])
+
+            def _mouse(kind, x, y, buttons=1):
+                tab.run_cdp('Input.dispatchMouseEvent', type=kind, x=float(x), y=float(y),
+                            button='left', buttons=int(buttons), clickCount=1)
+
+            _mouse('mouseMoved', cx, cy, 0)
+            time.sleep(0.15)
+            _mouse('mousePressed', cx, cy, 1)
+            time.sleep(random.uniform(0.1, 0.2))
+            n = random.randint(30, 40)
+            cur = 0.0
+            for i in range(1, n + 1):
+                p = i / float(n)
+                e = 1 - (1 - p) ** 2
+                target = total * min(1.02, e)
+                dx = target - cur
+                _mouse('mouseMoved', cx + cur + dx, cy + random.uniform(-0.6, 0.6), 1)
+                cur += dx
+                time.sleep(random.uniform(0.02, 0.05))
+            _mouse('mouseReleased', cx + total, cy, 0)
+            logger.info(f'多多买菜：已拖动极验滑块 {total:.0f}px')
+            return True
+        except Exception as ex:
+            logger.info(f'多多买菜滑块异常：{type(ex).__name__}: {ex}')
+            return False
+
+    def _is_success(s):
+        return ("'success': True" in s or '"success": true' in s.replace(' ', '')
+                or ('success' in s and 'True' in s and '1000000' in s))
+
+    tab.listen.start()
+    try:
+        for attempt in range(1, 5):
+            _click(btn)
+            body = _wait_send(10)
+            if body is None:
+                logger.info(f'多多买菜第{attempt}次：没抓到发码响应')
+                continue
+            s = str(body)
+            logger.info(f'----多多买菜{mask_phone(phone)}----：{s[:200]}')
+            if _is_success(s):
+                return body
+            if '2000000' in s or '已发送' in s:
+                logger.info('多多买菜：验证码已发过（冷却中）')
+                return None
+            if '54001' in s:
+                logger.info(f'多多买菜第{attempt}次：54001 风控，过极验滑块')
+                if _solve_geetest():
+                    time.sleep(2)
+                    body2 = _wait_send(10)
+                    if body2 is not None:
+                        s2 = str(body2)
+                        logger.info(f'----多多买菜{mask_phone(phone)}----：{s2[:200]}')
+                        if _is_success(s2):
+                            return body2
+                continue
+            logger.info(f'多多买菜第{attempt}次：响应未达成功条件')
+            return None
+        return None
+    finally:
+        try:
+            tab.listen.stop()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------- 125
