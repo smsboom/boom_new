@@ -791,4 +791,4 @@ def meifeiyi(tab, browser, phone, dry_run=True):
     return None
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [wutong58, bookschina, yougou, pinduoduo, kongfz, hua, meifeiyi]
+FUNCTIONS = [wutong58, bookschina, yougou, kongfz, hua, meifeiyi]  # pinduoduo 已下线：风控不给发，2026-12-23用户决定
