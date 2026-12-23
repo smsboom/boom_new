@@ -20,6 +20,7 @@
 
 评分：B（简单图形码，ddddocr 可过；发码接口明文 JSON）。
 """
+import json
 import time
 
 from common import logger, mask_phone
@@ -846,5 +847,125 @@ return (function(){
             pass
 
 
+def cjbform(tab, browser, phone, dry_run=True):
+    """157 超级表单 chaojibiaodan（2026-12-23 实测）：https://www.chaojibiaodan.com/register.html
+
+    注册页结构（传统 jQuery 站，非 SPA）：
+      `#nickName` 名称 / `#mobile` 手机号 / `#mobileCode` 手机验证码 / `#password` 密码 /
+      `#confirmPassword` 确认密码 / `#captcha` **图形验证码** / `#agreeServiceAgreem` 协议 /
+      `#submit-btn` 注册。
+
+    关键点：**发短信不需要图形验证码**，图形码只在最后点「注册」时才校验。
+    所以只要填手机号、点「获取验证码」就会真发：
+      `POST /getVerifyCode.json` -> `{"respCode":"0000","respMsg":"发送成功！"}`
+      （前面还有一发 `POST /checkMobileIsExists.json` -> {"respCode":"0","respMsg":"该手机号没有注册"}）
+
+    坑：这个站的发码 XHR 用 `tab.listen` 抓不到（同样的会话里其它站都能抓到，这里恒为 0 条），
+    所以改成「页面内 hook 记录 XHR/fetch」，点完直接从 `window.__reqs` 里取响应，稳。
+    """
+    HOOK = r"""
+window.__reqs = [];
+(function(){
+  var OX = window.XMLHttpRequest;
+  function W(){ var x = new OX(); var o = x.open; var s = x.send;
+    x.open = function(m,u){ this.__m=m; this.__u=u; return o.apply(x, arguments); };
+    x.send = function(b){ var self=this;
+      this.addEventListener('load', function(){
+        window.__reqs.push({m:self.__m, u:String(self.__u).slice(0,200),
+                            body:String(self.responseText||'').slice(0,400)});
+      });
+      return s.apply(x, arguments); };
+    return x; }
+  window.XMLHttpRequest = W;
+  if (window.fetch) {
+    var of = window.fetch;
+    window.fetch = function(u, opt){
+      return of.apply(this, arguments).then(function(r){
+        try{ r.clone().text().then(function(t){
+          window.__reqs.push({m:(opt&&opt.method)||'GET', u:String(u).slice(0,200), body:String(t).slice(0,400)});
+        }); }catch(e){}
+        return r;
+      });
+    };
+  }
+})();
+"""
+    try:
+        tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                    deviceScaleFactor=1, mobile=False)
+        tab.run_cdp('Page.addScriptToEvaluateOnNewDocument', source=HOOK)
+    except Exception:
+        pass
+
+    tab.get('https://www.chaojibiaodan.com/register.html', timeout=40)
+    tel = None
+    for _ in range(20):
+        time.sleep(1)
+        tel = _find(tab, 'css=#mobile', timeout=2)
+        if tel:
+            break
+    if not tel:
+        logger.info('超级表单失败：没找到手机号输入框')
+        return None
+    try:
+        tel.input(phone)
+    except Exception:
+        _fill(tel, phone)
+    time.sleep(0.6)
+    if dry_run:
+        logger.info('超级表单 dry-run 通过')
+        return None
+
+    body = None
+    for attempt in range(1, 4):
+        tab.run_js("window.__reqs = [];")
+        pos = tab.run_js("""
+        var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
+          var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
+          return r.width>5&&r.height>5&&t==='获取验证码';});
+        if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
+        return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
+        """)
+        if not pos:
+            logger.info(f'超级表单第{attempt}次：没找到「获取验证码」')
+            return None
+        try:
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+        except Exception as e:
+            logger.info(f'超级表单第{attempt}次：点击异常 {type(e).__name__}: {e}')
+        # 等 hook 里出现 getVerifyCode 的响应
+        end = time.time() + 10
+        while time.time() < end:
+            time.sleep(0.5)
+            reqs = tab.run_js("return window.__reqs || [];") or []
+            for r in reqs:
+                if 'getVerifyCode' in str(r.get('u', '')):
+                    body = r.get('body')
+                    break
+            if body:
+                break
+        if body:
+            break
+        logger.info(f'超级表单第{attempt}次：没抓到发码响应，重试')
+        time.sleep(2)
+
+    if not body:
+        logger.info('超级表单失败：多次尝试没拿到发码响应')
+        return None
+    # 顺手把响应从字符串还原成 dict，方便日志/判定
+    try:
+        parsed = json.loads(body)
+    except Exception:
+        parsed = body
+    logger.info(f'----超级表单{mask_phone(phone)}----：{parsed}')
+    # 只有 respCode=0000 才是真发出去；9000 是「操作频繁」，不能当成功
+    if isinstance(parsed, dict):
+        code = str(parsed.get('respCode', ''))
+        if code and code != '0000':
+            logger.info(f'超级表单：站点拒绝发码（respCode={code} {parsed.get("respMsg")}）')
+            return None
+    return parsed
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole, ncpssd]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform]
