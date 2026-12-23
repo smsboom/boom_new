@@ -967,5 +967,85 @@ window.__reqs = [];
     return parsed
 
 
+def jinshuju(tab, browser, phone, dry_run=True):
+    """158 金数据 jinshuju（2026-12-23 实测）：https://jinshuju.net/signup
+
+    打开 signup 会 302 到 `/signin`（金数据是「未注册手机号自动建号」，所以登录页就是注册入口）：
+      手机号 `input[placeholder*="手机号"]` + 手机验证码 `input[placeholder*="手机验证码"]` + 「获取验证码」
+
+    点获取验证码：
+      `POST https://jinshuju.net/mobile_verifications` -> **HTTP 201** + `{"cooling_time": 60}`
+      201 表示已下发，cooling_time 是 60 秒冷却（响应里没冷却字段就是没发出去）。
+
+    没有图形码 / 没有滑块，纯 JSON，判成功看 status=201 且 body 带 cooling_time。
+    """
+    for attempt in range(1, 4):
+        tab.get('https://jinshuju.net/signup', timeout=40)
+        tel = None
+        for _ in range(20):
+            time.sleep(1)
+            tel = _find(tab, 'css=input[placeholder*="手机号"]', timeout=2)
+            if tel:
+                break
+        if not tel:
+            logger.info(f'金数据第{attempt}次：没找到手机号输入框')
+            continue
+        try:
+            tel.input(phone)
+        except Exception:
+            _fill(tel, phone)
+        time.sleep(0.8)
+        if dry_run:
+            logger.info('金数据 dry-run 通过')
+            return None
+
+        tab.listen.start(targets='mobile_verifications')
+        pkt = None
+        try:
+            pos = tab.run_js("""
+            var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
+              var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
+              return r.width>5&&r.height>5&&/获取验证码|发送验证码|获取短信验证码/.test(t)&&t.length<14;});
+            if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
+            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
+            """)
+            if not pos:
+                logger.info(f'金数据第{attempt}次：没找到「获取验证码」')
+                continue
+            tab.actions.move_to((int(pos[0]), int(pos[1]))).click()
+            pkt = tab.listen.wait(timeout=12)
+        except Exception as e:
+            logger.info(f'金数据第{attempt}次：点击/监听异常 {type(e).__name__}: {e}')
+        finally:
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+
+        if not pkt:
+            logger.info(f'金数据第{attempt}次：没抓到 mobile_verifications 响应')
+            time.sleep(2)
+            continue
+        try:
+            body = pkt.response.body
+        except Exception:
+            body = None
+        status = None
+        try:
+            status = pkt.response.status
+        except Exception:
+            pass
+        logger.info(f'----金数据{mask_phone(phone)}----：status={status} {body}')
+        # 201 + cooling_time 才算真发出去
+        if isinstance(body, dict) and body.get('cooling_time'):
+            return body
+        if status == 201:
+            return body
+        logger.info(f'金数据第{attempt}次：返回不符合成功条件')
+        time.sleep(2)
+    logger.info('金数据失败：多次尝试没发出去')
+    return None
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, jinshuju]
