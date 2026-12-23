@@ -2,6 +2,8 @@ import time, re,os
 from common import logger, capture, mask_phone
 from captcha import solve_slider, HAS_CV2, decode_img, gen_trajectory
 
+DEBUG_DIR = 'debug'  # _snap 调试快照目录，原未定义
+
     # phone = str(phone)
     # tab.get('https://www.doubao.com/chat/')
     # time.sleep(2)

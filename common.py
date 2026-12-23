@@ -61,49 +61,6 @@ def create_browser(proxy=None, proxy_bypass=None):
     return Chromium(addr_or_opts=co)
 
 
-_GUHAI_PROXIES = [
-    'http://123.112.246.65:9000',
-    'http://123.112.214.167:9000',
-    'http://111.201.101.131:8888',
-    'http://123.139.36.11:8118',
-    'http://180.125.216.109:8118',
-]
-
-_GUHAI_BYPASS = '*.geetest.com,*.geevisit.com,*.geetest.cn'
-
-
-def _pick_proxy(site):
-    """GitHub-hosted runner 到股海 47.93.88.69:443 被墙（TCP 超时），
-    只在 Actions 里给 guhai 挑一个实测可达的国内 HTTP 代理。"""
-    if site != 'guhai' or os.environ.get('GITHUB_ACTIONS') != 'true':
-        return None
-    try:
-        import requests
-        urllib3 = __import__('urllib3')
-        urllib3.disable_warnings()
-    except Exception:
-        return None
-    cands = []
-    env = os.environ.get('GUHAI_PROXY')
-    if env:
-        cands.append(env)
-    for p in _GUHAI_PROXIES:
-        if p not in cands:
-            cands.append(p)
-    for p in cands:
-        try:
-            r = requests.get(
-                'https://www.guhai.com.cn/register.html',
-                headers={'User-Agent': 'Mozilla/5.0'},
-                proxies={'http': p, 'https': p},
-                timeout=(5, 10), verify=False)
-            if r.status_code == 200 and ('股海' in r.text or 'register' in r.url):
-                logger.info(f'股海：使用可用代理 {p}')
-                return p
-        except Exception:
-            continue
-    logger.info('股海：代理预检全部失败，回退直连')
-    return None
 
 logger = logging.getLogger('boom')
 if not logger.handlers:
@@ -179,9 +136,7 @@ def safe_execute(func, phone, dry_run=True):
     try:
         if not dry_run:
             check_phone(phone)
-        _proxy = _pick_proxy(func.__name__)
-        browser = create_browser(proxy=_proxy,
-                                 proxy_bypass=_GUHAI_BYPASS if _proxy else None)
+        browser = create_browser()  # guhai 已下线，代理逻辑已移除
         tab = browser.latest_tab
         tab.set.window.max()
         tab.set.auto_handle_alert()

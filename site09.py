@@ -7,6 +7,7 @@ import base64
 import random
 import requests
 from common import logger, mask_phone
+from captcha import decode_img  # _sspai_puzzle 用，原漏导入
 try:
     import ddddocr
 except Exception:

@@ -24,7 +24,7 @@ PRIORITY = [_BY_NAME[n] for n in _PRIORITY_NAMES if n in _BY_NAME]
 
 def select_tasks(scope):
     """按序号/范围/站点名挑任务。
-    - 空 / all           → 全部 130 个
+    - 空 / all           → 全部站点
     - '7'                → 第 7 个
     - '11-20'            → 第 11 到 20 个（含两端）
     - 'tyyp'             → 按站点名

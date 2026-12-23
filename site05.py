@@ -5,6 +5,7 @@
 import time
 import json
 from common import logger, mask_phone
+from site10 import _fill  # acfun 填号兜底用，原漏导入
 
 
 def _find(tab, *sels, timeout=5):

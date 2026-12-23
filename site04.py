@@ -1,3 +1,4 @@
+import shutil
 import time
 import requests
 from common import logger, mask_phone
