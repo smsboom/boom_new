@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""站点函数 141-150（老脚本迁移：businessai/luca/minimax/ms/冒泡鸭/商量/蜜汁ai/通义星辰/造梦次元/飞书）。
+"""站点函数（2026-12-23 精简为 17 个站点：minimax / ms / 商量 / 造梦次元 / 飞书 / mathtool / 135编辑器 / 52cv / 问卷星 / 集思录 / 幕布 / 搜了网 / ncpssd / 超级表单 / 金数据 / 汉仪字库 / 时代互联）。
 
 统一约定同 site14：
 - 签名 func(tab, browser, phone, dry_run=True)，浏览器生命周期由 common.safe_execute 管理
@@ -58,26 +58,6 @@ def _capture(tab, target, click_fn, name, phone, timeout=12):
         return None
     logger.info(f'----{name}{mask_phone(phone)}----：{body}')
     return body
-
-
-def businessai(tab, browser, phone, dry_run=True):
-    """141 businessai：手机号 -> /sendPhoneLoginCode。"""
-    url = 'https://aichat.kqbusinessai.com/web'
-    tab.get(url, timeout=30)
-    time.sleep(3)
-    tel = _find(tab, 'css=#app > div > div.login-login > div > div.login-tab '
-                    '> div.tab-input > form > div.el-form-item.is-required '
-                    '> div > div > input')
-    btn = _find(tab, 'css=#app > div > div.login-login > div > div.login-tab '
-                   '> div.tab-input > form > div.el-form-item.item > div > button > span')
-    if not (tel and btn):
-        logger.info('businessai失败：未找到手机号输入框/发送按钮'); return None
-    tel.input(phone)
-    if dry_run:
-        logger.info('businessai dry-run 通过'); return None
-    return _capture(tab, '/sendPhoneLoginCode', lambda: _click(tab, btn), 'businessai', phone)
-
-
 
 
 def minimax(tab, browser, phone, dry_run=True):
@@ -2672,4 +2652,4 @@ def nowcn(tab, browser, phone, dry_run=True):
 FUNCTIONS = [minimax, ms, shangliao, zaomeng, feishu,
              mathtool, editor135, cv52, wjx,
              jisilu, mubu, sole, ncpssd, cjbform, jinshuju, hanyi, nowcn]
-# businessai 已下线；原 site16/site17 函数 2026-12-23 并入本文件，16/17 只留框架
+# 2026-12-23 精简：本文件仅保留以上 17 个站点；原 site16/site17 函数已并入，16/17 只留框架
