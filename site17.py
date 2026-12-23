@@ -57,3 +57,156 @@ def _capture(tab, target, click_fn, name, phone, timeout=12):
 
 
 FUNCTIONS = []
+
+def _zzy_hole(bg, mk):
+    """tncode canvas：用拼图块所在 y 带算列梯度峰值，定位缺口 x。
+
+    bg/mk 是 numpy 图（bg 为 BGR，mk 为 BGRA）。返回 (拖动距离, 调试信息)。
+    """
+    import cv2
+    import numpy as np
+
+    ys, xs = np.where(mk[:, :, 3] > 200)
+    if not len(xs):
+        return None, '拼图块为空'
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+    gray = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    band = gray[y0:y1 + 1, :]
+    ecol = np.abs(cv2.Sobel(band, cv2.CV_32F, 1, 0, ksize=3)).mean(axis=0)
+    lo = x0 + (x1 - x0) + 5          # 跳过拼图块自身，避免把块边缘当缺口
+    ecol[:lo] = 0
+    ecol[-3:] = 0
+    best = int(np.argmax(ecol))
+    return float(best - x0), f'piece_x={x0} band={y0}-{y1} hole={best}'
+
+
+def zzycn(tab, browser, phone, dry_run=True):
+    """中资源 zzy.cn（2026-12-23 实测）：https://www.zzy.cn/member/user_register.html
+
+    老式 ASP 注册页，字段：`#regusername_t` 账号 / `#userpass1_t` 密码 / `#rchname_t` 姓名 /
+    `#mobile_t` 手机号 / `#yzm_t` 图形码 / `#email_t` 邮箱，发码按钮是 **「短信获取」**（旁边还有「语音获取」）。
+
+    点「短信获取」先弹 **tncode 拼图**（canvas 版：`.tncode_canvas_bg` + `.tncode_canvas_mark`
+    + `.slide_block`），过法：
+      1. 页面内 `toDataURL` 取两张 canvas（别用独立 requests 拉图，会换一张、跟会话对不上）
+      2. 取 mark 图 alpha>200 的包围盒 = 拼图块位置，用它的 y 带在 bg 上做列梯度峰值 → 缺口 x
+      3. 拖动距离 = 缺口x - 拼图块x，拖 `.slide_block`
+      4. `check.php?tn_r=<拖动量>` 回 `ok` 即通过
+    通过后站点自己发码：
+      `GET /member/send_checknum.html?type=1&send_type=0&mobile=<手机号>&token=...&_=1`
+      -> `0|发送成功，验证码5分钟内有效，只能使用一次！`
+    """
+    import base64
+    import random
+
+    import cv2
+    import numpy as np
+
+    tab.run_cdp('Emulation.setDeviceMetricsOverride', width=1440, height=1000,
+                deviceScaleFactor=1, mobile=False)
+    tab.get('https://www.zzy.cn/member/user_register.html', timeout=40)
+    tel = None
+    for _ in range(20):
+        time.sleep(1)
+        tel = _find(tab, 'css=#mobile_t', timeout=2)
+        if tel:
+            break
+    if not tel:
+        logger.info('中资源失败：没找到手机号输入框')
+        return None
+    try:
+        tel.input(phone)
+    except Exception:
+        try:
+            tel.clear()
+            tel.input(phone)
+        except Exception:
+            pass
+    time.sleep(0.8)
+    if dry_run:
+        logger.info('中资源 dry-run 通过')
+        return None
+
+    click_send = ("var es=[].slice.call(document.querySelectorAll('button,a,span,div,input'))"
+                  ".filter(function(e){return (e.innerText||e.value||'').trim()==='短信获取';});"
+                  "if(es.length){es[0].click();return true;}return false;")
+    grab = ("var bg=document.querySelector('.tncode_canvas_bg');"
+            "var mk=document.querySelector('.tncode_canvas_mark');"
+            "if(!bg||!mk)return null;"
+            "return {bg:bg.toDataURL('image/png').split(',')[1],"
+            "mk:mk.toDataURL('image/png').split(',')[1]};")
+
+    for attempt in range(1, 5):
+        try:
+            if attempt == 1:
+                if not tab.run_js(click_send):
+                    logger.info('中资源失败：没找到「短信获取」')
+                    return None
+            else:
+                tab.run_js("var r=document.querySelector('.tncode_refresh');if(r)r.click();")
+            time.sleep(5)
+            d = tab.run_js(grab)
+            if not d:
+                logger.info(f'中资源第{attempt}次：拼图 canvas 没出来')
+                continue
+            bg = cv2.imdecode(np.frombuffer(base64.b64decode(d['bg']), np.uint8), cv2.IMREAD_COLOR)
+            mk = cv2.imdecode(np.frombuffer(base64.b64decode(d['mk']), np.uint8), cv2.IMREAD_UNCHANGED)
+            dist, info = _zzy_hole(bg, mk)
+            if dist is None:
+                logger.info(f'中资源第{attempt}次：{info}')
+                continue
+            logger.info(f'中资源第{attempt}次：{info} 拖动={dist:.0f}px')
+            sb = tab.run_js("""
+            var e=document.querySelector('.slide_block');
+            if(!e)return null;var r=e.getBoundingClientRect();
+            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
+            """)
+            if not sb:
+                logger.info(f'中资源第{attempt}次：没找到滑块')
+                continue
+
+            tab.listen.start(targets='send_checknum')
+            tab.actions.move_to((int(sb[0]), int(sb[1])))
+            tab.actions.hold()
+            time.sleep(0.25)
+            moved = 0.0
+            for i in range(1, 35):
+                tgt = dist * i / 34.0
+                dx = tgt - moved
+                moved = tgt
+                tab.actions.move(dx, random.uniform(-0.3, 0.3), duration=0.02)
+                time.sleep(0.012)
+            time.sleep(0.35)
+            tab.actions.release()
+
+            pkt = None
+            try:
+                pkt = tab.listen.wait(timeout=14)
+            except Exception:
+                pkt = None
+            finally:
+                try:
+                    tab.listen.stop()
+                except Exception:
+                    pass
+            if pkt:
+                try:
+                    body = pkt.response.body
+                except Exception:
+                    body = None
+                if body:
+                    logger.info(f'----中资源{mask_phone(phone)}----：{body}')
+                    return body
+            st = tab.run_js("var t=window.tncode;return t?(t._result?1:0):0;")
+            logger.info(f'中资源第{attempt}次：没拿到发码响应（拼图 result={st}），换图重试')
+        except Exception as e:
+            logger.info(f'中资源第{attempt}次：异常 {type(e).__name__}: {e}')
+            try:
+                tab.actions.release()
+            except Exception:
+                pass
+    logger.info('中资源失败：多次尝试没发出去')
+    return None
+
+
+FUNCTIONS = [zzycn]
