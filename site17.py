@@ -208,8 +208,6 @@ def zzycn(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn]
-
 _DZ_OCR = None
 
 
@@ -248,13 +246,18 @@ def dzsc(tab, browser, phone, dry_run=True):
         'Referer': 'https://www.dzsc.com/member/reg.aspx',
     })
     page_url = 'https://www.dzsc.com/member/reg.aspx'
-    try:
-        r = sess.get(page_url, timeout=15, verify=False)
-    except Exception as e:
-        logger.info(f'维库失败：注册页打不开 {type(e).__name__}')
-        return None
-    if r.status_code != 200:
-        logger.info(f'维库失败：注册页 {r.status_code}')
+    r = None
+    for i in range(3):
+        try:
+            r = sess.get(page_url, timeout=(10, 25), verify=False)
+            if r.status_code == 200:
+                break
+        except Exception as e:
+            logger.info(f'维库：注册页第{i+1}次打不开 {type(e).__name__}')
+            r = None
+            time.sleep(3)
+    if r is None or r.status_code != 200:
+        logger.info('维库失败：注册页多次打不开（云端可能被墙/超时）')
         return None
     if dry_run:
         logger.info('维库 dry-run 通过（注册页可访问）')
@@ -268,12 +271,12 @@ def dzsc(tab, browser, phone, dry_run=True):
 
     for attempt in range(1, 7):
         try:
-            page = sess.get(page_url, timeout=15, verify=False)
+            page = sess.get(page_url, timeout=(10, 20), verify=False)
             m = re.search(r'/VerifyImagev2\.aspx\?token=([0-9a-f]+)', page.text or '')
             if not m:
                 logger.info(f'维库第{attempt}次：页面里没取到 token')
                 continue
-            img = sess.get(f'https://www.dzsc.com/VerifyImagev2.aspx?token={m.group(1)}', timeout=15)
+            img = sess.get(f'https://www.dzsc.com/VerifyImagev2.aspx?token={m.group(1)}', timeout=(10, 20))
             if 'image' not in (img.headers.get('Content-Type') or ''):
                 logger.info(f'维库第{attempt}次：没拿到图片码')
                 continue
@@ -281,7 +284,7 @@ def dzsc(tab, browser, phone, dry_run=True):
             if not code or len(code) < 2:
                 logger.info(f'维库第{attempt}次：识别为空 {code!r}')
                 continue
-            resp = sess.get(page_url, timeout=20, params={
+            resp = sess.get(page_url, timeout=(10, 25), params={
                 'act': 'check', 'mobile': phone, 'chkcode': code,
                 'rnd': random.random() * 1000000,
             })
