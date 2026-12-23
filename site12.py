@@ -1372,4 +1372,4 @@ if(hit) hit.click();""")
     return body
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [ccf, yunshu, tjbb, ydl, bacaoo, ziyi, yunda, fila]
+FUNCTIONS = [yunshu, tjbb, ydl, bacaoo, ziyi, yunda]  # ccf、fila 已下线：验证码过不了，2026-12-23用户决定

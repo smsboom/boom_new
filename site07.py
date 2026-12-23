@@ -460,4 +460,4 @@ def cttamsc(tab, browser, phone, dry_run=True):
                  timeout=14)
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [yiihuu, heimaohui, c3yun, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc]
+FUNCTIONS = [yiihuu, heimaohui, jcloud, bemfa, youyan3d, qgyyzs, zuiyouliao, cttamsc]  # c3yun 已下线：验证码过不了，2026-12-23用户决定

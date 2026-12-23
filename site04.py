@@ -1033,4 +1033,4 @@ def wysz(tab, browser, phone, dry_run=True):
     return _read_body(pkt, '网易数字', phone)
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [aippt, aihaoji, wanxing, jiuyou, dmxm, wysz]  # sina 已下线：微博SSO要MFA，2026-12-23用户决定
+FUNCTIONS = [aippt, wanxing, jiuyou, dmxm, wysz]  # aihaoji 已下线：验证码过不了，2026-12-23用户决定
