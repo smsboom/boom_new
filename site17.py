@@ -209,3 +209,91 @@ def zzycn(tab, browser, phone, dry_run=True):
 
 
 FUNCTIONS = [zzycn]
+
+_DZ_OCR = None
+
+
+def _dz_ocr():
+    """维库用的 ddddocr，进程内只加载一次。"""
+    global _DZ_OCR
+    if _DZ_OCR is None:
+        import ddddocr
+        _DZ_OCR = ddddocr.DdddOcr(show_ad=False)
+    return _DZ_OCR
+
+
+def dzsc(tab, browser, phone, dry_run=True):
+    """维库电子市场网（2026-12-23 实测）：https://www.dzsc.com/member/reg.aspx
+
+    纯 HTTP 的 ASP.NET 注册页（无第三方验证码 SDK）：
+      `#mobile` 手机号 / `#chkcode` 图片码 / `#smscode` 短信码
+    页面内联 JS：
+      `$.ajax({url:'reg.aspx', data:{act:'check', mobile:tel, chkcode:chkcode, rnd:…}})`
+      回 `1` 就是发送成功，图片码错回 `验证码出错!`
+
+    图片码 `/VerifyImagev2.aspx?token=<32hex>`：**token 从注册页 HTML 里现取、且一次性**，
+    第二次用同一个 token 拿到的就是 HTML 而不是图片了 —— 所以每轮都要重新 GET 注册页换 token。
+    识别用 ddddocr（80×35，3~4 位小写字母），实测两轮内能中，函数里最多重试 6 轮。
+    """
+    import random
+    import re
+
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Referer': 'https://www.dzsc.com/member/reg.aspx',
+    })
+    page_url = 'https://www.dzsc.com/member/reg.aspx'
+    try:
+        r = sess.get(page_url, timeout=15, verify=False)
+    except Exception as e:
+        logger.info(f'维库失败：注册页打不开 {type(e).__name__}')
+        return None
+    if r.status_code != 200:
+        logger.info(f'维库失败：注册页 {r.status_code}')
+        return None
+    if dry_run:
+        logger.info('维库 dry-run 通过（注册页可访问）')
+        return None
+
+    try:
+        ocr = _dz_ocr()
+    except Exception as e:
+        logger.info(f'维库失败：ddddocr 异常 {type(e).__name__}: {e}')
+        return None
+
+    for attempt in range(1, 7):
+        try:
+            page = sess.get(page_url, timeout=15, verify=False)
+            m = re.search(r'/VerifyImagev2\.aspx\?token=([0-9a-f]+)', page.text or '')
+            if not m:
+                logger.info(f'维库第{attempt}次：页面里没取到 token')
+                continue
+            img = sess.get(f'https://www.dzsc.com/VerifyImagev2.aspx?token={m.group(1)}', timeout=15)
+            if 'image' not in (img.headers.get('Content-Type') or ''):
+                logger.info(f'维库第{attempt}次：没拿到图片码')
+                continue
+            code = ocr.classification(img.content)
+            if not code or len(code) < 2:
+                logger.info(f'维库第{attempt}次：识别为空 {code!r}')
+                continue
+            resp = sess.get(page_url, timeout=20, params={
+                'act': 'check', 'mobile': phone, 'chkcode': code,
+                'rnd': random.random() * 1000000,
+            })
+            txt = (resp.text or '').strip()
+            if txt == '1' or '发送成功' in txt:
+                logger.info(f'----维库{mask_phone(phone)}----：{txt[:60]}')
+                return txt
+            logger.info(f'维库第{attempt}次：ocr={code} 回 {txt[:60]}')
+        except Exception as e:
+            logger.info(f'维库第{attempt}次：异常 {type(e).__name__}: {e}')
+    logger.info('维库失败：多轮尝试没发出去')
+    return None
+
+
+FUNCTIONS = [zzycn, dzsc]
