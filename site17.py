@@ -299,4 +299,4 @@ def dzsc(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, dzsc]
+FUNCTIONS = [zzycn]  # dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
