@@ -21,6 +21,7 @@
 评分：B（简单图形码，ddddocr 可过；发码接口明文 JSON）。
 """
 import json
+import random
 import time
 
 from common import logger, mask_phone
@@ -1143,5 +1144,115 @@ def jinshuju(tab, browser, phone, dry_run=True):
     return None
 
 
+def nowcn(tab, browser, phone, dry_run=True):
+    """159 时代互联 now.cn（2026-12-23 实测）：https://www.now.cn/user/register
+
+    注册页（Next.js + 阿里云验证码）：
+      邮箱 / 密码 / 确认密码 / **手机号 `input[placeholder*="手机号码"]`** /
+      **短信验证码** / 「发送验证码」按钮 / 「立即注册」。
+
+    点「发送验证码」会先弹阿里云验证码，实测 `CaptchaType = SLIDING`（360×40 轨道 + 40×40 滑块），
+    拖到底即过，随后真发码：
+      `POST https://www.now.cn/api/user/GetVerifyCode` -> `{"RequestId":"…","minute":15}`
+      （minute=15 是 15 分钟冷却，说明已下发）
+
+    坑：滑块面板是异步插入的，点完按钮要轮询等 `#aliyunCaptcha-sliding-slider` 出现再拖；
+    拖动量 = 轨道宽 - 滑块宽（实测 320px）。
+    """
+    for attempt in range(1, 4):
+        tab.get('https://www.now.cn/user/register', timeout=40)
+        tel = None
+        for _ in range(20):
+            time.sleep(1)
+            tel = _find(tab, 'css=input[placeholder*="手机号码"]',
+                        'css=input[placeholder*="手机号"]', timeout=2)
+            if tel:
+                break
+        if not tel:
+            logger.info(f'时代互联第{attempt}次：没找到手机号输入框')
+            continue
+        try:
+            tel.input(phone)
+        except Exception:
+            _fill(tel, phone)
+        time.sleep(0.8)
+        if dry_run:
+            logger.info('时代互联 dry-run 通过')
+            return None
+
+        tab.listen.start(targets='GetVerifyCode')
+        body = None
+        try:
+            bp = tab.run_js("""
+            var es=[].slice.call(document.querySelectorAll('button,a,span,div')).filter(function(e){
+              var t=(e.innerText||'').trim();var r=e.getBoundingClientRect();
+              return r.width>5&&r.height>5&&t==='发送验证码';});
+            if(!es.length)return null;var e=es[es.length-1];var r=e.getBoundingClientRect();
+            return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)];
+            """)
+            if not bp:
+                logger.info(f'时代互联第{attempt}次：没找到「发送验证码」')
+                continue
+            tab.actions.move_to((int(bp[0]), int(bp[1]))).click()
+
+            # 等滑块出现
+            geo = None
+            for _ in range(16):
+                time.sleep(0.5)
+                geo = tab.run_js("""
+                var s=document.getElementById('aliyunCaptcha-sliding-slider');
+                var b=document.getElementById('aliyunCaptcha-sliding-body');
+                if(!s||!b)return null;
+                var rs=s.getBoundingClientRect(), rb=b.getBoundingClientRect();
+                if(rs.width<2)return null;
+                return {x:Math.round(rs.x), y:Math.round(rs.y), w:Math.round(rs.width),
+                        h:Math.round(rs.height), travel:Math.round(rb.width-rs.width)};
+                """)
+                if geo:
+                    break
+            if not geo:
+                logger.info(f'时代互联第{attempt}次：没等到阿里云滑块')
+                continue
+            # 拖到底
+            tab.actions.move_to((int(geo['x'] + geo['w'] / 2), int(geo['y'] + geo['h'] / 2)))
+            tab.actions.hold()
+            time.sleep(0.25)
+            moved = 0
+            steps = 40
+            for i in range(1, steps + 1):
+                tgt = geo['travel'] * i / steps
+                dx = tgt - moved
+                moved = tgt
+                tab.actions.move(dx, random.uniform(-0.4, 0.4), duration=0.02)
+                time.sleep(0.012)
+            time.sleep(0.3)
+            tab.actions.release()
+            logger.info(f'时代互联第{attempt}次：滑块已拖 {geo["travel"]}px')
+
+            pkt = tab.listen.wait(timeout=12)
+            if pkt:
+                try:
+                    body = pkt.response.body
+                except Exception:
+                    body = None
+        except Exception as e:
+            logger.info(f'时代互联第{attempt}次：异常 {type(e).__name__}: {e}')
+        finally:
+            try:
+                tab.listen.stop()
+            except Exception:
+                pass
+
+        if body:
+            logger.info(f'----时代互联{mask_phone(phone)}----：{body}')
+            if isinstance(body, dict) and (body.get('minute') or body.get('RequestId')):
+                return body
+            return body
+        logger.info(f'时代互联第{attempt}次：没抓到 GetVerifyCode 响应')
+        time.sleep(2)
+    logger.info('时代互联失败：多次尝试没发出去')
+    return None
+
+
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, jinshuju]
+FUNCTIONS = [jisilu, mubu, sole, ncpssd, cjbform, jinshuju, nowcn]
