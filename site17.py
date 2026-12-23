@@ -56,7 +56,6 @@ def _capture(tab, target, click_fn, name, phone, timeout=12):
     return body
 
 
-FUNCTIONS = []
 
 def _zzy_hole(bg, mk):
     """tncode canvas：用拼图块所在 y 带算列梯度峰值，定位缺口 x。
