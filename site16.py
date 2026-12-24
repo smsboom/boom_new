@@ -1455,4 +1455,81 @@ def muchong(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong]
+def jiemo(tab, browser, phone, dry_run=True):
+    """180 芥末留学（jiemo.net）——注册页「手机号 + 图文验证码 + 手机验证码」，
+    来自旧 MessageMachine 浏览器脚本清单里的 https://www.jiemo.net/home/member/showregister.html。
+
+    2026-12-24 实测（纯 HTTP + ddddocr）：
+      1) GET https://www.jiemo.net/home/member/showregister.html → session cookie
+      2) GET https://www.jiemo.net/member/verify.html → 4 位 PNG 图文码 → ddddocr
+      3) POST https://www.jiemo.net/index.php/member/send_tel.html
+           sendType=1 & areaCode=0086 & tel=<手机号> & verify=<图文码>
+         -> 文本 "2"    # 成功
+            文本 "-1"   # 手机号不正确（12345 双测）
+            文本 "7"    # 图文验证码错误 → 换图重打
+            文本 "1"    # 单日发送验证码次数超过限制
+            文本 "8"    # 今天的短信次数已经达到最大
+    图文码是普通 4 位字符（ddddocr 一把过）。
+
+    成功判定：响应文本 strip == "2"。
+    """
+    try:
+        import re
+
+        import requests
+    except Exception as e:
+        logger.info(f'jiemo失败：缺少 requests（{e}）')
+        return None
+    try:
+        from site10 import _ocr_img
+    except Exception as e:
+        logger.info(f'jiemo失败：无法导入 OCR（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA,
+                      'Referer': 'https://www.jiemo.net/home/member/showregister.html'})
+    try:
+        r = s.get('https://www.jiemo.net/home/member/showregister.html', timeout=15)
+    except Exception as e:
+        logger.info(f'jiemo失败：打开注册页异常 {e}')
+        return None
+
+    for attempt in range(1, 6):
+        try:
+            img = s.get('https://www.jiemo.net/member/verify.html', timeout=15).content
+        except Exception as e:
+            logger.info(f'jiemo取图文码异常：{e}')
+            return None
+        ans = re.sub(r'[^0-9A-Za-z]', '', _ocr_img(img))
+        logger.info(f'jiemo 图文码 OCR：{ans!r}')
+        if not ans:
+            continue
+        if dry_run:
+            logger.info('jiemo dry-run 通过（注册页 + 图文码可取且可 OCR）')
+            return None
+        try:
+            r = s.post('https://www.jiemo.net/index.php/member/send_tel.html',
+                       data={'sendType': '1', 'areaCode': '0086', 'tel': phone, 'verify': ans},
+                       timeout=15)
+            txt = (r.text or '').strip()
+        except Exception as e:
+            logger.info(f'jiemo发码异常：{e}')
+            return None
+        logger.info(f'----jiemo{mask_phone(phone)}----：{txt[:120]}')
+        if txt == '2':
+            return txt
+        if txt == '7':
+            logger.info(f'jiemo 第{attempt}轮图文码错误，换图')
+            continue
+        logger.info(f'jiemo失败：状态 {txt[:60]}')
+        return None
+    logger.info('jiemo失败：图文码 5 轮未过')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo]
