@@ -1393,4 +1393,66 @@ def qzrc(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc]
+def muchong(tab, browser, phone, dry_run=True):
+    """179 小木虫（muchong.com）——来自 GitHub uernamezzj/SMS-Bombing
+    「短信通道实收审计」sources.json 的 muchong 源（审计时 QUOTA_OUT：无同号冷却，
+    总量配额约 23 条/时段，撞了 code:98）。2026-12-24 配额已恢复，实测可发。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      1) 先 GET https://muchong.com/ 拿 session cookie（关键！不带 cookie 时回
+         {"code":"0","msg":""} —— 实际没发）
+      2) POST https://muchong.com/bbs/api.php?ac=sendsms&type=login&in_xmc=1&rd=<ms>
+         form: tel=<手机号>&rcode=0&tel_num=1&smssubmit=1
+         -> {"code":"0","msg":"短信发送成功","res":{"rcode":"7ot87"},...}     # 成功
+         非法号 12345 -> {"code":"95","msg":"手机格式有误。"}
+
+    成功判定：code == "0" 且 msg 含「短信发送成功」。
+    """
+    try:
+        import time as _time
+
+        import requests
+    except Exception as e:
+        logger.info(f'muchong失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA, 'Referer': 'https://muchong.com/'})
+
+    try:
+        r0 = s.get('https://muchong.com/', timeout=15)
+        logger.info(f'muchong 首页 {r0.status_code}，cookies={len(s.cookies)}')
+    except Exception as e:
+        logger.info(f'muchong失败：打开首页异常 {e}')
+        return None
+    if dry_run:
+        logger.info('muchong dry-run 通过（首页可打开、拿到 session cookie）')
+        return None
+
+    try:
+        r = s.post('https://muchong.com/bbs/api.php',
+                   params={'ac': 'sendsms', 'type': 'login', 'in_xmc': '1',
+                           'rd': str(int(_time.time() * 1000))},
+                   data={'tel': phone, 'rcode': '0', 'tel_num': '1', 'smssubmit': '1'},
+                   timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'muchong失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----muchong{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '0' and '短信发送成功' in str(j.get('msg')):
+        return body
+    logger.info(f'muchong失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong]
