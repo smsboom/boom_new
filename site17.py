@@ -508,4 +508,68 @@ def sichuanair(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def wangxinyun(tab, browser, phone, dry_run=True):
+    """网心云（2026-12-24 实测）：https://account-box.onethingpcs.com/xluser.core.login/v3/sendsms
+
+    来自 GitHub「SMSBombing」仓库 api.json 的明文发码端点清单（2022 年样本），今天实测仍可用。
+    App 的短信登录/注册发码 API，纯 HTTP POST JSON，无图形码、无第三方验证码：
+
+      POST https://account-box.onethingpcs.com/xluser.core.login/v3/sendsms
+      JSON: protocolVersion/sequenceNo/appid/... 等协议字段 + mobile=<手机号> + register="0"
+      → 成功: {"blogresult":0,"errdesc":"操作成功[0]","error":"success",...}
+      → 手机号非法: {"blogresult":"13","error":"请求参数非法","errorCode":"13",
+                     "errorDesc":"身份信息已失效，请重新输入帐号密码[13]"}
+         （用 12345 试过，说明 blogresult==0 是真发送成功，不是泛泛的 ok）
+
+    海外可达：走新加坡代理 GET www.onethingcloud.com 200 / account-box 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+    })
+    url = 'https://account-box.onethingpcs.com/xluser.core.login/v3/sendsms'
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.onethingcloud.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('网心云 dry-run 通过（官网可访问）')
+            else:
+                logger.info(f'网心云 dry-run：官网 {r.status_code}')
+        except Exception as e:
+            logger.info(f'网心云 dry-run 异常 {type(e).__name__}')
+        return None
+
+    payload = {
+        'protocolVersion': '301', 'sequenceNo': '1000001', 'platformVersion': '10',
+        'isCompressed': '0', 'appid': '22017', 'clientVersion': '3.15.1',
+        'peerID': '00000000000000000000000000000000',
+        'appName': 'ANDROID-com.onethingcloud.android', 'sdkVersion': '204500',
+        'devicesign': 'div101.095893e2bfa13a199f83691076c8bbb9ab0d01f75c929975048142c2fa38402b',
+        'netWorkType': 'WIFI', 'providerName': 'NONE', 'deviceModel': 'M2102J2SC',
+        'deviceName': 'Xiaomi M2102j2sc', 'OSVersion': '11', 'creditkey': '',
+        'hl': 'zh-CN', 'mobile': phone, 'register': '0',
+    }
+    try:
+        r = sess.post(url, json=payload, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'网心云失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----网心云{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('blogresult')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'网心云：发送失败 {j.get("blogresult")} {j.get("error")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
