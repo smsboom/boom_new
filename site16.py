@@ -325,4 +325,73 @@ def solarbe(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe]
+def chem17(tab, browser, phone, dry_run=True):
+    """160 化工仪器网（chem17.com）——首页「快速发布询价」弹窗：手机号 + 短信验证码。
+
+    2026-12-24 实测（随机号，已经实际发码）：
+      首页 https://www.chem17.com/ 的弹窗 #popupXunJia：
+        #phone / #code / a#zcHQ onclick="getmobilecode()" 「获取验证码」
+        弹窗里还有 #proName 仪器名称、#companyName 公司全称、#peopleName 联系人
+      getmobilecode() -> CommonFunc.SendMobileValidLoginNoDrag2026(phone, '') ：
+        POST https://www.chem17.com/ajax/MTnets.UserManage.Common.CommonFunc,UserManage2013_Common.ashx
+             ?_method=SendMobileValidLoginNoDrag2026&_session=rw
+           body: 'mobile=<手机号>\r\nclientId='      （Content-Type: application/x-www-form-urlencoded）
+        <- "'1'"    成功（页面 JS 里 GetmobileCode != 1 才报错）
+           "'-10'"  请输入11位手机号！
+           "'-11'"  短信发送时间间隔不能少于1分钟！
+           "'-12'"  该手机号不存在！
+           "'-2'"   当天发送验证码次数过多
+           "'-1'"   发送验证码失败
+      该接口不需要图形验证码（JS 注释：获取验证码, 不需要图片验证码），纯 HTTP 可复现。
+
+    评分：A（无图形验证码，纯 HTTP，明文返回）。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'chem17失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36')
+    URL = ('https://www.chem17.com/ajax/MTnets.UserManage.Common.CommonFunc,'
+           'UserManage2013_Common.ashx?_method=SendMobileValidLoginNoDrag2026&_session=rw')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Referer': 'https://www.chem17.com/',
+        'Origin': 'https://www.chem17.com',
+        'X-Requested-With': 'XMLHttpRequest',
+    })
+
+    try:
+        page = s.get('https://www.chem17.com/', timeout=20)
+    except Exception as e:
+        logger.info(f'chem17失败：打开首页异常 {e}')
+        return None
+    if page.status_code != 200 or 'getmobilecode' not in page.text:
+        logger.info(f'chem17失败：首页异常 status={page.status_code}')
+        return None
+    if dry_run:
+        logger.info('chem17 dry-run 通过（首页有 手机号 + 获取验证码 getmobilecode）')
+        return None
+
+    try:
+        r = s.post(URL, data='mobile=' + phone + '\r\nclientId=', timeout=15,
+                   headers={'Content-Type': 'application/x-www-form-urlencoded'})
+        body = r.text
+    except Exception as e:
+        logger.info(f'chem17失败：发码请求异常 {e}')
+        return None
+
+    logger.info(f'----chem17{mask_phone(phone)}----：{body[:200]}')
+    code = body.strip().strip("'\"")
+    if code == '1':
+        return body
+    logger.info(f'chem17失败：返回 {code}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17]
