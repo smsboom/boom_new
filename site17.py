@@ -1252,4 +1252,60 @@ def btbzwap(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def zyjy(tab, browser, phone, dry_run=True):
+    """山东省学生信息查询（zyjy.sdei.edu.cn）注册短信接口（2026-12-24 实测）
+
+    来自 GitHub `520Qiuyu/smsBoom` 的 `src/modules/sms-test-tool/endpoints.js`
+    （173 条，源头 ilex7/sms-test-tool）第 56 条，纯 HTTP POST JSON、无图形码：
+
+      POST https://zyjy.sdei.edu.cn/xjxlq/api/sdzz/user/registrationCode
+      json {"mobile": "<手机号>"}
+      → {"code":0,"msg":"ok","desc":null,"data":null}                    成功
+      → 非法号 12345: {"code":500,"msg":"获取验证码失败，请联系管理员"}   双测通过
+
+    海外可达：新加坡代理 GET https://zyjy.sdei.edu.cn/xjxlq/ 200（标题「学生信息查询」）。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36'),
+        'Accept': 'application/json, text/plain, */*',
+        'Content-Type': 'application/json',
+        'Origin': 'https://zyjy.sdei.edu.cn',
+        'Referer': 'https://zyjy.sdei.edu.cn/xjxlq/',
+    })
+    url = 'https://zyjy.sdei.edu.cn/xjxlq/api/sdzz/user/registrationCode'
+
+    if dry_run:
+        try:
+            r = sess.get('https://zyjy.sdei.edu.cn/xjxlq/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Zyjy dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Zyjy dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Zyjy dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, json={'mobile': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Zyjy失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Zyjy{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Zyjy：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
