@@ -981,4 +981,57 @@ def game9377(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def matefix(tab, browser, phone, dry_run=True):
+    """企修通（2026-12-24 实测）：https://qxt.matefix.cn/api/wx/common/sendMsgCode
+
+    来自 GitHub `520Qiuyu/smsBoom` 的 `src/modules/sms-test-tool/endpoints.js`（173 条，
+    源头 ilex7/sms-test-tool）里此前没测过的一条，纯 HTTP GET、无图形码：
+
+      GET https://qxt.matefix.cn/api/wx/common/sendMsgCode?mobile=<手机号>
+      → {"code":200,"data":"","msg":"请求成功"}          成功
+      → 非法号 12345: {"code":500,"data":"","msg":"短信发送失败手机号格式错误"}   双测通过
+
+    站点：企修通（matefix.cn，B2B 办公物资智能服务平台）的微信端登录发码接口。
+    海外可达：新加坡代理 GET qxt.matefix.cn 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Accept': 'application/json',
+    })
+    url = 'https://qxt.matefix.cn/api/wx/common/sendMsgCode'
+
+    if dry_run:
+        try:
+            r = sess.get('https://qxt.matefix.cn/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('企修通 dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'企修通 dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'企修通 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'mobile': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'企修通失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----企修通{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '200':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'企修通：发送失败 {j.get("code")} {j.get("msg")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
