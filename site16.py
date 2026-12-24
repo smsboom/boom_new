@@ -451,4 +451,73 @@ def yolanda(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda]
+def eheren(tab, browser, phone, dry_run=True):
+    """163 eheren（auth.eheren.com 注册发码接口）——来自 GitHub 520Qiuyu/smsBoom
+    sms-test-tool 端点模块清单（155 条，2026-12 抓取）的明文发码接口。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      POST https://auth.eheren.com/service-authentication/register/sendVerificationCode
+        form: cellPhoneNum=<手机号>&sysCode=1001048&type=6&token=
+        必带头：phsSign: Wg/l8rLswdfvSjaSELHimb9PwuSvQuff
+                Origin: https://h5.eheren.com / Referer: https://h5.eheren.com/yixing_pc/
+                X-Requested-With: mark.via.gp / Accept: application/json
+        -> {'code':'1','message':'成功','respCode':'999001','errorCode':None,'result':True}
+        非法号 12345 -> {'code':'0','message':'12345短信发送失败','respCode':'0','result':None}
+        （成功/失败有区分；无图形验证码，纯 HTTP）
+
+    成功判定：code == '1' 且 result is True。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'eheren失败：缺少 requests（{e}）')
+        return None
+
+    URL = 'https://auth.eheren.com/service-authentication/register/sendVerificationCode'
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+          'Chrome/116.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) '
+          'NetType/WIFI MiniProgramEnv/Windows WindowsWechat/WMPF WindowsWechat(0x6309062b) '
+          'XWEB/9079')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Accept': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'Origin': 'https://h5.eheren.com',
+        'Referer': 'https://h5.eheren.com/yixing_pc/',
+        'X-Requested-With': 'mark.via.gp',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7',
+        'phsSign': 'Wg/l8rLswdfvSjaSELHimb9PwuSvQuff',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://h5.eheren.com/', timeout=10)
+            logger.info(f'eheren dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'eheren dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post(URL, data={
+            'cellPhoneNum': phone, 'sysCode': '1001048', 'type': '6', 'token': '',
+        }, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'eheren失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----eheren{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '1' and j.get('result') is True:
+        return body
+    logger.info(f'eheren失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren]
