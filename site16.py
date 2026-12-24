@@ -1283,4 +1283,62 @@ def juhe(tab, browser, phone, dry_run=True):
         return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe]
+def tanwan(tab, browser, phone, dry_run=True):
+    """177 贪玩游戏（tanwan.com）——来自旧爆破仓库 Pochinki98/SMS-Bomber-web 的 api.php 清单
+    （尚未被此前 1404 / GETAPI 清单覆盖的新 URL），JSONP 明文发码接口。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      GET https://www.tanwan.com/api/reg_json_2019.php?act=3&phone=<手机号>
+          &callback=jQuery112005094453070699978_1639928758626
+        -> jQuery...( {"status":200} )                      # 成功
+        非法号 12345 -> jQuery...( {"status":303,"msg":"请输入正确的手机格式"} )
+        同 IP 连续换新号再打仍 200（没有出现首枪后要验证码）
+
+    成功判定：JSONP 内 status == 200。
+    """
+    try:
+        import json
+        import re
+
+        import requests
+    except Exception as e:
+        logger.info(f'tanwan失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://www.tanwan.com/api/reg_json_2019.php'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.tanwan.com/', timeout=10)
+            logger.info(f'tanwan dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'tanwan dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get(URL, params={'act': '3', 'phone': phone,
+                               'callback': 'jQuery112005094453070699978_1639928758626'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'tanwan失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----tanwan{mask_phone(phone)}----：{body[:200]}')
+    try:
+        m = re.search(r'\{.*\}', body)
+        j = json.loads(m.group(0)) if m else {}
+    except Exception:
+        return None
+    if str(j.get('status')) == '200':
+        return body
+    logger.info(f'tanwan失败：{j.get("msg") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan]
