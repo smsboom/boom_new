@@ -574,4 +574,66 @@ def eqxiu(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu]
+def acadsoc(tab, browser, phone, dry_run=True):
+    """166 阿卡索（acadsoc.com.cn）——来自 GitHub uernamezzj/SMS-Bombing 的「短信通道实收审计」
+    仓库 sources.json / plugins.py（2026-12-06 实收审计：acadsoc 的 B2B_SendSmsCode 走独立通道，REAL）。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      POST https://www.acadsoc.com.cn/Ajax/Web.UI.Fun.User.aspx?method=B2B_SendSmsCode
+        form: phone=<手机号>
+        头: Content-Type: application/x-www-form-urlencoded
+            Referer: https://www.acadsoc.com.cn/register
+            Origin: https://www.acadsoc.com.cn
+        -> {"code":0,"msg":null,"value":{"code":"0","msg":""}}           # 成功
+        非法号 12345 -> {"code":0,"msg":null,"value":{"code":"-11","msg":"手机号码的格式不正确。"}}
+        （顶层 code 都是 0，要看 value.code == "0" 才算成功；无图形码，纯 HTTP POST）
+
+    成功判定：value.code == "0"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'acadsoc失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://www.acadsoc.com.cn/Ajax/Web.UI.Fun.User.aspx?method=B2B_SendSmsCode'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Referer': 'https://www.acadsoc.com.cn/register',
+        'Origin': 'https://www.acadsoc.com.cn',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.acadsoc.com.cn/', timeout=10)
+            logger.info(f'acadsoc dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'acadsoc dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post(URL, data={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'acadsoc失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----acadsoc{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    v = j.get('value') or {}
+    if str(v.get('code')) == '0':
+        return body
+    logger.info(f'acadsoc失败：{v.get("msg") or v.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc]
