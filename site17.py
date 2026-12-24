@@ -1365,4 +1365,60 @@ def huace(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def xiezuocat(tab, browser, phone, dry_run=True):
+    """秘塔写作猫（xiezuocat.com）注册短信接口（2026-12-24 实测）
+
+    来自 GitHub `him114514/himsend_sms-boom-` 的 `yzm/resource_1.py`（17 条端点）之一，
+    纯 HTTP POST JSON、无图形码：
+
+      POST https://xiezuocat.com/verify?type=signup
+      json {"phone": "86-<手机号>"}
+      → {"code":0,"msg":"success"}                            成功
+      → 非法号 12345: {"code":2701,"msg":"手机号格式填写错误"}   双测通过
+
+    海外可达：新加坡代理 GET xiezuocat.com 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Edg/138.0.0.0'),
+        'Accept': 'application/json, text/plain, */*; charset=utf-8',
+        'Content-Type': 'application/json',
+        'Referer': 'https://xiezuocat.com/',
+    })
+    url = 'https://xiezuocat.com/verify'
+
+    if dry_run:
+        try:
+            r = sess.get('https://xiezuocat.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Xiezuocat dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Xiezuocat dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Xiezuocat dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, params={'type': 'signup'}, json={'phone': '86-' + phone},
+                      timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Xiezuocat失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Xiezuocat{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Xiezuocat：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
