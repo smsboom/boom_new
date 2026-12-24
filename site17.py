@@ -626,4 +626,63 @@ def jd100(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def winechun(tab, browser, phone, dry_run=True):
+    """轻醇跨境 / winechun（2026-12-24 实测）：https://www.winechun.com
+
+    来自 GitHub `pudeng163/SMSBoom-Refactor` 合并清单（api.json / smstest_apis.json 等）
+    里的 OpenCart 阿里云短信扩展发码接口，纯 HTTP、无图形码：
+
+      POST https://www.winechun.com/index.php?route=extension/sms/aliyun/create_mobile_code
+      form: telephone=<手机号>
+      → {"success":"手机验证码发送成功，60秒后可以再次发送。"}   成功
+      → 非法号 12345: {"error":"请输入正确的手机号码!"}           双测排除假成功
+
+    海外可达：新加坡代理 GET www.winechun.com 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'X-Requested-With': 'XMLHttpRequest',
+        'Referer': 'https://www.winechun.com/h5/login.php',
+    })
+    page = 'https://www.winechun.com/h5/login.php'
+    url = 'https://www.winechun.com/index.php?route=extension/sms/aliyun/create_mobile_code'
+
+    if dry_run:
+        try:
+            r = sess.get(page, timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('轻醇跨境 dry-run 通过（登录页可访问）')
+            else:
+                logger.info(f'轻醇跨境 dry-run：登录页 {r.status_code}')
+        except Exception as e:
+            logger.info(f'轻醇跨境 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        sess.get(page, timeout=(8, 20), verify=False)  # 先取 PHPSESSID 等 cookie
+    except Exception:
+        pass
+    try:
+        r = sess.post(url, data={'telephone': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'轻醇跨境失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----轻醇跨境{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and j.get('success'):
+        return body
+    if isinstance(j, dict):
+        logger.info(f'轻醇跨境：发送失败 {j.get("error")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
