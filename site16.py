@@ -1124,4 +1124,64 @@ def cctalk(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk]
+def neteasecg(tab, browser, phone, dry_run=True):
+    """173 网易云游戏（n.cg.163.com）——来自 GitHub uernamezzj/SMS-Bombing
+    「短信通道实收审计」sources.json 的 netease_cg 源（审计 REAL，received=1；
+    注：本号当时被易盾标记 RATE_HARD，「首枪 {} 成功、二枪 403」）。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      POST https://n.cg.163.com/api/v1/phone-captchas/86-<手机号>
+        JSON: {"etc": {"validate": ""}}
+        -> HTTP 200  {}                                     # 成功（空 JSON 就是成功）
+        非法号 12345 -> HTTP 400 {"data":{},"errcode":1101,"errmsg":"invalid phone",
+                                  "errmsgcn":"请输入正确的手机号码"}
+        审计注：易盾风控触发后可能回 403 / need_yidun_validate_fail_enough
+
+    成功判定：HTTP 200 且 response 是空 JSON 对象 {}。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'neteasecg失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://n.cg.163.com/api/v1/phone-captchas/86-' + phone
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Accept': '*/*',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
+        'Content-Type': 'application/json',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://n.cg.163.com/', timeout=10)
+            logger.info(f'neteasecg dry-run 通过（接口连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'neteasecg dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post(URL, json={'etc': {'validate': ''}}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'neteasecg失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----neteasecg{mask_phone(phone)}----：{r.status_code} {body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if r.status_code == 200 and j == {}:
+        return body
+    logger.info(f'neteasecg失败：{r.status_code} {str(j)[:160]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg]
