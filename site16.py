@@ -812,4 +812,90 @@ def douban(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban]
+def henhuo(tab, browser, phone, dry_run=True):
+    """169 很火（henhuoapp.com）——来自 GitHub uernamezzj/SMS-Bombing
+    「短信通道实收审计」plugins.py 的 henhuo handler（审计 REAL）。
+
+    2026-12-24 实测流程：
+      1) GET http://www.henhuoapp.com/api/method/imgCode?phone=<手机号>&r=<rand>
+         -> PNG 4 位数字图（验证码按号码绑定，必须带 phone）→ ddddocr
+      2) GET http://www.henhuoapp.com/api/method/getCode?phone=<手机号>&imgcode=<4位>&type=1
+         -> {"code":"1","data":[],"message":"成功"}                   # 成功
+         非法号 12345 -> {"code":"0003","data":[],"message":"手机号码错误，不是手机号码"}
+         识别错 -> 含 "2004" / 验证码错误 → 换图再打（最多 6 轮）
+
+    成功判定：code == "1"。
+    """
+    try:
+        import json as _json
+        import random
+        import re
+        import time
+
+        import requests
+    except Exception as e:
+        logger.info(f'henhuo失败：缺少 requests（{e}）')
+        return None
+    try:
+        from site10 import _ocr_img
+    except Exception as e:
+        logger.info(f'henhuo失败：无法导入 OCR（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    base = 'http://www.henhuoapp.com/api/method/'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA, 'Referer': 'http://www.henhuoapp.com/'})
+
+    def get_img():
+        try:
+            r = s.get(base + 'imgCode', params={'phone': phone, 'r': random.randint(1, 999999)}, timeout=15)
+        except Exception as e:
+            logger.info(f'henhuo取图异常：{e}')
+            return ''
+        if not r.content.startswith(b'\x89PNG'):
+            logger.info(f'henhuo取图非 PNG：{r.status_code} {r.text[:120]}')
+            return ''
+        ans = re.sub(r'[^0-9A-Za-z]', '', _ocr_img(r.content))
+        logger.info(f'henhuo 图形码 OCR：{ans!r}（len={len(ans)}）')
+        return ans
+
+    if dry_run:
+        ans = get_img()
+        if ans:
+            logger.info('henhuo dry-run 通过（取到图形码并可 OCR）')
+        return None
+
+    for i in range(1, 7):
+        ans = get_img()
+        if not ans:
+            time.sleep(0.6)
+            continue
+        try:
+            r = s.get(base + 'getCode', params={'phone': phone, 'imgcode': ans, 'type': '1'}, timeout=15)
+            body = r.text
+        except Exception as e:
+            logger.info(f'henhuo发码异常：{e}')
+            return None
+        logger.info(f'----henhuo{mask_phone(phone)}----：{body[:200]}')
+        try:
+            j = r.json()
+        except Exception:
+            j = {}
+        if str(j.get('code')) == '1':
+            return body
+        msg = str(j.get('message') or body[:100])
+        if '2004' in body or '验证码错误' in msg or '图片验证码' in msg:
+            logger.info(f'henhuo 第{i}轮图形码错误，换图')
+            time.sleep(0.8)
+            continue
+        logger.info(f'henhuo失败：{msg[:120]}')
+        return None
+    logger.info('henhuo失败：图形码 6 轮未过')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo]
