@@ -520,4 +520,58 @@ def eheren(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren]
+def eqxiu(tab, browser, phone, dry_run=True):
+    """165 易企秀（passport.eqxiu.com 手机验证码）——来自 GitHub 端点清单
+    （GETAPI.json 第 905 条 / hirgen SMSBoomHtml js/api.js 第 205 条），
+    上轮随机号 + 非法号双测通过、因命中即停未提交，本轮启用。
+
+    2026-12-24 实测：
+      GET https://passport.eqxiu.com/eqs/sms/token?phone=<手机号>
+        -> {"success":true,"code":200,"msg":"操作成功","obj":"<32位hash>",...}
+        非法号 12345 -> {"success":false,"code":110007,"msg":"手机号码格式不合法",...}
+      带 type=quickLogin&checkPhone=1&channel=21&version=4.4.1 的写法同样成功。
+      无图形验证码，纯 HTTP GET。
+
+    成功判定：success is True 且 code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'eqxiu失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://passport.eqxiu.com/eqs/sms/token'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.eqxiu.com/', timeout=10)
+            logger.info(f'eqxiu dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'eqxiu dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get(URL, params={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'eqxiu失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----eqxiu{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('success') is True and str(j.get('code')) == '200':
+        return body
+    logger.info(f'eqxiu失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu]
