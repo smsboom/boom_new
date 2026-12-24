@@ -1198,4 +1198,58 @@ def wandao(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, wandao]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def btbzwap(tab, browser, phone, dry_run=True):
+    """包头市生育服务管理平台（btbzwap.wsxa.com:8092）短信接口（2026-12-24 实测）
+
+    来自 GitHub `dinosaurerer/smsbomber` 的 index.html 内 200 条端点清单（Dino SMS bomber）。
+    纯 HTTP GET、无图形码：
+
+      GET http://btbzwap.wsxa.com:8092/userctrl/GetAjax.aspx?type=SendCheckCodeD&value01=<手机号>
+      → {"isError":false,"data":"短信验证码已发送至您的手机199****5678，请输入6位数字的手机验证码：xxxxxx!"}  成功
+      → 非法号 12345: {"isError":true,"error":"手机号不正确，请重新输入！"}   双测通过
+
+    海外可达：新加坡代理 200（页面标题「包头市生育服务管理平台」）。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+    })
+    url = 'http://btbzwap.wsxa.com:8092/userctrl/GetAjax.aspx'
+
+    if dry_run:
+        try:
+            r = sess.get('http://btbzwap.wsxa.com:8092/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Btbzwap dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Btbzwap dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Btbzwap dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'type': 'SendCheckCodeD', 'value01': phone},
+                     timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Btbzwap失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Btbzwap{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and j.get('isError') is False:
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Btbzwap：发送失败 {j.get("error") or j.get("isError")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, wandao, btbzwap]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
