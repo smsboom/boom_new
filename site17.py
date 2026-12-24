@@ -299,4 +299,69 @@ def dzsc(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn]  # dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def shippingchina(tab, browser, phone, dry_run=True):
+    """中国国际海运网（2026-12-24 实测）：https://www.shippingchina.com/office/signup/business.html
+
+    企业会员注册页，老式 PHP 站，**没有第三方验证码**（无图形码/无滑块）：
+      字段：登录账号 / 密码 / 确认密码 / 真实姓名 / 手机号 `#mobile` /
+      验证码 `#signup` / 邮箱 / 公司名称 / 公司介绍 / 公司地址 / 公司电话
+
+    点「获取验证码」`#sendmobile` 的内联 JS 是两段纯 GET：
+      `GET /office/signup/checkmobile.html?mobile=<手机号>` → "1" = 号码已注册；空 = 未注册
+      `GET /office/signup/sendsms.html?mobile=<手机号>&uv_r=` → "1" = 「今天注册已经超过次数！」
+                                                                "0" = 已下发（站点只在 1 时报错）
+    整条链路纯 HTTP，不需要浏览器/图形码/滑块。
+
+    海外可达性：走 127.0.0.1:7897（新加坡出口 175.41.165.21）GET 注册页 200（Apache，IP 106.75.48.107），
+    发码域名同域，故海外可达。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Referer': 'https://www.shippingchina.com/office/signup/business.html',
+    })
+    page = 'https://www.shippingchina.com/office/signup/business.html'
+    try:
+        r = sess.get(page, timeout=(8, 20), verify=False)
+    except Exception as e:
+        logger.info(f'海运网失败：注册页打不开 {type(e).__name__}')
+        return None
+    if r.status_code != 200:
+        logger.info(f'海运网失败：注册页 {r.status_code}')
+        return None
+    if dry_run:
+        logger.info('海运网 dry-run 通过（注册页可访问）')
+        return None
+
+    try:
+        chk = sess.get('https://www.shippingchina.com/office/signup/checkmobile.html',
+                       params={'mobile': phone}, timeout=(8, 20), verify=False)
+        ct = (chk.text or '').strip()
+        if ct == '1':
+            logger.info('海运网：该手机号已被注册过，跳过')
+            return None
+        logger.info(f'海运网 checkmobile 回 {ct!r}')
+    except Exception as e:
+        logger.info(f'海运网 checkmobile 异常 {type(e).__name__}: {e}')
+
+    try:
+        r2 = sess.get('https://www.shippingchina.com/office/signup/sendsms.html',
+                      params={'mobile': phone, 'uv_r': ''}, timeout=(8, 20), verify=False)
+    except Exception as e:
+        logger.info(f'海运网失败：sendsms 请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r2.text or '').strip()
+    logger.info(f'----海运网{mask_phone(phone)}----：sendsms 回 {body[:80]!r}')
+    if body == '1':
+        logger.info('海运网：站点回「今天注册已经超过次数！」，本次未发送')
+        return None
+    if body == '0':
+        return 'sendsms=0（站点只在 1 时报超过次数，0 即已下发）'
+    return body or None
+
+
+FUNCTIONS = [zzycn, shippingchina]  # dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
