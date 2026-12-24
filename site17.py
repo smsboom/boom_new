@@ -364,4 +364,91 @@ def shippingchina(tab, browser, phone, dry_run=True):
     return body or None
 
 
-FUNCTIONS = [zzycn]  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+_TMS_OCR = None
+
+
+def _tms_ocr():
+    """TMS 用的 ddddocr，进程内只加载一次。"""
+    global _TMS_OCR
+    if _TMS_OCR is None:
+        import ddddocr
+        _TMS_OCR = ddddocr.DdddOcr(show_ad=False)
+    return _TMS_OCR
+
+
+def tmsbuk(tab, browser, phone, dry_run=True):
+    """TMS 差旅管理系统（2026-12-24 实测）：https://tms.buk.cn/register
+
+    前端 Vue SPA（开源 qms），注册流程：
+      1. 手机号 `#regMobile` + 图形码 `#regCode`（图 `GET /api/v1/captcha`，120×40 JPEG）
+      2. 点「发送验证码」→ `POST /api/v1/auth/register/send-code`，form: mobileNo / captchaValue
+         → `{"code":0,"data":null,"message":"成功"}`，页面显示「验证码已发送」
+      3. 之后才填 smsCode / username / password / 企业名称 / 联系人 等
+
+    整条发码链路纯 HTTP 可复现（本函数即纯 HTTP，不用浏览器）：
+      GET  /register                    → 拿页面
+      GET  /api/v1/captcha?x=<rand>     → 图形码 JPEG
+      ddddocr 识别 → POST send-code
+    图形码读错时 code != 0，换一张重试即可（不会发短信）。
+    海外可达性：走新加坡代理 GET /register 200；2026-12-24 实测发送成功。
+    """
+    import random
+
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Referer': 'https://tms.buk.cn/register',
+        'Origin': 'https://tms.buk.cn',
+    })
+    try:
+        r = sess.get('https://tms.buk.cn/register', timeout=(8, 20), verify=False)
+    except Exception as e:
+        logger.info(f'TMS失败：注册页打不开 {type(e).__name__}')
+        return None
+    if r.status_code != 200:
+        logger.info(f'TMS失败：注册页 {r.status_code}')
+        return None
+    if dry_run:
+        logger.info('TMS dry-run 通过（注册页可访问）')
+        return None
+
+    try:
+        ocr = _tms_ocr()
+    except Exception as e:
+        logger.info(f'TMS失败：ddddocr 异常 {type(e).__name__}: {e}')
+        return None
+
+    for attempt in range(1, 5):
+        try:
+            img = sess.get('https://tms.buk.cn/api/v1/captcha',
+                           params={'x': random.random()}, timeout=(8, 20), verify=False)
+            if 'image' not in (img.headers.get('Content-Type') or ''):
+                logger.info(f'TMS第{attempt}次：没拿到图形码')
+                continue
+            code = ocr.classification(img.content)
+            if not code:
+                logger.info(f'TMS第{attempt}次：识别为空')
+                continue
+            resp = sess.post('https://tms.buk.cn/api/v1/auth/register/send-code',
+                             data={'mobileNo': phone, 'captchaValue': code},
+                             timeout=(8, 20), verify=False)
+            body = (resp.text or '').strip()
+            logger.info(f'TMS第{attempt}次：ocr={code} 回 {body[:120]}')
+            try:
+                j = resp.json()
+            except Exception:
+                j = None
+            if isinstance(j, dict) and j.get('code') == 0:
+                logger.info(f'----TMS{mask_phone(phone)}----：{body[:160]}')
+                return body
+        except Exception as e:
+            logger.info(f'TMS第{attempt}次：异常 {type(e).__name__}: {e}')
+    logger.info('TMS失败：多轮尝试没发出去')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk]  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
