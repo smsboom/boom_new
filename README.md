@@ -1,1 +1,1 @@
-https://smstest.xyz/
+https://smsbox.ccwu.cc/
