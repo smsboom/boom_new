@@ -1341,4 +1341,56 @@ def tanwan(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan]
+def qzrc(tab, browser, phone, dry_run=True):
+    """178 大泉州人才网（swx.qzrc.com）——来自旧爆破仓库 Pochinki98/SMS-Bomber-web
+    的 api.php 清单（此前 1404 / GETAPI 清单未覆盖的 URL）。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      GET https://swx.qzrc.com/home/sendnote?phone=<手机号>&code=&imgid=%E2%80%98%20alt=
+        -> {"Code":-10,"Message":"已发送"}                      # 成功
+        非法号 12345 -> {"Code":-5,"Message":"请填写正确的手机号"}
+        （不带 imgid 参数同样成功，本实现只传 phone/code；无图形码，纯 HTTP GET）
+
+    成功判定：Message == "已发送"（Code 为 -10）。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'qzrc失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://swx.qzrc.com/home/sendnote'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.qzrc.com/', timeout=10)
+            logger.info(f'qzrc dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'qzrc dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get(URL, params={'phone': phone, 'code': ''}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'qzrc失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----qzrc{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('Message')) == '已发送':
+        return body
+    logger.info(f'qzrc失败：{j.get("Message") or j.get("Code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc]
