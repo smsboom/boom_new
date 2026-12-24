@@ -1184,4 +1184,103 @@ def neteasecg(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg]
+def juhe(tab, browser, phone, dry_run=True):
+    """174 聚合数据（juhe.cn）——来自 GitHub uernamezzj/SMS-Bombing
+    「短信通道实收审计」sources.json 的 juhe 源（REAL / BROWSER_ONLY，
+    login_url https://www.juhe.cn/register，审计注：浏览器注册页点发送 code:1 短信验证码发送成功）。
+
+    2026-12-24 实测（浏览器，随机号；非法号 12345 校验）：
+      页面 https://www.juhe.cn/register
+        input#mobilephone 手机号 / input#mobile_checked 协议勾选 / input#reg_smsbtn 获取验证码
+        勾协议 → 点 #reg_smsbtn → jQuery 发 PUT /sendsms  {mobile, codeType=21}
+        -> {"code": 1, "reason": "短信验证码发送成功", "result": {"index": 60}}
+        非法号 12345 → checkMobileUsed 先拒（按钮保持「获取验证码」，不会调 /sendsms）
+      坑：纯 HTTP 直接 PUT /sendsms 会回 {"code":-1,"info":"验证码发送失败，请刷新重试"}（缺浏览器前置），
+         所以按审计的做法走浏览器；tab.listen 抓不到这次 XHR，就 hook XMLHttpRequest 记下 responseText。
+
+    成功判定：/sendsms 响应 JSON 的 code == 1。
+    """
+    import time as _time
+    try:
+        import json as _json
+        import requests  # noqa
+    except Exception as e:
+        logger.info(f'juhe失败：缺少依赖（{e}）')
+        return None
+
+    try:
+        tab.get('https://www.juhe.cn/register', timeout=40)
+    except Exception as e:
+        logger.info(f'juhe失败：打开注册页异常 {e}')
+        return None
+
+    tel = None
+    for _ in range(20):
+        _time.sleep(1)
+        tel = _find(tab, 'css=#mobilephone', timeout=2)
+        if tel:
+            break
+    if not tel:
+        logger.info('juhe失败：未找到手机号输入框')
+        return None
+    btn = _find(tab, 'css=#reg_smsbtn', timeout=5)
+    if not btn:
+        logger.info('juhe失败：未找到获取验证码按钮')
+        return None
+    if dry_run:
+        logger.info('juhe dry-run 通过（找到手机号输入框 / 协议框 / 获取验证码按钮）')
+        return None
+
+    try:
+        try:
+            tel.input(phone)
+        except Exception:
+            tab.run_js("var e=document.querySelector('#mobilephone'); if(e) e.value=%s;" % _json.dumps(phone))
+        _time.sleep(0.3)
+        tab.run_js("var e=document.querySelector('#mobile_checked'); if(e&&!e.checked) e.click();")
+        # XHR hook：记录 /sendsms 的 responseText（tab.listen 抓不到这次 XHR）
+        tab.run_js(
+            "window.__juhecap=window.__juhecap||[];"
+            "(function(){var oo=XMLHttpRequest.prototype.open,os=XMLHttpRequest.prototype.send;"
+            "XMLHttpRequest.prototype.open=function(m,u){this.__m=m;this.__u=u;return oo.apply(this,arguments);};"
+            "XMLHttpRequest.prototype.send=function(b){var x=this;"
+            "x.addEventListener('load',function(){try{window.__juhecap.push({u:x.responseURL||x.__u,s:x.status,t:(x.responseText||'').slice(0,500)});}catch(e){}});"
+            "return os.apply(x,arguments);};})();"
+        )
+        _click(tab, btn)
+        text = None
+        end = _time.time() + 15
+        while _time.time() < end:
+            _time.sleep(0.5)
+            try:
+                cap = tab.run_js('return JSON.stringify((window.__juhecap||[]).filter(function(x){return (x.u||"").indexOf("sendsms")>=0}))')
+                arr = _json.loads(cap) if cap else []
+            except Exception:
+                arr = []
+            if arr:
+                text = arr[0].get('t')
+                break
+
+        if not text:
+            try:
+                v = btn.attr('value') or ''
+            except Exception:
+                v = ''
+            logger.info(f'juhe失败：没抓到 /sendsms 响应（按钮={v[:30]}）')
+            return None
+
+        logger.info(f'----juhe{mask_phone(phone)}----：{text[:300]}')
+        try:
+            j = _json.loads(text)
+        except Exception:
+            return text
+        if str(j.get('code')) == '1':
+            return text
+        logger.info(f'juhe失败：{j.get("reason") or j.get("info") or j.get("code")}')
+        return None
+    except Exception as e:
+        logger.info(f'juhe失败：流程异常 {type(e).__name__}: {e}')
+        return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe]
