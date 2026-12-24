@@ -1145,4 +1145,57 @@ def qijulive(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def wandao(tab, browser, phone, dry_run=True):
+    """丸岛（wandao.info）短信接口（2026-12-24 实测）
+
+    来自 GitHub `jie240/sms-load-text` 的混淆脚本 `短信测压.py` 端点（同批 qijulive 已上线），
+    纯 HTTP GET、无图形码：
+
+      GET https://api.wandao.info/api/v1/front/auth/sms/<手机号>?defaultRegion=
+      → {"code":0,"message":"成功","result":"短信发送成功","success":true}    成功
+      → 非法号 12345: {"code":1,"message":"请输入正确的手机号[...]"}         双测通过
+
+    海外可达：新加坡代理 200（www.wandao.info 标题「丸岛」）。
+    注意：本机直连几次后返回 code -429「请求过于频繁」，云端为独立 IP。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Accept': 'application/json, text/plain, */*',
+    })
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.wandao.info/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Wandao dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Wandao dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Wandao dry-run 异常 {type(e).__name__}')
+        return None
+
+    url = 'https://api.wandao.info/api/v1/front/auth/sms/' + phone
+    try:
+        r = sess.get(url, params={'defaultRegion': ''}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Wandao失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Wandao{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and (str(j.get('code')) == '0' or j.get('success') is True):
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Wandao：发送失败 {j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, wandao]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
