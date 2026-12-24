@@ -685,4 +685,63 @@ def winechun(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def bingchuan(tab, browser, phone, dry_run=True):
+    """冰川网络（2026-12-24 实测）：https://login1.q1.com/Validate/SendMobileLoginCode
+
+    来自 GitHub `Pochinki98/SMS-Bomber-web` 的 api.php（约 25 条明文发码端点）里的 GET 接口，
+    纯 HTTP JSONP、无图形码：
+
+      GET https://login1.q1.com/Validate/SendMobileLoginCode
+          ?jsoncallback=jQuery1111039587384237433687_1627172292811&Phone=<手机号>&Captcha=&_=1627172292814
+      → jQuery…({"e":1,"m":"短信验证码发送成功，请注意查收!"})      成功
+      → 非法号 12345: jQuery…({"e":-1,"m":"您输入的手机号格式不正确！"})  双测通过
+
+    海外可达：新加坡代理 GET www.q1.com 200。
+    """
+    import json
+    import re
+
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Referer': 'https://login1.q1.com/',
+    })
+    url = 'https://login1.q1.com/Validate/SendMobileLoginCode'
+    params = {'jsoncallback': 'jQuery1111039587384237433687_1627172292811',
+              'Phone': phone, 'Captcha': '', '_': '1627172292814'}
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.q1.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('冰川网络 dry-run 通过（官网可访问）')
+            else:
+                logger.info(f'冰川网络 dry-run：官网 {r.status_code}')
+        except Exception as e:
+            logger.info(f'冰川网络 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params=params, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'冰川网络失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----冰川网络{mask_phone(phone)}----：{body[:160]}')
+    m = re.search(r'\{.*\}', body, re.S)
+    try:
+        j = json.loads(m.group(0)) if m else None
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('e')) == '1':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'冰川网络：发送失败 {j.get("e")} {j.get("m")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
