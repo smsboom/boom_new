@@ -394,4 +394,61 @@ def chem17(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17]
+def yolanda(tab, browser, phone, dry_run=True):
+    """162 yolanda（ttq.api.yolanda.hk 的 identifying_code 接口）——来自 GitHub GETAPI.json 端点清单反查。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      GET http://ttq.api.yolanda.hk/api/v5/users/identifying_code.json
+          ?address=&app_id=TTQ&app_revision=2.2.2&cellphone_type=iPhone%206s-12.4
+          &login=<手机号>&mob_type=1&platform=iphone&send_type=1&systemLaunguage=zh-Hans-CN
+        -> {"status":{"code":"20000","no":"<uuid>"}}                 # 成功
+        非法号 12345 -> {"status":{"code":"50000","message":"无效的手机号码或邮箱，请重新输入！"}}
+        （20000 与 50000 有区分，不是假成功；无图形验证码，纯 HTTP GET）
+
+    成功判定：status.code == "20000"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'yolanda失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = ('http://ttq.api.yolanda.hk/api/v5/users/identifying_code.json'
+           '?address=&app_id=TTQ&app_revision=2.2.2&cellphone_type=iPhone%206s-12.4'
+           '&login={phone}&mob_type=1&platform=iphone&send_type=1'
+           '&systemLaunguage=zh-Hans-CN')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA})
+
+    if dry_run:
+        try:
+            r = s.get('http://ttq.api.yolanda.hk/', timeout=10)
+            logger.info(f'yolanda dry-run 通过（接口连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'yolanda dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get(URL.format(phone=phone), timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'yolanda失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----yolanda{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    st = j.get('status') or {}
+    if str(st.get('code')) == '20000':
+        return body
+    logger.info(f'yolanda失败：{st.get("message") or st.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda]
