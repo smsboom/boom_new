@@ -1124,4 +1124,71 @@ def cctalk(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk]
+def game9377(tab, browser, phone, dry_run=True):
+    """172 9377 游戏（9377.com）——来自 GitHub uernamezzj/SMS-Bombing
+    「短信通道实收审计」sources.json 的 9377 源（审计状态 DEAD_QUOTA，今日实测配额已恢复）。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      POST http://www.9377.com/h5/register.php
+        form: do=register&cellphone=1&send_captcha=sent&tel=<手机号>
+        头: X-Requested-With: XMLHttpRequest
+            Origin: http://www.9377.com / Referer: http://www.9377.com/
+            Content-Type: application/x-www-form-urlencoded
+        -> {"status":0,"msg":"发送成功"}                 # 成功
+        非法号 12345 -> {"status":1,"msg":"号码不正确"}   # 语义有效
+        审计注：60s 窗口，可复现 7/10；配额耗尽时回 ret:-2（今日实测 status 0 正常）
+
+    成功判定：status == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'game9377失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+          'Chrome/116.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) '
+          'NetType/WIFI MiniProgramEnv/Windows WindowsWechat/WMPF WindowsWechat(0x6309062b) '
+          'XWEB/9079')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Origin': 'http://www.9377.com',
+        'Referer': 'http://www.9377.com/',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('http://www.9377.com/', timeout=10)
+            logger.info(f'game9377 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'game9377 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('http://www.9377.com/h5/register.php',
+                   data={'do': 'register', 'cellphone': '1', 'send_captcha': 'sent', 'tel': phone},
+                   timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'game9377失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----game9377{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('status')) == '0':
+        return body
+    logger.info(f'game9377失败：{j.get("msg") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, game9377]
