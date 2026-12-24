@@ -636,4 +636,69 @@ def acadsoc(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc]
+def draw(tab, browser, phone, dry_run=True):
+    """167 画啦啦（61draw.com）——来自 GitHub uernamezzj/SMS-Bombing 的
+    「短信通道实收审计」sources.json / plugins.py（2026-12-06 审计，状态 REAL）。
+
+    2026-12-24 实测（随机号 + 非法号 12345 双测）：
+      POST https://gw-sp.61info.cn/bizcenter-usercenter/o/login/sendCaptcha
+        JSON: {"mobile": "<手机号>", "telCode": "86"}
+        头: Content-Type: application/json;charset=UTF-8
+            Referer: https://www.61draw.com/
+            Origin: https://gw-sp.61info.cn
+            lang: zh-Hans
+        -> {"code":0,"msg":"OK","succeed":true}                  # 成功（首条免码）
+        非法号 12345 -> {"code":4003,"msg":"請重新核對手機號及區號選擇是否有誤","succeed":false}
+        注意：审计仓库写的 telCode 是 "1"，现在要写区号 "86"（写 "1" 会回 4003）；
+              同号重复请求 -> {"code":101,"msg":"服務器開小差了，請重試"}（换新号即可）。
+              审计注：同号首条免码，第 2 条起回 4011 要图形码。
+
+    成功判定：code == 0 且 succeed is True。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'draw失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    URL = 'https://gw-sp.61info.cn/bizcenter-usercenter/o/login/sendCaptcha'
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Content-Type': 'application/json;charset=UTF-8',
+        'Referer': 'https://www.61draw.com/',
+        'Origin': 'https://gw-sp.61info.cn',
+        'lang': 'zh-Hans',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.61draw.com/', timeout=10)
+            logger.info(f'draw dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'draw dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post(URL, json={'mobile': phone, 'telCode': '86'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'draw失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----draw{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '0' and j.get('succeed') is True:
+        return body
+    logger.info(f'draw失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw]
