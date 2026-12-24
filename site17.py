@@ -1034,4 +1034,63 @@ def matefix(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def unipus(tab, browser, phone, dry_run=True):
+    """Unipus 外研社发票/证书服务（2026-12-24 实测）：http://ic.service.unipus.cn/cert/vcode
+
+    来自 GitHub `520Qiuyu/smsBoom` 的 `src/modules/sms-test-tool/endpoints.js`（173 条，
+    源头 ilex7/sms-test-tool）里最后一批没测过的条目，纯 HTTP GET、无图形码：
+
+      GET http://ic.service.unipus.cn/cert/vcode
+          ?phone=<手机号>&districtNumber=86&_t=<毫秒时间戳>&r=<随机4位>
+      → {"success":true}                     成功
+      → 非法号 12345: {"msg":"请填写合法的手机号"}   双测通过
+
+    海外可达：新加坡代理 GET ic.service.unipus.cn 200（页面标题「开发票」）。
+    """
+    import random
+    import time
+
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36'),
+        'Accept': '*/*',
+        'Referer': 'http://ic.service.unipus.cn/',
+    })
+    url = 'http://ic.service.unipus.cn/cert/vcode'
+
+    if dry_run:
+        try:
+            r = sess.get('http://ic.service.unipus.cn/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Unipus dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Unipus dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Unipus dry-run 异常 {type(e).__name__}')
+        return None
+
+    params = {'phone': phone, 'districtNumber': '86',
+              '_t': str(int(time.time() * 1000)), 'r': str(random.randint(1000, 9999))}
+    try:
+        r = sess.get(url, params=params, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Unipus失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Unipus{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and j.get('success') is True:
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Unipus：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
