@@ -1291,7 +1291,7 @@ def zyjy(tab, browser, phone, dry_run=True):
         return None
 
     try:
-        r = sess.post(url, json={'mobile': phone}, timeout=(8, 25), verify=False)
+        r = sess.post(url, json={'mobile': phone}, timeout=(8, 50), verify=False)
     except Exception as e:
         logger.info(f'Zyjy失败：请求异常 {type(e).__name__}: {e}')
         return None
