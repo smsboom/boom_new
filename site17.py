@@ -806,4 +806,61 @@ def guaguaiot(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def badianyike(tab, browser, phone, dry_run=True):
+    """八点一课注册页（2026-12-24 实测）：https://badianyike.360qutu.com/api/sms/h5send
+
+    来自 GitHub `pudeng163/SMSBoom-Refactor` 合并清单（api.json 等）里的注册发码接口，
+    站点自己的注册页就是这套表单（手机号+验证码+密码），纯 HTTP form、无图形码：
+
+      POST https://badianyike.360qutu.com/api/sms/h5send
+      form: mobile=<手机号>&scene=1
+      → {"code":"200","msg":"发送成功","data":{"back":1}}          成功
+      → 非法号 12345: {"code":"200","msg":"手机号格式不符","data":{"back":0}}  双测通过
+
+    海外可达：新加坡代理 GET badianyike.360qutu.com 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'X-Requested-With': 'XMLHttpRequest',
+        'Origin': 'https://badianyike.360qutu.com',
+        'Referer': 'https://badianyike.360qutu.com/',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+    })
+    url = 'https://badianyike.360qutu.com/api/sms/h5send'
+
+    if dry_run:
+        try:
+            r = sess.get('https://badianyike.360qutu.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('八点一课 dry-run 通过（注册页可访问）')
+            else:
+                logger.info(f'八点一课 dry-run：注册页 {r.status_code}')
+        except Exception as e:
+            logger.info(f'八点一课 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, data={'mobile': phone, 'scene': 1}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'八点一课失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----八点一课{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict):
+        d = j.get('data') or {}
+        if str(j.get('code')) == '200' and str(d.get('back')) == '1':
+            return body
+        logger.info(f'八点一课：发送失败 {j.get("code")} {j.get("msg")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
