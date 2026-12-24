@@ -572,4 +572,58 @@ def wangxinyun(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def jd100(tab, browser, phone, dry_run=True):
+    """简单一百 / 简单学习网（2026-12-24 实测）：https://jdapi.jd100.com/uc/v1/getSMSCode
+
+    来自 GitHub `520Qiuyu/smsBoom` 的 `src/modules/sms-test-tool/endpoints.js`
+    （173 条明文发码端点，源头 ilex7/sms-test-tool）里的 GET 接口，纯 HTTP、无图形码：
+
+      GET https://jdapi.jd100.com/uc/v1/getSMSCode?account=<手机号>&sign_type=1&use_type=1
+      → {"code":0,"message":"Success","data":"199****3978"}     成功（data 是打码后的手机号）
+      → 非法号 12345: {"code":101000012,"message":"用户名不存在","data":"12345"}
+        （用 12345 双测过：只有合法号才 Success，不是假成功）
+
+    海外可达：新加坡代理 GET www.jd100.com 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Accept': 'application/json',
+    })
+    url = 'https://jdapi.jd100.com/uc/v1/getSMSCode'
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.jd100.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('简单学习网 dry-run 通过（官网可访问）')
+            else:
+                logger.info(f'简单学习网 dry-run：官网 {r.status_code}')
+        except Exception as e:
+            logger.info(f'简单学习网 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'account': phone, 'sign_type': 1, 'use_type': 1},
+                     timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'简单学习网失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----简单学习网{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'简单学习网：发送失败 {j.get("code")} {j.get("message")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
