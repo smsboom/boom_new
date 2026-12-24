@@ -196,4 +196,67 @@ def xunjie(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie]
+def shuidi(tab, browser, phone, dry_run=True):
+    """158 水滴信用（shuidi.cn）——传统服务端渲染注册页：手机号 + 密码 + 短信验证码。
+
+    2026-12-24 实测（随机号）：
+      https://shuidi.cn/regist（jQuery/zepto 传统页，非 SPA）
+        #telphone 请输入手机号码 / #pwd 请输入密码(6~18位)
+        #code 请输入验证码（name=check_code）
+        input.get-code 「获取验证码」/ input[type=submit] 「注册」
+      点「获取验证码」-> GET https://shuidi.cn/user
+        ?action=get_verification_code&phone=<手机号>&type=10006
+        -> {'status': 0, 'message': '请求成功!', 'data': []}    # 成功
+           {'status': 1, 'message': '发送失败', 'data': []}      # 号码无效
+      该接口纯 HTTP 就能复现：requests GET /regist 拿 cookie -> GET /user。
+
+    评分：A（没有图形验证码，明文 JSON，纯 HTTP 可复现）。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'shuidi失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': UA, 'Referer': 'https://shuidi.cn/regist'})
+
+    try:
+        page = s.get('https://shuidi.cn/regist', timeout=15)
+    except Exception as e:
+        logger.info(f'shuidi失败：打开注册页异常 {e}')
+        return None
+    if page.status_code != 200 or '获取验证码' not in page.text:
+        logger.info(f'shuidi失败：注册页异常 status={page.status_code}')
+        return None
+    if dry_run:
+        logger.info('shuidi dry-run 通过（注册页有 手机号 + 密码 + 获取验证码）')
+        return None
+
+    try:
+        r = s.get('https://shuidi.cn/user', params={
+            'action': 'get_verification_code',
+            'phone': phone,
+            'type': 10006,
+        }, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'shuidi失败：发码请求异常 {e}')
+        return None
+
+    logger.info(f'----shuidi{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('status') == 0:
+        return body
+    logger.info(f'shuidi失败：{j.get("message")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi]
