@@ -915,4 +915,70 @@ def rsks(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def game9377(tab, browser, phone, dry_run=True):
+    """9377游戏 H5 注册页（2026-12-24 实测）：http://www.9377.com/h5/register.php
+
+    来自 GitHub `520Qiuyu/smsBoom` 的 `src/modules/sms-test-tool/endpoints.js`（173 条，源头 ilex7/sms-test-tool）
+    里此前没测过的一条，纯 HTTP form、无第三方验证码 SDK：
+
+      POST http://www.9377.com/h5/register.php
+      form: do=register&cellphone=1&send_captcha=sent&tel=<手机号>
+      → {"status":0,"msg":"发送成功"}          成功
+      → 非法号 12345: {"status":1,"msg":"号码不正确"}   双测通过
+
+    注册页标题「用户注册」，表单有 手机号码/验证码/短信验证码 字段。
+    海外可达：新加坡代理 GET www.9377.com 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36 '
+                       'MicroMessenger/7.0.20.1781(0x6700143B) NetType/WIFI '
+                       'MiniProgramEnv/Windows WindowsWechat/WMPF WindowsWechat(0x6309062b) '
+                       'XWEB/9079'),
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Origin': 'http://www.9377.com',
+        'Referer': 'http://www.9377.com/h5/register.php',
+    })
+    page = 'http://www.9377.com/h5/register.php'
+
+    if dry_run:
+        try:
+            r = sess.get(page, timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('9377游戏 dry-run 通过（注册页可访问）')
+            else:
+                logger.info(f'9377游戏 dry-run：注册页 {r.status_code}')
+        except Exception as e:
+            logger.info(f'9377游戏 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        sess.get(page, timeout=(8, 20), verify=False)  # 取 SESSID cookie
+    except Exception:
+        pass
+    try:
+        r = sess.post(page, data={'do': 'register', 'cellphone': '1',
+                                  'send_captcha': 'sent', 'tel': phone},
+                      timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'9377游戏失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----9377游戏{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('status')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'9377游戏：发送失败 {j.get("status")} {j.get("msg")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377]  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
