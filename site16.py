@@ -259,4 +259,70 @@ def shuidi(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi]
+def solarbe(tab, browser, phone, dry_run=True):
+    """159 索比光伏网（solarbe.com）——传统注册页：手机号 + 密码 + 短信验证码。
+
+    2026-12-24 实测（随机号）：
+      https://www.solarbe.com/register（传统表单，非 SPA）
+        input[name=telNum] 请输入手机号码
+        input[name=loginPwd] / input[name=confirmPwd] 密码
+        input[name=verCode] 验证码
+        button.registerGetCode onclick="getCode()" 「获取验证码」
+      点获取验证码 -> POST https://www.solarbe.com/send/message   (form: mobile=<手机号>)
+        <- {'code': 0, 'msg': 'success.'}      # 发码成功
+      纯 HTTP 可复现：requests GET 注册页 -> POST /send/message，
+      必须带 X-Requested-With: XMLHttpRequest + Referer + Accept 等浏览器头（否则 404）。
+
+    评分：A（无图形验证码、明文 JSON、纯 HTTP）。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'solarbe失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': UA,
+        'Referer': 'https://www.solarbe.com/register',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'Origin': 'https://www.solarbe.com',
+    })
+
+    try:
+        page = s.get('https://www.solarbe.com/register', timeout=15)
+    except Exception as e:
+        logger.info(f'solarbe失败：打开注册页异常 {e}')
+        return None
+    if page.status_code != 200 or '获取验证码' not in page.text:
+        logger.info(f'solarbe失败：注册页异常 status={page.status_code}')
+        return None
+    if dry_run:
+        logger.info('solarbe dry-run 通过（注册页有 手机号 + 验证码 + 获取验证码）')
+        return None
+
+    try:
+        r = s.post('https://www.solarbe.com/send/message',
+                   data={'mobile': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'solarbe失败：发码请求异常 {e}')
+        return None
+
+    logger.info(f'----solarbe{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'solarbe失败：{j.get("msg")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe]
