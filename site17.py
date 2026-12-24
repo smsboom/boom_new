@@ -863,4 +863,56 @@ def badianyike(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def rsks(tab, browser, phone, dry_run=True):
+    """中国人事考试图书网（2026-12-24 实测）：https://rsks.class.com.cn/v3/msg/front/commons/getCaptcha
+
+    来自 GitHub `him114514/himsend_sms-boom-` 的 `yzm/resource_1.py` 端点清单。
+    纯 HTTP GET、无图形码：
+
+      GET https://rsks.class.com.cn/v3/msg/front/commons/getCaptcha?mobile=<手机号>
+      → {"msg":"发送成功","state":200,"timestamp":...}      成功
+      → 非法号 12345: {"msg":"号码已禁用，请联系客服","state":255,...}  双测通过
+
+    海外可达：新加坡代理 GET rsks.class.com.cn 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Edg/138.0.0.0'),
+        'Referer': 'https://rsks.class.com.cn/register',
+    })
+    url = 'https://rsks.class.com.cn/v3/msg/front/commons/getCaptcha'
+
+    if dry_run:
+        try:
+            r = sess.get('https://rsks.class.com.cn/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('中国人事考试图书网 dry-run 通过（官网可访问）')
+            else:
+                logger.info(f'中国人事考试图书网 dry-run：官网 {r.status_code}')
+        except Exception as e:
+            logger.info(f'中国人事考试图书网 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'mobile': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'中国人事考试图书网失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----中国人事考试图书网{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('state')) == '200':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'中国人事考试图书网：发送失败 {j.get("state")} {j.get("msg")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, rsks]  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
