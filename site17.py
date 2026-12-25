@@ -1858,7 +1858,7 @@ def airdoc(tab, browser, phone, dry_run=True):
         j = r.json()
     except Exception:
         j = None
-    if isinstance(j, dict) and j.get('status') == 'success':
+    if isinstance(j, dict) and (str(j.get('error_code')) == '0' or j.get('status') == 'success'):
         return text
     if isinstance(j, dict):
         logger.info(f'Airdoc：发送失败 {j.get("message") or j.get("msg") or j.get("error_code")}')
