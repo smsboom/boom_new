@@ -1717,4 +1717,53 @@ def dingdong(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong]  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def niuxuezhang(tab, browser, phone, dry_run=True):
+    """牛学张（apis.niuxuezhang.cn）短信接口（2026-12-25 实测）
+
+    来自 GitHub `ceamcel/vibeBoom` 的 `main/smsBoomAndPhoneBoom.py`（138 域名 GET 列表），
+    纯 HTTP GET、无图形码：
+
+      GET https://apis.niuxuezhang.cn/v1/sms-code?phone=<手机号>
+      → {"status":200,"msg":""}                            成功
+      → 非法号 12345: {"status":401,"msg":"电话号码格式错误"}  双测通过
+
+    海外可达：新加坡代理 GET 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Accept': 'application/json, text/plain, */*',
+    })
+    url = 'https://apis.niuxuezhang.cn/v1/sms-code'
+
+    if dry_run:
+        try:
+            r = sess.get('https://apis.niuxuezhang.cn/', timeout=(8, 20), verify=False)
+            logger.info(f'Niuxuezhang dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Niuxuezhang dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'phone': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Niuxuezhang失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Niuxuezhang{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('status')) == '200':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Niuxuezhang：发送失败 {j.get("msg") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang]  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
