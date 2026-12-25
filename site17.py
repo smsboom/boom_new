@@ -2173,4 +2173,68 @@ def top8341(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341]  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def zaiguahao(tab, browser, phone, dry_run=True):
+    """在挂号（168api-tyxcx.zaiguahao.com）短信接口（2026-12-25 实测）
+
+    来自 GitHub `MallocPointer/SMSBoom-Terminal` 的 `SMSBoom.py`（62 个 send_*/短信N 函数）
+    fake requests 捕获重放，纯 HTTP POST JSON、无图形码：
+
+      POST https://168api-tyxcx.zaiguahao.com/api/common/smsSend
+      json {"applets_id": 1352, "phone": "<手机号>"}
+      → {"code":200,"msg":"发送成功","data":[],"url":"","wait":3}     成功
+      → 非法号 12345: {"code":403,"msg":"手机号格式不正确"}           双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import json
+
+    import requests
+
+    headers = {
+        'Host': '168api-tyxcx.zaiguahao.com',
+        'Connection': 'keep-alive',
+        'charset': 'utf-8',
+        'openid': 'oV6zA6w65irzV1-yy9fI-q2XoQfs',
+        'User-Agent': ('Mozilla/5.0 (Linux; Android 14; V2403A Build/UP1A.231005.007; wv) '
+                       'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/134.0.6998.136 '
+                       'Mobile Safari/537.36 XWEB/1340157 MMWEBSDK/20240404 MMWEBID/9375 '
+                       'MicroMessenger/Lite Luggage/4.2.3 QQ/9.2.10.29070 NetType/WIFI '
+                       'Language/zh_CN ABI/arm64 MiniProgramEnv/android'),
+        'content-type': 'application/json',
+        'Accept-Encoding': 'gzip,compress,br,deflate',
+        'token': '',
+        'Referer': 'https://servicewechat.com/wxf254782886c95eb0/6/page-frame.html',
+    }
+    url = 'https://168api-tyxcx.zaiguahao.com/api/common/smsSend'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://168api-tyxcx.zaiguahao.com/', timeout=(8, 20), verify=False)
+            logger.info(f'Zaiguahao dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Zaiguahao dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, data=json.dumps({'applets_id': 1352, 'phone': phone}),
+                      headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Zaiguahao失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Zaiguahao{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '200':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Zaiguahao：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao]  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
