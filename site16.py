@@ -1881,4 +1881,77 @@ def hulian120(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120]
+def yinghecloud(tab, browser, phone, dry_run=True):
+    """189 yinghecloud（live-server.yinghecloud.com）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出，上轮有效未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://live-server.yinghecloud.com/api/v1/common/sendPhoneCode
+           JSON {"phone":"<手机号>","role":10,"type":7,"reset":true}
+        -> {"code":1200,"msg":"验证码发送成功","data":"验证码发送成功"}   # 成功
+        非法号 12345 -> {"code":1500,"msg":"手机号异常","err":"手机号格式异常"}
+
+    成功判定：code == 1200 或 msg 含「验证码发送成功」。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'yinghecloud失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'traceid': 'qs41d9522062046b3cfd49e190ee61',
+        'charset': 'utf-8',
+        'role': '10',
+        'latitude': '',
+        'platformid': 'yjt',
+        'version': '1.2.01',
+        'platform': 'wx-mini',
+        'network': 'wifi',
+        'share_id': '1',
+        'authorization': 'Bearer',
+        'system': 'Android 15',
+        'model': 'V2403A',
+        'content-type': 'application/json',
+        'osversion': '15',
+        'loginappid': '10020',
+        'brand': 'vivo',
+        'osname': 'android',
+        'longitude': '',
+        'Referer': 'https://servicewechat.com/wx87852a2ac8a9a856/40/page-frame.html',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://live-server.yinghecloud.com/', timeout=10)
+            logger.info(f'yinghecloud dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'yinghecloud dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://live-server.yinghecloud.com/api/v1/common/sendPhoneCode',
+                   json={'phone': phone, 'role': 10, 'type': 7, 'reset': True}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'yinghecloud失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----yinghecloud{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 1200 or '验证码发送成功' in str(j.get('msg')):
+        return body
+    logger.info(f'yinghecloud失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud]
