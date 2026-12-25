@@ -1422,4 +1422,74 @@ def xiezuocat(tab, browser, phone, dry_run=True):
 
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def sdbao(tab, browser, phone, dry_run=True):
+    """sdbao（api.sdbao.com）注册短信接口（2026-12-25 实测）
+
+    来自 GitHub `joyear08/sms-boom` 的 sms.py（250 条 send_XXX 捕获重放）send_013，
+    纯 HTTP POST JSON、无图形码：
+
+      POST https://api.sdbao.com/api/account/v3/verify-code-send
+      json {"mobile": "<手机号>", "key": "REG-CFANPBDE", "app-time": "<毫秒>", ...}
+      → {"code":0,"msg":null,"data":null}                 成功
+      → 非法号 12345: {"code":1,"msg":"mobile格式错误"}     双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import time
+
+    import requests
+
+    now = str(int(time.time() * 1000))
+    common = {
+        'api-version': '2',
+        'app-time': now,
+        'appVersion': '3.9.6',
+        'AuthorizationV2': '',
+        'app-id': 'android',
+        'channelType': 'app_android_oppo',
+        'deviceId': '19f6882bf5abd894',
+        'platform': '3',
+        'uniqueId': '19f6882bf5abd894',
+        'user-agent': '[Wifi;RMX3708;Android;34;1240*2660*560;app_android_oppo;zh]',
+    }
+    body = dict(common)
+    body.update({'mobile': phone, 'key': 'REG-CFANPBDE'})
+    headers = dict(common)
+    headers.update({
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Host': 'api.sdbao.com',
+        'Connection': 'Keep-Alive',
+        'Accept-Encoding': 'gzip',
+    })
+    url = 'https://api.sdbao.com/api/account/v3/verify-code-send'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.sdbao.com/', timeout=(8, 20), verify=False)
+            logger.info(f'Sdbao dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Sdbao dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, json=body, headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Sdbao失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Sdbao{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '0':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Sdbao：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
