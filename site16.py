@@ -2510,4 +2510,54 @@ def touker(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker]
+def guominpension(tab, browser, phone, dry_run=True):
+    """203 国民养老（unifyapp.guominpension.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_007，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://unifyapp.guominpension.com/publicapi/unifyapp-admin/app/sendCheckSmsCode
+           JSON {"msgType":"01","mobile":"<手机号>"}
+        -> {"status":200,"message":"请求成功","data":true}         # 成功
+        非法号 12345 -> {"status":-1,"message":"请输入正确的手机号码","data":null}
+
+    成功判定：status == 200 且 data 为 true。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'guominpension失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'Accept': 'application/json', 'Content-Type': 'application/json;charset=utf-8', 'lockandlock': 'xxx', '_ZaServerEncrypt': '1', '_IsZaWebEncrypt': '1', '_ZaGateWayEncrypt': '0', 't': 'android', 'dslDeviceID': '9f4ed233-6a29-43d7-8a8a-0e71f22df7c7', 'v': '1.6.1', 'appPushToken': '022205e64067ef434c45646c33683f39b443', 'osVersion': '15', 'osDevice': 'OPD2404', 'deviceId': '19b9dea7fb19a3a8', 'zaid': '19b9dea7fb19a3a8', 'bizOrigin': 'oppo', 'traceId': 'be3739c7-3329-446e-abc1-063317579a14', 'appCode': 'com.guomin.insurance', 'idfa': '19b9dea7fb19a3a8', 'sign': 'cc37988c6af6bebbcc5c40a54839e404', 'User-Agent': 'Mozilla/5.0 (Linux; Android 15; OPD2404 Build/UKQ1.231108.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.58 Mobile Safari/537.36'})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.guominpension.com/', timeout=10)
+            logger.info(f'guominpension dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'guominpension dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://unifyapp.guominpension.com/publicapi/unifyapp-admin/app/sendCheckSmsCode',
+                   json={'msgType': '01', 'mobile': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'guominpension失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----guominpension{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('status') == 200 and j.get('data') is True:
+        return body
+    logger.info(f'guominpension失败：{j.get("message") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension]
