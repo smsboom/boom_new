@@ -2016,4 +2016,71 @@ def hosian(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian]
+def iskytrip(tab, browser, phone, dry_run=True):
+    """191 iskytrip（gateway.iskytrip.com，在机场plus）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://gateway.iskytrip.com/api/user/usermanger/getPhoneVerify
+           JSON {"header": {..., "timestamp": <秒级时间戳>, ...}, "request": "<手机号>"}
+        -> {"resultCode":"0","resultData":true,"success":true,...}        # 成功
+        非法号 12345 -> {"resultCode":"-1","errMsg":"手机号码不能为空或者非法[00]","success":false}
+
+    成功判定：resultData is True / success is True。
+    """
+    try:
+        import time as _time
+
+        import requests
+    except Exception as e:
+        logger.info(f'iskytrip失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'content-type': 'application/json',
+        'User-Agent': UA,
+        'Referer': 'https://servicewechat.com/wx5e3a6a1c50ee7515/437/page-frame.html',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://gateway.iskytrip.com/', timeout=10)
+            logger.info(f'iskytrip dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'iskytrip dry-run：连通性检查异常 {e}')
+        return None
+
+    body_json = {
+        'header': {
+            'appId': '60101', 'channelSource': '100', 'clientName': '在机场plus微信小程序',
+            'clientVersion': '2.7.2.8', 'customerData': '', 'deviceType': '3',
+            'timestamp': int(_time.time()), 'token': '', 'uid': '',
+            'deviceId': '980fc4c7-500c-4f65-8b42-fcf616148834', 'version': 'v1.0.0', 'scene': '',
+        },
+        'request': phone,
+    }
+    try:
+        r = s.post('https://gateway.iskytrip.com/api/user/usermanger/getPhoneVerify',
+                   json=body_json, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'iskytrip失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----iskytrip{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('resultData') is True or j.get('success') is True:
+        return body
+    logger.info(f'iskytrip失败：{j.get("errMsg") or j.get("resultCode")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip]
