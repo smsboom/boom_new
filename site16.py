@@ -2212,4 +2212,60 @@ def gdccdz(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz]
+def ycfwcx(tab, browser, phone, dry_run=True):
+    """195 ycfwcx（www.ycfwcx.com:12399）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出，上轮有效未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      GET https://www.ycfwcx.com:12399/GetVcodeAction.do?act=reg&mobilePhone=<手机号>
+        -> {"result":"0","msg":"成功"}                    # 成功
+        非法号 12345 -> {"result":"1","msg":"获取错误，请重新获取"}
+
+    成功判定：result == "0"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'ycfwcx失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'charset': 'utf-8',
+        'User-Agent': UA,
+        'content-type': 'text/xml;charset=UTF-8',
+        'Referer': 'https://servicewechat.com/wx614f5d6294b6da99/41/page-frame.html',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.ycfwcx.com:12399/', timeout=10)
+            logger.info(f'ycfwcx dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'ycfwcx dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get('https://www.ycfwcx.com:12399/GetVcodeAction.do',
+                  params={'act': 'reg', 'mobilePhone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'ycfwcx失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----ycfwcx{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('result')) == '0':
+        return body
+    logger.info(f'ycfwcx失败：{j.get("msg") or j.get("result")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx]
