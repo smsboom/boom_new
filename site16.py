@@ -1587,4 +1587,58 @@ def danke(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke]
+def jiuwei(tab, browser, phone, dry_run=True):
+    """184 聚微（dpapi.jiuwei.cloud）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://dpapi.jiuwei.cloud/app/sendRegisterSms
+           JSON {"data": {"mobile": "<手机号>"}}
+        -> {"code":"200","message":"处理成功","data":"验证码发送成功！！"}   # 成功
+        非法号 12345 -> {"code":"400","message":"请输入正确的手机号格式！"}
+
+    成功判定：code == "200" 且 data 含「验证码发送成功」。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'jiuwei失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Content-Type': 'application/json',
+        'User-Agent': ('Mozilla/5.0 (Linux; Android 14; iPA2375 Build/UP1A.231005.007; wv) '
+                       'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 '
+                       'Mobile Safari/537.36 uni-app Html5Plus/1.0 (Immersed/28.0)'),
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://dpapi.jiuwei.cloud/', timeout=10)
+            logger.info(f'jiuwei dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'jiuwei dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://dpapi.jiuwei.cloud/app/sendRegisterSms',
+                   json={'data': {'mobile': phone}}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'jiuwei失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----jiuwei{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '200' and '验证码发送成功' in str(j.get('data')):
+        return body
+    logger.info(f'jiuwei失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei]
