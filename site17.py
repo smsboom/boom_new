@@ -3000,4 +3000,67 @@ def weimob(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy, fanzhi, yunlizhi, csice, baicaidi, saechina, ddwj, weimob]  # pwma 已下线：Actions 云端 ConnectionError RemoteDisconnected（本地/新加坡代理 200 可发码，加 Chrome UA 重试仍断），云跑不通  # ddzuwu 已下线：Actions 云端返回 status=success code=201「请求环境不安全，禁止访问」（本地/新加坡代理 200 可发码），云跑不通  # chetuoche 已下线：Actions 云端返回 /_guard/html.js 人机校验页（本地/新加坡代理 200 可发码），云跑不通  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def xz110(tab, browser, phone, dry_run=True):
+    """徐州卫健委（wjw.xz110.gov.cn）短信接口（2026-12-25 实测）
+
+    来自 GitHub `hkyya/SMSBoom` + `lyplay/SMSBoom` 的 api.json（265 条去重并集）中
+    双测通过未用的余量，纯 HTTP POST form、无图形码：
+
+      POST http://wjw.xz110.gov.cn/wm_wjw/index.php/user/authentSms/?
+      form openid=oU0hswLvSOn8y2HyGanj1fPvU6pY&mobile=<手机号>
+      → {"errCode":0,"errMessage":"","data":""}        成功
+      → 非法号 12345: HTTP 500                           双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    headers = {
+        'Host': 'wjw.xz110.gov.cn',
+        'Connection': 'keep-alive',
+        'X-Requested-With': 'XMLHttpRequest',
+        'User-Agent': ('Mozilla/5.0 (Linux; Android 13; V2148A Build/TP1A.220624.014; wv) '
+                       'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.103 '
+                       'Mobile Safari/537.36 XWEB/1300149 MMWEBSDK/20240802 MMWEBID/6569 '
+                       'MicroMessenger/8.0.53.2740(0x2800353F) WeChat/arm64 Weixin NetType/WIFI '
+                       'Language/zh_CN ABI/arm64'),
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Origin': 'http://wjw.xz110.gov.cn',
+        'Referer': 'http://wjw.xz110.gov.cn/wm_wjw/index.php/user/authent_infoview?jump=jqtxz',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Cookie': 'auth_sms_timestamp=1734689927017; PHPSESSID=3mjqqll69igmjds0j5fes00cm3',
+    }
+    url = 'http://wjw.xz110.gov.cn/wm_wjw/index.php/user/authentSms/'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('http://wjw.xz110.gov.cn/', timeout=(8, 20), verify=False)
+            logger.info(f'Xz110 dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Xz110 dry-run 异常 {type(e).__name__}')
+        return None
+
+    data = {'openid': 'oU0hswLvSOn8y2HyGanj1fPvU6pY', 'mobile': phone}
+    try:
+        r = sess.post(url, data=data, headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Xz110失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Xz110{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('errCode')) == '0':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Xz110：发送失败 {j.get("errMessage") or j.get("errCode")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy, fanzhi, yunlizhi, csice, baicaidi, saechina, ddwj, xz110]  # weimob 已下线：Actions 云端 data.rs=2（本地/新加坡代理 rs=1 成功、12345 rs=0），云跑不通  # pwma 已下线：Actions 云端 ConnectionError RemoteDisconnected（本地/新加坡代理 200 可发码，加 Chrome UA 重试仍断），云跑不通  # ddzuwu 已下线：Actions 云端返回 status=success code=201「请求环境不安全，禁止访问」（本地/新加坡代理 200 可发码），云跑不通  # chetuoche 已下线：Actions 云端返回 /_guard/html.js 人机校验页（本地/新加坡代理 200 可发码），云跑不通  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
