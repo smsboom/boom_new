@@ -2422,4 +2422,178 @@ def jswxjy(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy]  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def ddzuwu(tab, browser, phone, dry_run=True):
+    """点点租/嘟嘟屋（api-smart.ddzuwu.com）登录短信接口（2026-12-25 实测）
+
+    来自 GitHub `MallocPointer/SMSBoom-Terminal` 的 `SMSBoom.py` send_ddzuwu_sms，
+    fake requests 捕获重放，纯 HTTP POST JSON、无图形码：
+
+      POST https://api-smart.ddzuwu.com/api/users/login/send-sms
+      json {"phone": "<手机号>"}
+      → {"status":"success","code":200,"message":"短信发送成功",…}     成功
+      → 非法号 12345: {"status":"error","code":422,"message":"手机号码格式不正确"}  双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    headers = {
+        'Host': 'api-smart.ddzuwu.com',
+        'Connection': 'keep-alive',
+        'authorization': 'Bearer',
+        'charset': 'utf-8',
+        'os': '2',
+        'x-requested-with': 'XMLHttpRequest',
+        'User-Agent': ('Mozilla/5.0 (Linux; Android 14; V2403A Build/UP1A.231005.007; wv) '
+                       'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/134.0.6998.136 '
+                       'Mobile Safari/537.36 XWEB/1340125 MMWEBSDK/20240404 MMWEBID/9375 '
+                       'MicroMessenger/Lite Luggage/4.2.3 QQ/9.2.10.29070 NetType/WIFI '
+                       'Language/zh_CN ABI/arm64 MiniProgramEnv/android'),
+        'content-type': 'application/json',
+        'version': '0.2.14',
+        'platform': '4',
+        'accept': 'application/json, text/plain, */*',
+        'Referer': 'https://servicewechat.com/wx1ddfd14e6640833a/51/page-frame.html',
+    }
+    url = 'https://api-smart.ddzuwu.com/api/users/login/send-sms'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://api-smart.ddzuwu.com/', timeout=(8, 20), verify=False)
+            logger.info(f'Ddzuwu dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Ddzuwu dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, json={'phone': phone}, headers=headers,
+                      timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Ddzuwu失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Ddzuwu{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and (str(j.get('code')) == '200' or j.get('status') == 'success'):
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Ddzuwu：发送失败 {j.get("message") or j.get("msg") or j.get("code")}')
+    return None
+
+
+def fanzhi(tab, browser, phone, dry_run=True):
+    """梵智（api.fanzhi.cn）登录短信接口（2026-12-25 实测）
+
+    来自 GitHub `MallocPointer/SMSBoom-Terminal` 的 `SMSBoom.py` send_request12，
+    fake requests 捕获重放，纯 HTTP POST JSON、无图形码：
+
+      POST https://api.fanzhi.cn/common/security/message/send
+      json {"type":"sms","val":"86+<手机号>","from":"c-login","validate":{"captcha":"dolore"}}
+      → {"code":10000,"message":"success","data":{"messageId":…}}      成功
+      → 非法号 12345: {"code":10001,"message":"手机号格式错误"}        双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    headers = {
+        'Host': 'api.fanzhi.cn',
+        'gw-session-id': 'ne7ws46a',
+        'gw-request-scene-type': 'wxapp',
+        'gw-request-organize-id': '32545',
+        'gw-request-mini-app-id': 'wx5b5871639c529aeb',
+        'gw-request-shop-id': '653621',
+        'content-type': 'application/json;charset=utf-8',
+    }
+    url = 'https://api.fanzhi.cn/common/security/message/send'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://api.fanzhi.cn/', timeout=(8, 20), verify=False)
+            logger.info(f'Fanzhi dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Fanzhi dry-run 异常 {type(e).__name__}')
+        return None
+
+    data = {'type': 'sms', 'val': '86+' + phone, 'from': 'c-login',
+            'validate': {'captcha': 'dolore'}}
+    try:
+        r = sess.post(url, json=data, headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Fanzhi失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Fanzhi{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '10000':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Fanzhi：发送失败 {j.get("message") or j.get("code")}')
+    return None
+
+
+def chetuoche(tab, browser, phone, dry_run=True):
+    """车拖车（api.chetuoche.net）短信接口（2026-12-25 实测）
+
+    来自 GitHub `MallocPointer/SMSBoom-Terminal` 的 `SMSBoom.py` send_request19，
+    fake requests 捕获重放，纯 HTTP POST JSON、无图形码：
+
+      POST https://api.chetuoche.net/api/user/sendYzmV2
+      json {"user_type":"customer","phone":"<手机号>","purpose":"2","smsType":"1"}
+      → {"status":"0","msg":"成功","data":null}                    成功
+      → 非法号 12345: {"status":"1","msg":"手机号格式不正确"}      双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    url = 'https://api.chetuoche.net/api/user/sendYzmV2'
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'Content-Type': 'application/json',
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+    })
+
+    if dry_run:
+        try:
+            r = sess.get('https://api.chetuoche.net/', timeout=(8, 20), verify=False)
+            logger.info(f'Chetuoche dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Chetuoche dry-run 异常 {type(e).__name__}')
+        return None
+
+    data = {'user_type': 'customer', 'phone': phone, 'purpose': '2', 'smsType': '1'}
+    try:
+        r = sess.post(url, json=data, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Chetuoche失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Chetuoche{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('status')) == '0':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Chetuoche：发送失败 {j.get("msg") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy, ddzuwu, fanzhi, chetuoche]  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
