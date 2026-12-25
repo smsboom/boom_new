@@ -1954,4 +1954,66 @@ def yinghecloud(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud]
+def hosian(tab, browser, phone, dry_run=True):
+    """190 hosian（game.hosian.com）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://game.hosian.com/api/sms
+           JSON {"phone": "<手机号>"}
+        -> {"code":200,"msg":"操作成功","data":{}}     # 成功
+        非法号 12345 -> {"code":402,"msg":"手机号码异常","data":{}}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'hosian失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Accept': '*/*',
+        'Authorization': '',
+        'clientId': '',
+        'locale': 'zh',
+        'Accept-Language': 'zh-CN,zh-Hans;q=0.9',
+        'Content-Type': 'application/json',
+        'tenantId': '0',
+        'lang': 'zh_CN',
+        'sign': '267670e6d840493d6a252e44bc86805bb3a8aab0740c436a5e600c557f197fdb',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://game.hosian.com/', timeout=10)
+            logger.info(f'hosian dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'hosian dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://game.hosian.com/api/sms', json={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'hosian失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----hosian{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'hosian失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian]
