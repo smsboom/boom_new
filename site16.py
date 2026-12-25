@@ -2268,4 +2268,76 @@ def ycfwcx(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx]
+def maogp(tab, browser, phone, dry_run=True):
+    """198 猫格（app.maogp.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （site17 已弃用的余量，双测通过未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://app.maogp.com/api/user/login/sendMobileCode
+           JSON {"mobile":"<手机号>","email":"","verifyToken":"","event":"login"}
+        -> {"code":0,"message":"success","data":null}                # 成功
+        非法号 12345 -> {"code":1001,"message":"手机号格式不正确","data":null}
+
+    成功判定：code == 0 且 message == success。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'maogp失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Linux; Android 14; iPA2375 Build/UP1A.231005.007; wv) '
+          'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 '
+          'Safari/537.36 uni-app Html5Plus/1.0 (Immersed/28.0)')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'X-Client-Type': 'app',
+        'utc': '8',
+        'buildTime': '2609041602',
+        'timezone': '',
+        'locale': 'zh-Hans',
+        'version': '1.0.8',
+        'platform': 'android 14',
+        'Authorization': 'Bearer null',
+        'Secret': '0gFQZetATyiPfspSCJ6f7A==',
+        'uid': '',
+        'datetime': 'Wed Sep 23 2026 15:20:38 GMT+0800 (CST)',
+        'X-Locale-Code': '',
+        'device': 'vivo iPA2375',
+        'timestamp': '1.790148038736E9',
+        'user-agent': UA,
+        'Content-Type': 'application/json',
+        'Cookie': 'server_session_41c7c720=7a2bca87b80e71bebc2c35daee0eb922',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://app.maogp.com/', timeout=10)
+            logger.info(f'maogp dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'maogp dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://app.maogp.com/api/user/login/sendMobileCode',
+                   json={'mobile': phone, 'email': '', 'verifyToken': '', 'event': 'login'},
+                   timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'maogp失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----maogp{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0 and str(j.get('message')) == 'success':
+        return body
+    logger.info(f'maogp失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp]
