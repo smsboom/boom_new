@@ -2841,6 +2841,8 @@ def pwma(tab, browser, phone, dry_run=True):
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         'pragma': 'no-cache',
         'x-requested-with': 'XMLHttpRequest',
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
         'Referer': 'https://www.pwma.org.cn/user.php?rec=register',
     }
     url = 'https://www.pwma.org.cn/captcha.php?rec=sms'
