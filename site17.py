@@ -1989,10 +1989,10 @@ def uqbike(tab, browser, phone, dry_run=True):
         j = r.json()
     except Exception:
         j = None
-    if isinstance(j, dict) and str(j.get('code')) == '0':
+    if isinstance(j, dict) and (str(j.get('code')) == '0' or str(j.get('ret')) == '1'):
         return text
     if isinstance(j, dict):
-        logger.info(f'Uqbike：发送失败 {j.get("msg") or j.get("code")}')
+        logger.info(f'Uqbike：发送失败 {j.get("msg") or j.get("code") or j.get("ret")}')
     return None
 
 
