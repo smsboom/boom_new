@@ -2083,4 +2083,70 @@ def iskytrip(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip]
+def starrypro(tab, browser, phone, dry_run=True):
+    """193 starrypro（starrypro.lastsurvivor.cn）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出，上轮有效未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://starrypro.lastsurvivor.cn/starry/fetchVerifyCode
+           form data=<urlencoded JSON {"mobile":"<手机号>"}>
+        -> {"code":200,"message":"验证码已发送","content":null}    # 成功
+        非法号 12345 -> {"code":500,"message":"请输入11位手机号码"}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'starrypro失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'version': 'ios|2.11.14|477',
+        'Accept': '*/*',
+        'channel': 'iOS',
+        'userid': '',
+        'Accept-Language': 'zh-CN,zh-Hans;q=0.9',
+        'token': '',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'deviceid': '8A3DBB5F-4752-44B5-92A5-F8477922031A',
+        'osmodel': 'iPhone 11',
+        'oaid': '',
+        'distinctid': '34C2DC4D-01DF-46D9-9EF4-95FE199CC826_2',
+        'osversion': '18.7',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://starrypro.lastsurvivor.cn/', timeout=10)
+            logger.info(f'starrypro dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'starrypro dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://starrypro.lastsurvivor.cn/starry/fetchVerifyCode',
+                   data={'data': '{"mobile":"' + phone + '"}'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'starrypro失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----starrypro{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'starrypro失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro]
