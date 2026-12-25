@@ -2267,7 +2267,6 @@ def lvcchong(tab, browser, phone, dry_run=True):
         'Sec-Fetch-Mode': 'cors',
         'Sec-Fetch-Dest': 'empty',
         'Referer': 'https://servicewechat.com/wx69c84cc2efc92c40/3/page-frame.html',
-        'Accept-Encoding': 'gzip, deflate, br',
         'Accept-Language': 'zh-CN,zh;q=0.9',
     }
     url = 'https://appapi.lvcchong.com/sendRegisterSms'
