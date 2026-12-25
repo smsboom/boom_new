@@ -1815,4 +1815,70 @@ def jihuanshe(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe]
+def hulian120(tab, browser, phone, dry_run=True):
+    """188 互联120（hsjapi.hulian120.com）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，用 stub fetch 捕获后随机号重放筛出）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://hsjapi.hulian120.com/userService/api/app/user/nurse/login/loginPhoneSendCode
+           JSON {"loginType": "1", "phone": "<手机号>"}
+        -> {"code":100000,"msg":"操作成功","data":2,"dataExt":null,"success":true}   # 成功
+        非法号 12345 -> {"code":100001,"msg":"手机号格式有误","data":null,"dataExt":null,"success":false}
+
+    成功判定：code == 100000 且 success 为 true。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'hulian120失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'businessSource': '1',
+        'User-Env': 'MiniProgram',
+        'Accept': '*/*',
+        'Content-Type': 'application/json',
+        'Sec-Fetch-Site': 'same-site',
+        'Sec-Fetch-Mode': 'cors',
+        'terminalPlatform': '2',
+        'Origin': 'https://ai.hulian120.com',
+        'Referer': 'https://ai.hulian120.com/',
+        'activity': '3248923489234',
+        'loginType': 'WEB_AI',
+        'Accept-Language': 'zh-CN,zh-Hans;q=0.9',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://ai.hulian120.com/', timeout=10)
+            logger.info(f'hulian120 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'hulian120 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://hsjapi.hulian120.com/userService/api/app/user/nurse/login/loginPhoneSendCode',
+                   json={'loginType': '1', 'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'hulian120失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----hulian120{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 100000 and j.get('success') is True:
+        return body
+    logger.info(f'hulian120失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120]
