@@ -2149,4 +2149,67 @@ def starrypro(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro]
+def gdccdz(tab, browser, phone, dry_run=True):
+    """194 gdccdz（gdccdz.jmbg.com.cn:1443）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，stub fetch 捕获后随机号重放 + 12345 双测筛出，上轮有效未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://gdccdz.jmbg.com.cn:1443/charging/end_user/get_phone_message
+           form phoneNumber=<手机号>&smsType=LOGIN_CONFIRN
+        -> {"success":"1","errorCode":"","errorMsg":"","data":1}    # 成功
+        非法号 12345 -> {"success":"1","errorCode":"","errorMsg":"","data":0}
+
+    成功判定：data == 1。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'gdccdz失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'xweb_xhr': '1',
+        'loginType': 'WECHAT',
+        'user-agent': UA,
+        'content-type': 'application/x-www-form-urlencoded',
+        'accept': '*/*',
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-dest': 'empty',
+        'referer': 'https://servicewechat.com/wx84a8d1a2e6b14e8f/2/page-frame.html',
+        'accept-language': 'zh-CN,zh;q=0.9',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://gdccdz.jmbg.com.cn:1443/', timeout=10)
+            logger.info(f'gdccdz dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'gdccdz dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://gdccdz.jmbg.com.cn:1443/charging/end_user/get_phone_message',
+                   data={'phoneNumber': phone, 'smsType': 'LOGIN_CONFIRN'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'gdccdz失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----gdccdz{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('data')) == '1':
+        return body
+    logger.info(f'gdccdz失败：data={j.get("data")} {j.get("errorMsg")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz]
