@@ -2401,4 +2401,63 @@ def gaodun(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun]
+def jinnuodai(tab, browser, phone, dry_run=True):
+    """201 金诺贷（hyqb.jinnuodai.com.cn）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_005，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://hyqb.jinnuodai.com.cn/api/v2/sms/send?phone=<手机号>
+           headers: Authorization "", distributorId 289, tag sbqb-speed
+        -> {"code":200,"message":null,"data":60,...,"success":true}   # 成功
+        非法号 12345 -> {"code":500,"message":"手机号格式不正确"}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'jinnuodai失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
+          '(KHTML, like Gecko) Mobile/15E148')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Accept': 'application/json, text/plain, */*',
+        'Authorization': '',
+        'distributorId': '289',
+        'tag': 'sbqb-speed',
+        'Content-Type': 'application/json;charset=utf-8;',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://hyqb.jinnuodai.com.cn/', timeout=10)
+            logger.info(f'jinnuodai dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'jinnuodai dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://hyqb.jinnuodai.com.cn/api/v2/sms/send',
+                   params={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'jinnuodai失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----jinnuodai{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'jinnuodai失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai]
