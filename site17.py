@@ -3046,7 +3046,7 @@ def xz110(tab, browser, phone, dry_run=True):
 
     data = {'openid': 'oU0hswLvSOn8y2HyGanj1fPvU6pY', 'mobile': phone}
     try:
-        r = sess.post(url, data=data, headers=headers, timeout=(8, 25), verify=False)
+        r = sess.post(url, data=data, headers=headers, timeout=(8, 45), verify=False)
     except Exception as e:
         logger.info(f'Xz110失败：请求异常 {type(e).__name__}: {e}')
         return None
