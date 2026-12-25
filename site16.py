@@ -2709,4 +2709,53 @@ def sxweiyong(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong]
+def vqiot(tab, browser, phone, dry_run=True):
+    """207 微企物联（api.app.vqiot.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_052，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://api.app.vqiot.com/login/sendVerificationCode?mobile=<手机号>
+        -> {"code":200,"message":"成功","result":"验证码发送成功"}   # 成功
+        非法号 12345 -> {"code":201,"message":"请输入正确的手机号","result":null}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'vqiot失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'token': '', 'appId': 'sdbj6a8xhgwm', 'sign': '1fb04c0626cdae949c47a6f018366f3f', 'timestamp': '1798213013087', 'nonce': 'fC1lXn', 'appPackageName': 'com.dqme.youge', 'version': 'v3.0', 'grayversion': '283722700600378019', 'User-Agent': 'okhttp/3.14.9'})
+
+    if dry_run:
+        try:
+            r = s.get('https://api.app.vqiot.com/', timeout=10)
+            logger.info(f'vqiot dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'vqiot dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://api.app.vqiot.com/login/sendVerificationCode',
+                   params={'mobile': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'vqiot失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----vqiot{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'vqiot失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong, vqiot]
