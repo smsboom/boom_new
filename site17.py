@@ -1935,4 +1935,65 @@ def miaozo(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, miaozo]  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def uqbike(tab, browser, phone, dry_run=True):
+    """优趣骑行（client3.uqbike.cn）短信接口（2026-12-25 实测）
+
+    来自 GitHub `12346free/SMS-Bomb` 的 `秋刀月电话轰炸.py`（135 域名请求函数）
+    fake requests 捕获重放，纯 HTTP GET、无图形码：
+
+      GET https://client3.uqbike.cn/sms/sendAuthCode.do?accountId=10964&phone=<手机号>
+      → {"code":0,"msg":"操作成功","data":"发送短信成功"}          成功
+      → 非法号 12345: {"code":"-20007","msg":"手机号码格式错误"}   双测通过
+
+    海外可达：新加坡代理 GET 200。
+    """
+    import requests
+
+    headers = {
+        'Host': 'client3.uqbike.cn',
+        'Connection': 'keep-alive',
+        'U-App-VERSION': '3.8.1',
+        'T-Mp-En-Version': 'release',
+        'content-type': 'application/json',
+        'userId': '-1',
+        'T-App-Version': '3.8.1',
+        'orderSource': '3',
+        'Accept-Encoding': 'gzip,compress,br,deflate',
+        'User-Agent': ('Mozilla/5.0 (iPhone; CPU iPhone OS 14_7 like Mac OS X) '
+                       'AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 '
+                       'MicroMessenger/8.0.48(0x18003030) NetType/WIFI Language/zh_CN'),
+        'Referer': 'https://servicewechat.com/wxaa0728b53355068c/10/page-frame.html',
+    }
+    url = 'https://client3.uqbike.cn/sms/sendAuthCode.do'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://client3.uqbike.cn/', timeout=(8, 20), verify=False)
+            logger.info(f'Uqbike dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Uqbike dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.get(url, params={'accountId': '10964', 'phone': phone},
+                     headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Uqbike失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Uqbike{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '0':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Uqbike：发送失败 {j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike]  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
