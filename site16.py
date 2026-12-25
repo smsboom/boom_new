@@ -2560,4 +2560,55 @@ def guominpension(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension]
+def daoran(tab, browser, phone, dry_run=True):
+    """204 道然（fly.daoran.tv）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_030，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://fly.daoran.tv/API_UBP/send/login/code
+           JSON {"phoneNumber":"<手机号>","project":"lyhxcx",...,"sign":"...","item":"o3"}
+        -> {"code":10000000,"text":"验证码已发送至您的手机，请注意查收～"}   # 成功
+        非法号 12345 -> {"code":10000005,"text":"手机号码非法"}
+
+    成功判定：code == 10000000。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'daoran失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'okhttp/3.12.10', 'md5': 'SkvyrWqK9QHTdCT12Rhxunjx+WwMTe9y4KwgeASFDhbYabRSPskR0Q==', 'sign': 'MmhTLnUjLLHi48rk9zwBANI3OX3f5EffDpHK7XK6pDYsKlViUBkEq2L3rvuB9paLIxg/fdNDY3DZ/pO3447Ipg==', 'project': 'lyhxcx', 'item': 'o3', 'Content-Type': 'application/json; charset=UTF-8', 'Cookie': 'JSESSIONID=D0EAFF1A08B9B982AFBF962462F46C7C'})
+
+    if dry_run:
+        try:
+            r = s.get('https://fly.daoran.tv/', timeout=10)
+            logger.info(f'daoran dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'daoran dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'phoneNumber': '19900000000', 'project': 'lyhxcx', 'userId': '215d049b47e9e4f4666bf96848ad2775', 'sign': 'MmhTLnUjLLHi48rk9zwBANI3OX3f5EffDpHK7XK6pDYsKlViUBkEq2L3rvuB9paLIxg/fdNDY3DZ/pO3447Ipg==', 'item': 'o3'}
+    payload['phoneNumber'] = phone
+    try:
+        r = s.post('https://fly.daoran.tv/API_UBP/send/login/code', json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'daoran失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----daoran{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 10000000:
+        return body
+    logger.info(f'daoran失败：{j.get("text") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran]
