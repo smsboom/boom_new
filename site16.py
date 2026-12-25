@@ -2340,4 +2340,65 @@ def maogp(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp]
+def gaodun(tab, browser, phone, dry_run=True):
+    """200 高顿教育（apigateway.gaodun.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_229，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://apigateway.gaodun.com/passport/api/v1/captcha/send
+           JSON {"clientType":"Android","languageType":"CH","phone":"<手机号>",
+                 "sessionId":"Q2X3GJP7H50woiyiszeg7xa36360efdt9i7bjc6vzmgms",
+                 "source":"130111","tpl":"","version":"v2"}
+        -> {"status":0,"info":"成功","data":{"msg":"SUCCESS"}}    # 成功
+        非法号 12345 -> {"status":1610614635,"info":"用户验证票据不能为空","data":null}
+
+    成功判定：status == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'gaodun失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'GdClient/10.1.17 Android/14 FuntouchOS/4 GdNetwork/1.0.7',
+        'Authentication': 'Basic eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiIxMjAwMDMiLCJkYXRhIjoia21SaFplcmxHaXUvSWtOakpqU0JkWTBsTHNNRUxJa0Y1SzhFMmttTmErdENTNGloWVBrTEZlaGpiL01DbE5KOWpxYThtYlAycm9nWTgzUXd6VVFHQVA2L3VIbzF6MUs3cXRyVGdqVHBwUjZHck16SFRsY3ByVDFMQkFmUzlHTlFDSDk1NCtQMzJ1RWNJelJka1JUZmZnPT0iLCJleHAiOjE3OTA4MjU3NTR9.LsMkdZ2UTqmj4FLWC7lBbImcFvfYnXV2jmopAutkfRo',
+        'ApiVersion': '300',
+        'X-Requested-Extend': '{"apiConfigVersion":"300","appStore":"vivo","appVersion":"300","phoneBrand":"vivo","appScheme":"gaodunapp","deviceId":"2759a8e24eb8b31a4b8194c885e3392a6","appChannel":"vivo","appChannelName":"android"}',
+        'Content-Type': 'application/json; charset=UTF-8',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.gaodun.com/', timeout=10)
+            logger.info(f'gaodun dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'gaodun dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'clientType': 'Android', 'languageType': 'CH', 'phone': phone,
+               'sessionId': 'Q2X3GJP7H50woiyiszeg7xa36360efdt9i7bjc6vzmgms',
+               'source': '130111', 'tpl': '', 'version': 'v2'}
+    try:
+        r = s.post('https://apigateway.gaodun.com/passport/api/v1/captcha/send',
+                   json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'gaodun失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----gaodun{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('status') == 0:
+        return body
+    logger.info(f'gaodun失败：{j.get("info") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun]
