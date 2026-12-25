@@ -1492,4 +1492,66 @@ def sdbao(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def mysmp(tab, browser, phone, dry_run=True):
+    """mysmp（www.mysmp.cn）短信接口（2026-12-25 实测）
+
+    来自 GitHub `joyear08/sms-boom` 的 sms.py（250 条 send_XXX 捕获重放）send_019，
+    纯 HTTP POST form、无图形码：
+
+      POST https://www.mysmp.cn/xhaiapi/apiservice/auth/sendAuthCode
+      form {"mobile": "<手机号>", "type": "1"}   + apiInfo 请求头
+      → {"code":200,"message":"success"}                        成功
+      → 非法号 12345: {"code":1,"message":"…无效的手机号"}       双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import json
+
+    import requests
+
+    api_info = json.dumps({
+        'appId': '1', 'brand': 'luoyue', 'buildVersion': '1', 'channel': '4',
+        'model': 'PJE110', 'osInfo': '', 'phone': '', 'plat': 'android',
+        'platformCode': 'android', 'version': '1.0.0', 'userId': 0,
+    }, separators=(',', ':'))
+    headers = {
+        'User-Agent': 'okhttp-okgo/jeasonlzy',
+        'Connection': 'Keep-Alive',
+        'Accept-Encoding': 'gzip',
+        'Accept-Language': 'zh-CN,zh;q=0.8',
+        'apiInfo': api_info,
+        'Authorization': '',
+    }
+    url = 'https://www.mysmp.cn/xhaiapi/apiservice/auth/sendAuthCode'
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.mysmp.cn/', timeout=(8, 20), verify=False)
+            logger.info(f'Mysmp dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Mysmp dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, data={'mobile': phone, 'type': '1'}, headers=headers,
+                      timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Mysmp失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Mysmp{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('code')) == '200':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Mysmp：发送失败 {j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
