@@ -2268,4 +2268,62 @@ def ycfwcx(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx]
+def yeshi(tab, browser, phone, dry_run=True):
+    """197 夜视通/也是（api.yeshi.me）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （site17 已弃用的余量，双测通过未用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://api.yeshi.me/yeshi/v1/sms/sendSmsVerify
+           JSON {"bizCode": "foresightx_login", "phone": "<手机号>"}
+        -> {"data":true,"code":"200","message":"成功","bizException":false,"success":true}   # 成功
+        非法号 12345 -> {"data":null,"code":"10102","message":"手机号码格式错误","success":false}
+
+    成功判定：code == "200" 且 success 为 true。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'yeshi失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'os': '1',
+        'channel': 'vivo',
+        'appVersion': '1.3.8',
+        'Authorization': '',
+        'deviceId': '4b3b13eb-7eb2-4c09-983c-b217974c6d6b',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'User-Agent': 'okhttp/5.1.0',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://api.yeshi.me/', timeout=10)
+            logger.info(f'yeshi dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'yeshi dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://api.yeshi.me/yeshi/v1/sms/sendSmsVerify',
+                   json={'bizCode': 'foresightx_login', 'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'yeshi失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----yeshi{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '200' and j.get('success') is True:
+        return body
+    logger.info(f'yeshi失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, yeshi]
