@@ -1641,4 +1641,60 @@ def jiuwei(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei]
+def ixingoo(tab, browser, phone, dry_run=True):
+    """185 ixingoo（xapp.ixingoo.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://xapp.ixingoo.com/xapp/sms/sendCode
+           form {"userName": "<手机号>", "version": "1.0.0"}
+        -> {"status":"1000","message":"短信验证码已发送成功","result":null}   # 成功
+        非法号 12345 -> {"status":"1010","message":"手机号码错误，目前只支持中国大陆手机号"}
+
+    成功判定：status == "1000"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'ixingoo失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'appVersion': '3.4.3',
+        'osType': '2',
+        'phTypeName': 'iPA2375',
+        'phOSVersion': '14',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'okhttp/3.12.13',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://xapp.ixingoo.com/', timeout=10)
+            logger.info(f'ixingoo dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'ixingoo dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://xapp.ixingoo.com/xapp/sms/sendCode',
+                   data={'userName': phone, 'version': '1.0.0'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'ixingoo失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----ixingoo{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('status')) == '1000':
+        return body
+    logger.info(f'ixingoo失败：{j.get("message") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo]
