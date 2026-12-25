@@ -1756,4 +1756,63 @@ def hypergryph(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph]
+def jihuanshe(tab, browser, phone, dry_run=True):
+    """187 集换社（api.jihuanshe.com）——来自 GitHub taji428/taji 的拓极测压页面
+    （322 个 async send_sms_N 函数，用 stub fetch 捕获后随机号重放筛出）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://api.jihuanshe.com/api/market/auth/send-sms
+           form check_phone_exists=0&phone=<手机号>&region_code=%2B86
+        -> {"message":"success"}                              # 成功
+        非法号 12345 -> {"code":323,"error":"PHONE_IS_REQUIRED","msg":"当前手机号有误"}
+
+    成功判定：message == success。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'jihuanshe失败：缺少 requests（{e}）')
+        return None
+
+    UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+        'Accept': '*/*',
+        'Accept-Language': 'zh-Hans-CN;q=1.0',
+        'x-device-id': '3CB80B8B-579E-49DF-9090-EE9299DE31D',
+        'User-Agent': UA,
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.jihuanshe.com/', timeout=10)
+            logger.info(f'jihuanshe dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'jihuanshe dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://api.jihuanshe.com/api/market/auth/send-sms',
+                   data={'check_phone_exists': '0', 'phone': phone, 'region_code': '+86'},
+                   timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'jihuanshe失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----jihuanshe{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('message')) == 'success':
+        return body
+    logger.info(f'jihuanshe失败：{j.get("msg") or j.get("message")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe]
