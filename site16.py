@@ -2661,4 +2661,52 @@ def cdrtc(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc]
+def sxweiyong(tab, browser, phone, dry_run=True):
+    """206 随行微用（api.sxweiyong.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_051，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      GET https://api.sxweiyong.com/qmd/sms?phone=<手机号>
+        -> {"code":200,"msg":"操作成功","data":{"uuid":"..."}}       # 成功
+        非法号 12345 -> {"code":500,"msg":"请输入正确的手机号！！","data":{}}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'sxweiyong失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'Authorization': '', 'deviceType': 'android', 'device': 'DEVICE:vivo, MODEL: iPA2375, SDK: 34, VERSION.RELEASE: 14, DISPLAY: DPD2221_A_14.1.7.31.W10.V000L1, FINGERPRINT: vivo/DPD2307/DPD2307:14/UP1A.231005.007/compiler03131033:user/release-keys, ID: UP1A.231005.007', 'version': '1.6.2', 'User-Agent': 'okhttp/3.12.13'})
+
+    if dry_run:
+        try:
+            r = s.get('https://api.sxweiyong.com/', timeout=10)
+            logger.info(f'sxweiyong dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'sxweiyong dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get('https://api.sxweiyong.com/qmd/sms', params={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'sxweiyong失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----sxweiyong{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'sxweiyong失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong]
