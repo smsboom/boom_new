@@ -1814,4 +1814,55 @@ def igetcool(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool]  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def airdoc(tab, browser, phone, dry_run=True):
+    """airdoc 名医在线（mpc-user.airdoc.com）短信接口（2026-12-25 实测）
+
+    来自 GitHub `12346free/SMS-Bomb` 的 `秋刀月电话轰炸.py`（135 域名请求函数）
+    fake requests 捕获重放，纯 HTTP POST JSON、无图形码：
+
+      POST https://mpc-user.airdoc.com/api/user/verify
+      json {"phone": "<手机号>"}
+      → {"status":"success","msg":"发送成功","data":0,"err_code":""}        成功
+      → 非法号 12345: {"error_code":100303,"message":"手机号码不符合规范"}  双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (iPhone; CPU iPhone OS 14_7 like Mac OS X) '
+                       'AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 '
+                       'MicroMessenger/8.0.46(0x18002e16) NetType/WIFI Language/zh_CN'),
+        'content-type': 'application/json',
+    })
+    url = 'https://mpc-user.airdoc.com/api/user/verify'
+
+    if dry_run:
+        try:
+            r = sess.get('https://mpc-user.airdoc.com/', timeout=(8, 20), verify=False)
+            logger.info(f'Airdoc dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'Airdoc dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, json={'phone': phone}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Airdoc失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or '').strip()
+    logger.info(f'----Airdoc{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and j.get('status') == 'success':
+        return text
+    if isinstance(j, dict):
+        logger.info(f'Airdoc：发送失败 {j.get("message") or j.get("msg") or j.get("error_code")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc]  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
