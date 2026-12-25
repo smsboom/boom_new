@@ -1532,4 +1532,59 @@ def jiemo(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo]
+def danke(tab, browser, phone, dry_run=True):
+    """183 蛋壳（apis.danke001.com）——来自 GitHub joyear08/sms-boom 的 sms.py
+    （2025 新清单 250 个 send_XXX 请求，捕获请求后重放筛出）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://apis.danke001.com/auth/app/official/sms/send/v1
+           JSON {"phone": "<手机号>"}  (app 端 okhttp UA)
+        -> {"code":200,"msg":null,"data":"手机验证码发送成功"}      # 成功
+        非法号 12345 -> {"msg":"手机号格式不正确","code":500}
+
+    成功判定：code == 200 且 data 含「手机验证码发送成功」。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'danke失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Authorization': '',
+        'Content-Type': 'application/json',
+        'Accept-Encoding': 'gzip',
+        'User-Agent': 'okhttp/4.9.0',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://apis.danke001.com/', timeout=10)
+            logger.info(f'danke dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'danke dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://apis.danke001.com/auth/app/official/sms/send/v1',
+                   json={'phone': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'danke失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----danke{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200 and '手机验证码发送成功' in str(j.get('data')):
+        return body
+    logger.info(f'danke失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke]
