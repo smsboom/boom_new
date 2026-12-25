@@ -1421,4 +1421,57 @@ def xiezuocat(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def hypergryph(tab, browser, phone, dry_run=True):
+    """鹰角网络 Hypergryph 通行证短信接口（2026-12-25 实测）
+
+    来自 GitHub `joyear08/sms-boom` 的 sms.py（250 条 send_XXX 捕获重放）send_071，
+    纯 HTTP POST JSON、无图形码：
+
+      POST https://as.hypergryph.com/general/v1/send_phone_code
+      json {"phone": "<手机号>", "type": 2}
+      → {"msg":"OK","status":0,"type":"A"}                      成功
+      → 非法号 12345: {"msg":"手机号码有误","status":103,"type":"C1"}  双测通过
+
+    海外可达：新加坡代理 POST 200。
+    """
+    import requests
+
+    sess = requests.Session()
+    sess.trust_env = False
+    sess.headers.update({
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+        'Content-Type': 'application/json',
+    })
+    url = 'https://as.hypergryph.com/general/v1/send_phone_code'
+
+    if dry_run:
+        try:
+            r = sess.get('https://www.hypergryph.com/', timeout=(8, 20), verify=False)
+            if r.status_code == 200:
+                logger.info('Hypergryph dry-run 通过（站点可访问）')
+            else:
+                logger.info(f'Hypergryph dry-run：{r.status_code}')
+        except Exception as e:
+            logger.info(f'Hypergryph dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.post(url, json={'phone': phone, 'type': 2}, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'Hypergryph失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    body = (r.text or '').strip()
+    logger.info(f'----Hypergryph{mask_phone(phone)}----：{body[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    if isinstance(j, dict) and str(j.get('status')) == '0':
+        return body
+    if isinstance(j, dict):
+        logger.info(f'Hypergryph：发送失败 {j.get("msg") or j.get("status")}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, zyjy, huace, xiezuocat, hypergryph]  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
