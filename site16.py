@@ -3110,4 +3110,54 @@ def fjszws(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb]
+def henankejia(tab, browser, phone, dry_run=True):
+    """216 河南科佳（mallapp.henankejia.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_108，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://mallapp.henankejia.com/app-api/member/auth/send-sms-code
+           JSON {"mobile":"<手机号>","scene":1}
+        -> {"code":0,"msg":"success","data":true}                  # 成功
+        非法号 12345 -> 400 手机号格式不正确
+
+    成功判定：code == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'henankejia失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'Mozilla/5.0 (Linux; Android 14; RMX3920 Build/UKQ1.231108.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.180 Mobile Safari/537.36 XWEB/1380353 MMWEBSDK/20240405 MMWEBID/8255 MicroMessenger/Lite Luggage/4.2.7 QQ/9.3.10.37675 NetType/4G Language/zh_CN ABI/arm64 MiniProgramEnv/android', 'content-type': 'application/json;charset=UTF-8', 'terminal': '10', 'platform': 'WechatMiniProgram', 'tenant-id': '1', 'accept': '*/*', 'Referer': 'https://servicewechat.com/wx3d1c105e19b69221/49/page-frame.html'})
+
+    if dry_run:
+        try:
+            r = s.get('https://mallapp.henankejia.com/', timeout=10)
+            logger.info(f'henankejia dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'henankejia dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://mallapp.henankejia.com/app-api/member/auth/send-sms-code',
+                   json={'mobile': phone, 'scene': 1}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'henankejia失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----henankejia{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'henankejia失败：{j.get("msg") or j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia]
