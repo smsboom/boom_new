@@ -2957,4 +2957,57 @@ def taichangwang(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang]
+def magneton(tab, browser, phone, dry_run=True):
+    """212 磁石（www.magneton.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_092，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://www.magneton.com/whitebeardoctor/api/v1/authentication/retrieveSMSCode
+           JSON {"countryCode":"86","mobileNumber":"<手机号>","device":{...},"landerId":""}
+        -> {"result":{"code":1,"message":"发送验证码成功"}}     # 成功
+        非法号 12345 -> {"result":{"code":2,"message":"手机号格式错误"}}
+
+    成功判定：result.code == 1。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'magneton失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'Content-Type': 'application/json; charset=UTF-8', 'User-Agent': 'okhttp/4.12.0'})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.magneton.com/', timeout=10)
+            logger.info(f'magneton dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'magneton dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'countryCode': '86', 'mobileNumber': '19900000000', 'device': {'appName': 'WhiteBearDoctor', 'appVersion': '2.8', 'countryCode': 'CN', 'currencyCode': 'CNY', 'deviceId': '100d8559081756db47d', 'deviceName': 'Vivo iPA2375', 'languageCode': 'zh', 'latitude': '', 'locationEnabled': 0, 'longitude': '', 'machineModel': 'iPA2375', 'manufacturer': 'vivo', 'notificationEnabled': 0, 'platform': 1, 'systemName': 'Android', 'systemVersion': '14', 'timeZoneInterval': 28800}, 'landerId': ''}
+    payload['mobileNumber'] = phone
+    try:
+        r = s.post('https://www.magneton.com/whitebeardoctor/api/v1/authentication/retrieveSMSCode',
+                   json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'magneton失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----magneton{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    res = j.get('result') or {}
+    if isinstance(res, dict) and res.get('code') == 1:
+        return body
+    logger.info(f'magneton失败：{res.get("message") if isinstance(res, dict) else res}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton]
