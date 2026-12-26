@@ -3315,4 +3315,55 @@ def doctorbella(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella]
+def gzygxy(tab, browser, phone, dry_run=True):
+    """222 贵阳幼高专（sso.gzygxy.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_120，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://sso.gzygxy.com/verify-code/get
+           JSON {"param":{"mobile":"<手机号>","existUserVerify":false},"type":"SMS_VERIFY_CODE_V3"}
+        -> {"status":"OK","data":{"key":"...","expireTime":"..."}}   # 成功
+        非法号 12345 -> code 非 200（手机号格式错误）
+
+    成功判定：status == "OK"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'gzygxy失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'user-agent': 'Dart/2.17 (dart:io)', 'version': '383', 'app-code': 'android-user', 'content-type': 'application/json; charset=utf-8'})
+
+    if dry_run:
+        try:
+            r = s.get('https://sso.gzygxy.com/', timeout=10)
+            logger.info(f'gzygxy dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'gzygxy dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'param': {'mobile': '19900000000', 'existUserVerify': False}, 'type': 'SMS_VERIFY_CODE_V3'}
+    payload['param']['mobile'] = phone
+    try:
+        r = s.post('https://sso.gzygxy.com/verify-code/get', json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'gzygxy失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----gzygxy{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('status')) == 'OK' or j.get('code') == 200:
+        return body
+    logger.info(f'gzygxy失败：{j.get("message") or j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, gzygxy]
