@@ -3010,4 +3010,54 @@ def magneton(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton]
+def youtonwangluo(tab, browser, phone, dry_run=True):
+    """213 有通网络（pay.youtonwangluo.cn）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_104，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-25 实测（随机号 + 非法号 12345 双测）：
+      POST https://pay.youtonwangluo.cn/app/noToken/getVerifiedCode
+           form phone=<手机号>&type=1
+        -> {"code":200,"success":true,"message":"验证码发送成功！"}    # 成功
+        非法号 12345 -> {"code":404,"success":false,"message":"手机号格式不正确！"}
+
+    成功判定：code == 200。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'youtonwangluo失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'charset': 'utf-8', 'User-Agent': '1', 'content-type': 'application/x-www-form-urlencoded', 'Referer': 'https://servicewechat.com/wx88cbdb89891347e3/27/page-frame.html'})
+
+    if dry_run:
+        try:
+            r = s.get('https://pay.youtonwangluo.cn/', timeout=10)
+            logger.info(f'youtonwangluo dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'youtonwangluo dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://pay.youtonwangluo.cn/app/noToken/getVerifiedCode',
+                   data={'phone': phone, 'type': '1'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'youtonwangluo失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----youtonwangluo{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200:
+        return body
+    logger.info(f'youtonwangluo失败：{j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, cdrtc, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, youtonwangluo]
