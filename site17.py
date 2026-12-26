@@ -3279,4 +3279,49 @@ def sfexpress(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy, fanzhi, yunlizhi, csice, baicaidi, saechina, ddwj, tiangong, lddgo, sfexpress]  # weimob 复测仍 data.rs=2（云端）  # m95303 已下线：Actions 云端 ReadTimeout（本地/新加坡代理 200 可发码），云跑不通  # xz110 已下线：Actions 云端 ReadTimeout（25s/45s 均超时；本地/新加坡代理 200 可发码），云跑不通  # weimob 已下线：Actions 云端 data.rs=2（本地/新加坡代理 rs=1 成功、12345 rs=0），云跑不通  # pwma 已下线：Actions 云端 ConnectionError RemoteDisconnected（本地/新加坡代理 200 可发码，加 Chrome UA 重试仍断），云跑不通  # ddzuwu 已下线：Actions 云端返回 status=success code=201「请求环境不安全，禁止访问」（本地/新加坡代理 200 可发码），云跑不通  # chetuoche 已下线：Actions 云端返回 /_guard/html.js 人机校验页（本地/新加坡代理 200 可发码），云跑不通  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
+def shifou(tab, browser, phone, dry_run=True):
+    """世否科技（mplay-api.shifoukeji.com）短信接口（2026-12-26 实测）
+
+    来自 GitHub `joyear08/sms-boom` 的 sms.py 捕获重放 send_133，纯 HTTP POST、无图形码。
+    """
+    import json as _json
+
+    import requests
+
+    headers = {"Accept": "application/json, text/plain, */*", "User-Agent": "Mozilla/5.0 (Linux; Android 14; iPA2375 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Safari/537.36", "Content-Type": "application/json", "Origin": "https://fr-static.fafuruidj.com", "X-Requested-With": "com.farui.esports", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Referer": "https://fr-static.fafuruidj.com/", "Accept-Encoding": "gzip, deflate", "Accept-Language": "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7"}
+    payload = _json.loads("{\"phone\": \"19900000000\"}".replace("19900000000", phone))
+    qparams = None
+
+    sess = requests.Session()
+    sess.trust_env = False
+
+    if dry_run:
+        try:
+            r = sess.get('https://mplay-api.shifoukeji.com/', timeout=(8, 20), verify=False)
+            logger.info(f'世否科技 dry-run 站点状态 {r.status_code}')
+        except Exception as e:
+            logger.info(f'世否科技 dry-run 异常 {type(e).__name__}')
+        return None
+
+    try:
+        r = sess.request('POST', 'https://mplay-api.shifoukeji.com/api/sms', params=qparams, json=payload, headers=headers, timeout=(8, 25), verify=False)
+    except Exception as e:
+        logger.info(f'世否科技失败：请求异常 {type(e).__name__}: {e}')
+        return None
+    text = (r.text or "").strip()
+    logger.info(f'----世否科技{mask_phone(phone)}----：{text[:160]}')
+    try:
+        j = r.json()
+    except Exception:
+        j = None
+    try:
+        ok = j is not None and str(j.get('code')) == '200'
+    except Exception:
+        ok = False
+    if ok:
+        return text
+    logger.info(f'世否科技：发送失败 {str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [zzycn, tmsbuk, wangxinyun, jd100, winechun, bingchuan, guaguaiot, badianyike, game9377, matefix, unipus, qijulive, huace, xiezuocat, sdbao, mysmp, sdyts, dingdong, niuxuezhang, igetcool, airdoc, uqbike, top8341, zaiguahao, lvcchong, jswxjy, fanzhi, yunlizhi, csice, baicaidi, saechina, ddwj, tiangong, lddgo, sfexpress, shifou]  # weimob 复测仍 data.rs=2（云端）  # m95303 已下线：Actions 云端 ReadTimeout（本地/新加坡代理 200 可发码），云跑不通  # xz110 已下线：Actions 云端 ReadTimeout（25s/45s 均超时；本地/新加坡代理 200 可发码），云跑不通  # weimob 已下线：Actions 云端 data.rs=2（本地/新加坡代理 rs=1 成功、12345 rs=0），云跑不通  # pwma 已下线：Actions 云端 ConnectionError RemoteDisconnected（本地/新加坡代理 200 可发码，加 Chrome UA 重试仍断），云跑不通  # ddzuwu 已下线：Actions 云端返回 status=success code=201「请求环境不安全，禁止访问」（本地/新加坡代理 200 可发码），云跑不通  # chetuoche 已下线：Actions 云端返回 /_guard/html.js 人机校验页（本地/新加坡代理 200 可发码），云跑不通  # hellobike 已下线：Actions 云端返回 code=150 访问受限（本地/新加坡代理 200 可发码），云跑不通  # m120 已下线：Actions 云端空响应（本地/新加坡代理 200 可发码），云跑不通  # fesco 已下线：Actions 云端返回 source 参数为 null 的 500（本地/新加坡代理 200 可发码），云跑不通  # miaozo 已下线：Actions 云端返回 SMS_NAME_REQUIRE（本地/新加坡代理 200 可发码），云跑不通  # homedoctor 已下线：Actions 云端返回 HTML 拦截页（本地/新加坡代理 200 可发码），云跑不通  # wandao 已下线：Actions 云端 API 返回 403 Forbidden WAF（本地/新加坡代理 200 可发码；带 Referer/Origin 重试仍 403），云跑不通  # btbzwap 已下线：Actions 云端 ConnectTimeout（8092 端口连不上；本地/新加坡代理 200 可发码），云跑不通  # rsks 已下线：Actions 云端返回 WAF HTML 页（本地 state=200 发送成功，云端被 WAF 拦），云跑不通  # sichuanair 已下线：Actions 云端回 E-02-03-002 please send sms later（IP 频控）  # shippingchina 已下线：GitHub runner 连它 ConnectTimeout（本地/新加坡代理/check-host 都 200）；dzsc 已下线：dzsc.com 在 GitHub runner（海外 IP）持续 ConnectTimeout，云端跑不通，函数代码保留
