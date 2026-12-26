@@ -5027,4 +5027,69 @@ def douya(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya]
+def jd121(tab, browser, phone, dry_run=True):
+    """261 JD121（jdapi.jd121.cn）——joyear08/sms-boom sms.py 的 send_041 捕获重放
+
+    2026-12-27 实测（随机 138 手机号 + 非法号 12345 双测）：
+      GET https://jdapi.jd121.cn/uc/v2/getSMSCode
+        params: account=<phone>&sign_type=1&use_type=1
+        headers: okhttp/4.9.0, sourcetype 1025, sdkint 36, os android, brand OnePlus,
+                 model PJE110, channeltype oppo100_307_1025, versioncode 84, versionname v1.8.3,
+                 osversion 16, username ''
+        -> {"code":0,"message":"Success","data":{"mobile":"138****9290"}}     # 成功
+      非法号 12345 -> {"code":100009001,"message":"需要图形验证","data":{"mobile":""}}
+
+    成功判定：code == 0 且 message == 'Success'。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'jd121失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'okhttp/4.9.0',
+        'Accept-Encoding': 'gzip',
+        'sourcetype': '1025',
+        'sdkint': '36',
+        'os': 'android',
+        'brand': 'OnePlus',
+        'model': 'PJE110',
+        'channeltype': 'oppo100_307_1025',
+        'versioncode': '84',
+        'versionname': 'v1.8.3',
+        'osversion': '16',
+        'username': '',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://jdapi.jd121.cn/', timeout=10)
+            logger.info(f'jd121 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'jd121 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get('https://jdapi.jd121.cn/uc/v2/getSMSCode',
+                  params={'account': phone, 'sign_type': '1', 'use_type': '1'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'jd121失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----jd121{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0 and j.get('message') == 'Success':
+        return body
+    logger.info(f'jd121失败：{j.get("message") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya, jd121]
