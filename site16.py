@@ -4768,4 +4768,63 @@ def mokatech(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech]
+def cremomo(tab, browser, phone, dry_run=True):
+    """257 CreMoMo（ai-entity.cremomo.cn）——来自 GitHub LIuBaiDATA/data sub_2.py 的 send_cremomo 捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://ai-entity.cremomo.cn/user/send_code?platform=android&os_version=16&mode=PJE110&firm=OnePlus&channel=413415&version_code=1.0.0.1
+        json: {"itu_code":"+86","phone":"<手机号的 base64>","product_name":"CreMoMo"}
+        -> {"code":0,"msg":"成功","data":{"msg":"ok"}}          # 成功
+      非法号 12345 -> {"code":71003,"msg":"请输入手机号"}
+
+    成功判定：code == 0 且 msg == '成功'。
+    """
+    try:
+        import requests
+        import base64
+    except Exception as e:
+        logger.info(f'cremomo失败：缺少依赖（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'okhttp/4.8.0',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'timezone-name': 'Asia/Shanghai',
+        'timezone': '480',
+        'accept-language': 'zh-CN',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://ai-entity.cremomo.cn/', timeout=10)
+            logger.info(f'cremomo dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'cremomo dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        enc = base64.b64encode(str(phone).encode()).decode()
+        r = s.post('https://ai-entity.cremomo.cn/user/send_code',
+                   params={'platform': 'android', 'os_version': '16', 'mode': 'PJE110',
+                           'firm': 'OnePlus', 'channel': '413415', 'version_code': '1.0.0.1'},
+                   json={'itu_code': '+86', 'phone': enc, 'product_name': 'CreMoMo'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'cremomo失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----cremomo{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0 and j.get('msg') == '成功':
+        return body
+    logger.info(f'cremomo失败：{j.get("msg") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo]
