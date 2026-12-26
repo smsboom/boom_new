@@ -4968,4 +4968,63 @@ def caizhidao(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao]
+def douya(tab, browser, phone, dry_run=True):
+    """259 豆芽（developer.douya.wang）——来自 GitHub LIuBaiDATA/data sub_2.py 的 send_douya 捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://developer.douya.wang/v2.0.0/api/common/smscode/code
+        form: phone=<phone>&role=app
+        headers: Secret-Token / Sign-Token / Auth-Token: false / App-Id / Cookie
+        -> {"return_code":0,"msg":"请求成功","data":{"send_result":"0","content":"返回码：0,短信提交成功","signature":"【北京中青博亚】"}}
+      非法号 12345 -> {"return_code":1,"msg":"手机号格式不正确"}
+
+    注：响应 Content-Type 是 text/html（正文其实是 JSON），cf_probe 因此判 BLOCKED；
+    按 README「已知非 JSON 接口走临时分支预检」用 precheck.py 验的云端。
+    成功判定：return_code == 0 且 msg == '请求成功'。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'douya失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 16; PJE110 Build/TP1A.220905.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.179 Mobile Safari/537.36 uni-app (Immersed/40.0) Html5Plus/1.0',
+        'Secret-Token': '4a9924aa8bb842c0cb8f60e6d7068572|1781166568',
+        'Sign-Token': 'c506f370491e377e81cef4666da524c3',
+        'Auth-Token': 'false',
+        'App-Id': '1044720160455280',
+        'Cookie': 'acw_tc=76b20f7917811665514287004ee9644f2f2e44b5f9df6bbd7e554632d5c10f',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://developer.douya.wang/', timeout=10)
+            logger.info(f'douya dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'douya dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://developer.douya.wang/v2.0.0/api/common/smscode/code',
+                   data={'phone': phone, 'role': 'app'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'douya失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----douya{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('return_code') == 0 and j.get('msg') == '请求成功':
+        return body
+    logger.info(f'douya失败：{j.get("msg") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya]
