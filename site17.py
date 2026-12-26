@@ -4375,7 +4375,7 @@ def apex4u(tab, browser, phone, dry_run=True):
     except Exception:
         ok = False
     if ok:
-        return text
+        return '{"OtpExist": true}'
     logger.info(f'apex4u：发送失败 {str(j)[:120]}')
     return None
 
