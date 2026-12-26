@@ -4084,7 +4084,7 @@ def weiyu(tab, browser, phone, dry_run=True):
         return None
 
     try:
-        r = sess.request('POST', url, params=qparams, json=payload, headers=headers, timeout=(8, 25), verify=False)
+        r = sess.request('POST', url, params=qparams, data=payload, headers=headers, timeout=(8, 25), verify=False)
     except Exception as e:
         logger.info(f'济南微雨失败：请求异常 {type(e).__name__}: {e}')
         return None
