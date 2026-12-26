@@ -3955,4 +3955,52 @@ def yaofangwang(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang]
+def ps818(tab, browser, phone, dry_run=True):
+    """239 818PS（818ps.com）——来自 GitHub Resornesy/YY-Free 的 sms 接口清单（YY-Free 1.0.21 解码后 api_list 第 x 条）
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      GET https://818ps.com/site-api/send-tel-login-code?num=<手机号>&codeImg=undefined
+        -> {"stat":2,"sendsuccesscount":99999,"type":"tel","message":"已经成功发送或超过0次"}   # 成功
+        非法号 12345 -> {"stat":-10,"sendcount":0,"msg":"手机号码有误，请重新输入"}
+
+    成功判定：stat == 2。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'ps818失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'})
+
+    if dry_run:
+        try:
+            r = s.get('https://818ps.com/', timeout=10)
+            logger.info(f'ps818 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'ps818 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get('https://818ps.com/site-api/send-tel-login-code',
+                  params={'num': phone, 'codeImg': 'undefined'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'ps818失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----ps818{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('stat') == 2:
+        return body
+    logger.info(f'ps818失败：{j.get("msg") or j.get("message") or j.get("stat")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818]
