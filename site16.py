@@ -3657,4 +3657,52 @@ def weapp91160(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160]
+def jiliguala(tab, browser, phone, dry_run=True):
+    """233 叽里呱啦（ggr.jiliguala.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_016，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      GET https://ggr.jiliguala.com/api/user/sms?mobile=<手机号>&nonce=1B3B0C71B5E74FBF8187A31EB4D08752
+        -> {"code":0,"msgCode":"200","msgContent":"success"}      # 成功
+        非法号 12345 -> {"code":-1,"msgCode":"200","msgContent":"success","msg":"参数错误"}
+
+    成功判定：code == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'jiliguala失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+
+    if dry_run:
+        try:
+            r = s.get('https://ggr.jiliguala.com/', timeout=10)
+            logger.info(f'jiliguala dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'jiliguala dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.get('https://ggr.jiliguala.com/api/user/sms',
+                  params={'mobile': phone, 'nonce': '1B3B0C71B5E74FBF8187A31EB4D08752'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'jiliguala失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----jiliguala{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'jiliguala失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala]
