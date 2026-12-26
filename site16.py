@@ -4645,4 +4645,60 @@ def dianjixinli(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli]
+def xingzhits(tab, browser, phone, dry_run=True):
+    """255 星之途（xzw.api.xingzhits.cn）——来自 GitHub LIuBaiDATA/data sub_2.py 的 send_xingzhits 捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://xzw.api.xingzhits.cn/app/verify/login/sms/code/send
+        json: {"mobile": "<phone>"}
+        headers: appVersion 95, clientSource 1, deviceId …
+        -> {"code":0,"message":"操作成功","data":""}          # 成功
+      非法号 12345 -> {"code":40101,"message":"手机号请输入11个字符","data":null}
+
+    成功判定：code == 0 且 message == '操作成功'。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'xingzhits失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'okhttp/4.12.0',
+        'appVersion': '95',
+        'clientSource': '1',
+        'deviceId': '2f7f5cae6297f37f2b49e366ae2b61535',
+        'Content-Type': 'application/json; charset=UTF-8',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://xzw.api.xingzhits.cn/', timeout=10)
+            logger.info(f'xingzhits dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'xingzhits dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://xzw.api.xingzhits.cn/app/verify/login/sms/code/send',
+                   json={'mobile': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'xingzhits失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----xingzhits{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0 and j.get('message') == '操作成功':
+        return body
+    logger.info(f'xingzhits失败：{j.get("message") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits]
