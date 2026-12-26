@@ -3805,4 +3805,55 @@ def duodian(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian]
+def budingscan(tab, browser, phone, dry_run=True):
+    """236 不定扫描（www.budingscan.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_042，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://www.budingscan.com/server/send_msg
+           form current_device=A-20a775079b7f9319da11ee72b56d1304b&phone=<手机号>&nationCode=86
+        -> {"code":0,"msg":"ok"}                  # 成功
+        非法号 12345 -> {"code":10000,"msg":"参数有误"}
+
+    成功判定：code == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'budingscan失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'okhttp/4.9.2', 'Accept': 'application/json;UTF-8', 'X-AI-GATEWAY-APP-ID': '0717955433', 'X-AI-GATEWAY-TIMESTAMP': '1798254197', 'X-AI-GATEWAY-NONCE': 'rcs4uqb70JDDl8Ga', 'X-AI-GATEWAY-SIGNED-HEADERS': 'x-ai-gateway-app-id;x-ai-gateway-timestamp;x-ai-gateway-nonce', 'X-AI-GATEWAY-SIGNATURE': '7Za843tmFVIhcrluKdwwaSTt9OKVxI/ALplxQBUOofc=', 'X-request-id': 'f8dd9d8d-5e2e-4cd9-8d46-38219c247d43', 'X-device-id': 'e088a208-68a9-11f1-b6b6-b49691e04e00', 'X-phone-id': 'A-20a775079b7f9319da11ee72b56d1304b', 'X-uid': '', 'Accept-Language': 'zh-CN', 'X-nation': 'China', 'X-phone-os': 'android', 'X-ver': '3.6.3.0_public', 'X-phone-name': 'PJE110', 'X-brand': 'OnePlus', 'X-package-name': 'com.wibo.bigbang.ocr', 'X-channel': 'oppo'})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.budingscan.com/', timeout=10)
+            logger.info(f'budingscan dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'budingscan dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'current_device': 'A-20a775079b7f9319da11ee72b56d1304b', 'phone': '19900000000', 'nationCode': '86'}
+    payload['phone'] = phone
+    try:
+        r = s.post('https://www.budingscan.com/server/send_msg', data=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'budingscan失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----budingscan{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'budingscan失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan]
