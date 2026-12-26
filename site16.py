@@ -4425,4 +4425,58 @@ def okala(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818]
+def caiyun(tab, browser, phone, dry_run=True):
+    """250 彩云小译（biz.caiyunapp.com）——来自 GitHub lyplay/SMSBoom flask_app/api.json（2026-12-06 快照）的捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://biz.caiyunapp.com/v1/send_sms_code
+        headers: Referer https://fanyi.caiyunapp.com/ , Cy-Token: token 9876032166
+        json: {"phone_num": "<phone>", "area_code": "86"}
+        -> {"status":"ok","codeId":"…","rc":0}           # 成功
+      非法号 12345 -> {"msg": "Token needed", "rc": -2}
+
+    成功判定：rc == 0（或 status == 'ok'）。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'caiyun失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+        'Referer': 'https://fanyi.caiyunapp.com/',
+        'Cy-Token': 'token 9876032166',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://fanyi.caiyunapp.com/', timeout=10)
+            logger.info(f'caiyun dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'caiyun dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://biz.caiyunapp.com/v1/send_sms_code',
+                   json={'phone_num': phone, 'area_code': '86'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'caiyun失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----caiyun{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('rc') == 0 or j.get('status') == 'ok':
+        return body
+    logger.info(f'caiyun失败：{str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun]
