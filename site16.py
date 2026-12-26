@@ -3856,4 +3856,54 @@ def budingscan(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan]
+def zubajiezuhao(tab, browser, phone, dry_run=True):
+    """237 租巴姐租号（api-game.zubajiezuhao.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_057，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://api-game.zubajiezuhao.com/api/account/sendVCode
+           form phone=<手机号>&type=0
+        -> {"code":"0","desc":"ok","success":true}      # 成功
+        非法号 12345 -> {"code":"40001","desc":"参数有误,请检查","success":false}
+
+    成功判定：code == "0"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'zubajiezuhao失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'Mozilla/5.0 (Linux; Android 16; PJE110 Build/TP1A.220905.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.179 Mobile Safari/537.36', 'token': 'F+nFFZSjs28m7/JrEEH3nd+h49LUaCMV8WjMvVZKiWn02all8xZjUWkr+5iriqs/HrK7LtQTSIKziJFJeH6ftw==', 'deviceid': 'adfc6f1f9b4d4e7495822b74e1ae3d60', 'devicetoken': '7FCD6CE440D68B6FFA9C7FDB515C919972C3545C', 'x-versioncode': '1.0.5', 'x-versionnumber': '105', 'screenwidth': '1080', 'x-channel': 'zuhaohuoppo', 'devicebrand': 'OnePlus', 'androidid': '30df061e4147d019', 'packagename': 'com.ddxf.c.zhhu', 'model': 'PJE110', 'lebianversioncode': '105', 'systemversion': '16', 'vendorsystemversion': 'unknown'})
+
+    if dry_run:
+        try:
+            r = s.get('https://api-game.zubajiezuhao.com/', timeout=10)
+            logger.info(f'zubajiezuhao dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'zubajiezuhao dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://api-game.zubajiezuhao.com/api/account/sendVCode',
+                   data={'phone': phone, 'type': '0'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'zubajiezuhao失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----zubajiezuhao{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('code')) == '0':
+        return body
+    logger.info(f'zubajiezuhao失败：{j.get("desc") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao]
