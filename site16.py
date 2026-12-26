@@ -3906,4 +3906,53 @@ def zubajiezuhao(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao]
+def yaofangwang(tab, browser, phone, dry_run=True):
+    """238 药房网（pub.yaofangwang.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_003，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      GET https://pub.yaofangwang.com/4000/4000/0/guest.account.sendSMS?mobile=<手机号>&type=1&...
+        -> {"code":1,"result":true,"msg":null}      # 成功
+        非法号 12345 -> {"code":-1,"msg":"手机号格式不正确"}
+
+    成功判定：code == 1。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'yaofangwang失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'content-type': 'application/json', 'charset': 'utf-8', 'Referer': 'https://servicewechat.com/wx22c626a6d6d0f593/230/page-frame.html', 'Cookie': '', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'})
+
+    if dry_run:
+        try:
+            r = s.get('https://www.yaofangwang.com/', timeout=10)
+            logger.info(f'yaofangwang dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'yaofangwang dry-run：连通性检查异常 {e}')
+        return None
+
+    p = dict({'mobile': '19900000000', 'type': '1', 'get_from': 'wx_miniapp_1', '__client': 'app_wx', 'app_version': '7.1.59', 'osVersion': 'miniapp', 'deviceName': 'OPD2404', 'os': 'android', 'version': '8.0.63', 'market': 'OnePlus', 'networkType': 'true', 'lat': '31.221140483329414', 'lng': '121.54408972227351', 'user_city_name': '上海市', 'user_region_id': '', 'idfa': 'wx_0e1Y0WZv3PVNI53p184w3mWmrZ0Y0WZZ', 'device_no': 'wx_0e1Y0WZv3PVNI53p184w3mWmrZ0Y0WZZ'}); p['mobile'] = phone
+    try:
+        r = s.get('https://pub.yaofangwang.com/4000/4000/0/guest.account.sendSMS', params=p, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'yaofangwang失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----yaofangwang{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 1:
+        return body
+    logger.info(f'yaofangwang失败：{j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang]
