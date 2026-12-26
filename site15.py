@@ -2649,7 +2649,5 @@ def nowcn(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [minimax, ms, shangliao, zaomeng, feishu,
-             mathtool, editor135, cv52, wjx,
-             jisilu, mubu, sole, ncpssd, cjbform, jinshuju, hanyi, nowcn]
+FUNCTIONS = [minimax, ms, shangliao, zaomeng, feishu, mathtool, editor135, cv52, wjx, jisilu, mubu, sole, cjbform, jinshuju, hanyi, nowcn]
 # 2026-12-23 精简：本文件仅保留以上 17 个站点；原 site16/site17 函数已并入，16/17 只留框架

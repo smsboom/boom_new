@@ -732,4 +732,4 @@ def hhax(tab, browser, phone, dry_run=True):
     return sms_body
 
 # 本文件站点清单：新增站点函数后把名字加进这里，main.py 自动汇总
-FUNCTIONS = [wanxing2, edraw, cmdi, hepdxs, yonghong, sangfor, modao, hhax]  # doudou2 已下线：发码接口不存在，2026-12-23用户决定
+FUNCTIONS = [wanxing2, edraw, cmdi, yonghong, sangfor, modao, hhax]  # doudou2 已下线：发码接口不存在，2026-12-23用户决定
