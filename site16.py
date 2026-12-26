@@ -3315,4 +3315,55 @@ def doctorbella(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella]
+def chuangyinzi(tab, browser, phone, dry_run=True):
+    """223 创银子（tcapp.chuangyinzi.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_123，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST http://tcapp.chuangyinzi.com/api/code/getcode
+           form appType=2&appVersion=3.2.4&phone=<手机号>&codeType=0
+        -> {"code":1,"info":"验证码发送成功","success":true}   # 成功
+        非法号 12345 -> 手机号格式错误
+
+    成功判定：code == 1 或 success is True。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'chuangyinzi失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'okhttp-okgo/jeasonlzy', 'Accept-Language': 'zh-CN,zh;q=0.8', 'Content-Type': 'application/x-www-form-urlencoded'})
+
+    if dry_run:
+        try:
+            r = s.get('http://tcapp.chuangyinzi.com/', timeout=10)
+            logger.info(f'chuangyinzi dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'chuangyinzi dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'appType': '2', 'appVersion': '3.2.4', 'phone': '19900000000', 'codeType': '0'}
+    payload['phone'] = phone
+    try:
+        r = s.post('http://tcapp.chuangyinzi.com/api/code/getcode', data=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'chuangyinzi失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----chuangyinzi{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 1 or j.get('success') is True:
+        return body
+    logger.info(f'chuangyinzi失败：{j.get("message") or j.get("msg") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi]
