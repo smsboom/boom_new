@@ -4536,4 +4536,57 @@ def bg84185858(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858]
+def echoic(tab, browser, phone, dry_run=True):
+    """253 echoic（api.echoic.cn）——来自 GitHub LIuBaiDATA/data sub_2.py 的 send_echoic 捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://api.echoic.cn/api/sms/send
+        json: {"phone": "<phone>", "scene": 1}
+        -> {"code":200,"msg":"success","data":null}                  # 成功
+      非法号 12345 -> {"code":400,"msg":"手机号格式不正确","data":null}
+
+    成功判定：code == 200 且 msg == 'success'。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'echoic失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'Dart/3.11 (dart:io)',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://api.echoic.cn/', timeout=10)
+            logger.info(f'echoic dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'echoic dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://api.echoic.cn/api/sms/send',
+                   json={'phone': phone, 'scene': 1}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'echoic失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----echoic{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 200 and j.get('msg') == 'success':
+        return body
+    logger.info(f'echoic失败：{j.get("msg") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic]
