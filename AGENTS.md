@@ -10,3 +10,11 @@
 - 站点清单以各 siteNN.py 末尾的 FUNCTIONS 为准；下线站点从
   FUNCTIONS 移除即可，函数代码可保留。
 - 单站超时封顶 90 秒（common.py SITE_TIMEOUT），超时算失败跳过。
+- **不要加国外站**（2026-12-26 用户决定）：伊朗/印度/孟加拉/哈萨克/
+  俄罗斯等国外站点国内手机号收不到短信，已下线 16 个
+  （aloghesti/andarz/aptekaplus/balad/cafebazaar/drnext/findclone/
+  gisheh7/mrbilit/nobat/okala/workindia/flipkart/udaan/bdtickets/gapim），
+  不要恢复，也不要再从 salvo-endpoints 等国外清单批量搬站。
+  新站必须用国内 1 开头手机号实测能收到才加进 FUNCTIONS。
+- **不要加政府/事业单位站**（2026-12-26 用户决定）：fjszws/zyjy/
+  ncpssd/hepdxs/kzxy/cdrtc 已下线，不要恢复。
