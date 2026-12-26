@@ -4479,4 +4479,61 @@ def caiyun(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun]
+def bg84185858(tab, browser, phone, dry_run=True):
+    """252 熊猫快收（bg.84185858.com）——来自 GitHub MallocPointer/SMSBoom-Terminal 的 SMSBoom.py 零参 request_url94 捕获重放
+
+    2026-12-26 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://bg.84185858.com/index.php?m=Home&c=Login&a=sendVerifyCode
+        form: mobile=<phone>
+        -> {"a":0,"m":"验证码已发送","success":true,"e":"0","d":{"verifyId":"…"}}
+      非法号 12345 -> {"a":1,"m":"手机号错误","success":false,"e":"-1000010104","d":null}
+
+    成功判定：success == True 或 a == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'bg84185858失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept-Language': 'zh-cn',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Origin': 'https://bg.84185858.com',
+        'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.1.2 Mobile/15E148 Safari/604.1',
+        'Referer': 'https://bg.84185858.com/index.php?m=Home&c=Login&a=register',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://bg.84185858.com/', timeout=10)
+            logger.info(f'bg84185858 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'bg84185858 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://bg.84185858.com/index.php?m=Home&c=Login&a=sendVerifyCode',
+                   data={'mobile': phone}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'bg84185858失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----bg84185858{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('success') is True or j.get('a') == 0:
+        return body
+    logger.info(f'bg84185858失败：{j.get("m") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858]
