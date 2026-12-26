@@ -3160,4 +3160,56 @@ def henankejia(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia]
+def etcjz(tab, browser, phone, dry_run=True):
+    """218 四川ETC（qtzl.etcjz.cn）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_110，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://qtzl.etcjz.cn/newProd/prod/iaw/portal/sendCode
+           JSON {"loginSource":"69af303ba2eb4608a099163f0d2a5dbd","accessToken":"","customerId":"","mobile":"<手机号>","businessType":0}
+        -> {"code":0,"data":{...},"info":"短信验证码发送成功"}      # 成功
+        非法号 12345 -> code 403001（手机号格式错误）
+
+    成功判定：code == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'etcjz失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'Mozilla/5.0 (Linux; Android 14; RMX3920 Build/UKQ1.231108.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.180 Mobile Safari/537.36 XWEB/1380353 MMWEBSDK/20240405 MMWEBID/8255 MicroMessenger/Lite Luggage/4.2.7 QQ/9.3.10.37675 NetType/5G Language/zh_CN ABI/arm64 MiniProgramEnv/android', 'content-type': 'application/json;charset=UTF-8', 'access-token': '', 'Referer': 'https://servicewechat.com/wx008c60533388527a/404/page-frame.html'})
+
+    if dry_run:
+        try:
+            r = s.get('https://qtzl.etcjz.cn/', timeout=10)
+            logger.info(f'etcjz dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'etcjz dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'loginSource': '69af303ba2eb4608a099163f0d2a5dbd', 'accessToken': '', 'customerId': '', 'mobile': '19900000000', 'businessType': 0}
+    payload['mobile'] = phone
+    try:
+        r = s.post('https://qtzl.etcjz.cn/newProd/prod/iaw/portal/sendCode',
+                   json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'etcjz失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----etcjz{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'etcjz失败：{j.get("info") or j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, etcjz]
