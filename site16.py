@@ -3160,4 +3160,56 @@ def henankejia(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia]
+def qdjk(tab, browser, phone, dry_run=True):
+    """219 青岛健康（m.qdjk.cn）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_114，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://m.qdjk.cn/opm-account/api/v2/auth/sms/send
+           JSON {"mobile":"<手机号>","type":1,"code":"uh@PPVEQ^AlER"}
+        -> {"code":0,"msg":"成功"}                  # 成功
+        非法号 12345 -> {"code":3,"msg":"非法手机号"}
+
+    成功判定：code == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'qdjk失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'platform': '2', 'user-agent': 'Mozilla/5.0 (Linux; Android 14; iPA2375 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Safari/537.36 (Immersed/28.0) Html5Plus/1.0', 'Content-Type': 'application/json'})
+
+    if dry_run:
+        try:
+            r = s.get('https://m.qdjk.cn/', timeout=10)
+            logger.info(f'qdjk dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'qdjk dry-run：连通性检查异常 {e}')
+        return None
+
+    payload = {'mobile': '19900000000', 'type': 1, 'code': 'uh@PPVEQ^AlER'}
+    payload['mobile'] = phone
+    try:
+        r = s.post('https://m.qdjk.cn/opm-account/api/v2/auth/sms/send',
+                   json=payload, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'qdjk失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----qdjk{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('code') == 0:
+        return body
+    logger.info(f'qdjk失败：{j.get("msg") or j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk]
