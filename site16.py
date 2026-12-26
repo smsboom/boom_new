@@ -3560,4 +3560,52 @@ def linqi(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi]
+def isignet(tab, browser, phone, dry_run=True):
+    """230 中安（asms-m.isignet.cn:7676）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_001，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://asms-m.isignet.cn:7676/ASMSServer/user/sendVerifyCode
+           JSON {"mobile":"<手机号>","version":"1.0"}
+        -> 成功 JSON / 非法号 12345 返回手机号错误
+    成功判定：status == "0000"。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'isignet失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({'User-Agent': 'Mozilla/5.0 (Linux; Android 15; OPD2404 Build/UKQ1.231108.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.58 Mobile Safari/537.36', 'Content-Type': 'application/json', 'Referer': 'https://servicewechat.com/wxc15545eddbffa68f/23/page-frame.html'})
+
+    if dry_run:
+        try:
+            r = s.get('https://asms-m.isignet.cn:7676/', timeout=10)
+            logger.info(f'isignet dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'isignet dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://asms-m.isignet.cn:7676/ASMSServer/user/sendVerifyCode',
+                   json={'mobile': phone, 'version': '1.0'}, timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'isignet失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----isignet{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if str(j.get('status')) == '0000' or j.get('code') in (0, 200) or j.get('success') is True:
+        return body
+    logger.info(f'isignet失败：{j.get("msg") or j.get("message") or j.get("code")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet]
