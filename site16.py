@@ -3705,4 +3705,54 @@ def jiliguala(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala]
+def kuaishou(tab, browser, phone, dry_run=True):
+    """234 快手（id.kuaishou.com）——来自 GitHub joyear08/sms-boom 的 sms.py 捕获重放
+    （send_017，send_001–130 半区，此前双测通过但未用的余量；site17 未占用）。
+
+    2026-12-26 实测（随机号 + 非法号 12345 双测）：
+      POST https://id.kuaishou.com/pass/kuaishou/sms/requestMobileCode
+           form sid=kuaishou.recharge.web&phone=<手机号>&type=53&countryCode=%2B86
+        -> {"result":1,"sid":"kuaishou.recharge.web"}      # 成功
+        非法号 12345 -> {"result":100110011,"error_msg":"请输入有效的手机号"}
+
+    成功判定：result == 1。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'kuaishou失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+
+    if dry_run:
+        try:
+            r = s.get('https://id.kuaishou.com/', timeout=10)
+            logger.info(f'kuaishou dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'kuaishou dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://id.kuaishou.com/pass/kuaishou/sms/requestMobileCode',
+                   data={'sid': 'kuaishou.recharge.web', 'phone': phone, 'type': '53', 'countryCode': '+86'},
+                   timeout=15)
+        body = r.text
+    except Exception as e:
+        logger.info(f'kuaishou失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----kuaishou{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('result') == 1:
+        return body
+    logger.info(f'kuaishou失败：{j.get("error_msg") or j.get("result")}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou]
