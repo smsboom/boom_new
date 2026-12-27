@@ -5159,4 +5159,58 @@ def cp17500(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya, jd121, cp17500]
+def hqew(tab, browser, phone, dry_run=True):
+    """263 华强电子网（www.hqew.com）—— crawl3_s16 新种子（chinaz 行业榜）扫描发现
+
+    2026-12-27 实测（随机 138 手机号 + 非法号 12345 双测）：
+      POST https://www.hqew.com/home2019/AjaxSendSms
+        form: mobile=<phone>
+        -> {"StatusCode":0,"Message":"JK<hex>","Sign":"<hex>"}   # 成功
+      非法号 12345 -> {"StatusCode":1,"Message":"手机号格式不正确"}
+    cf_probe PASS（SIN，200，3940ms）。
+
+    成功判定：StatusCode == 0。
+    """
+    try:
+        import requests
+    except Exception as e:
+        logger.info(f'hqew失败：缺少 requests（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+        'Referer': 'https://www.hqew.com/',
+        'X-Requested-With': 'XMLHttpRequest',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.hqew.com/', timeout=10)
+            logger.info(f'hqew dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'hqew dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        r = s.post('https://www.hqew.com/home2019/AjaxSendSms',
+                   data={'mobile': phone}, timeout=15, verify=False)
+        body = r.text
+    except Exception as e:
+        logger.info(f'hqew失败：请求异常 {e}')
+        return None
+
+    logger.info(f'----hqew{mask_phone(phone)}----：{body[:200]}')
+    try:
+        j = r.json()
+    except Exception:
+        return None
+    if j.get('StatusCode') == 0:
+        return body
+    logger.info(f'hqew失败：{j.get("Message") or str(j)[:120]}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya, jd121, cp17500, hqew]
