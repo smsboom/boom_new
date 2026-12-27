@@ -5092,4 +5092,71 @@ def jd121(tab, browser, phone, dry_run=True):
     return None
 
 
-FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya, jd121]
+def cp17500(tab, browser, phone, dry_run=True):
+    """262 17500彩票（login.17500.cn）——B线扫描 chinaz 排行榜时发现的登录短信接口
+
+    2026-12-27 实测（随机 138 手机号 + 非法号 12345 双测）：
+      GET  https://login.17500.cn/v2/captcha/number   -> 5 位数字图形验证码 PNG（会话 cookie 绑定）
+      POST https://login.17500.cn/v2/sms/send
+        form: phone=<phone>&xfrom=&captcha=<图形码>
+        -> {"status":1,"msg":"发送成功"}              # 成功
+      非法号 12345 -> {"status":0,"msg":"手机号输入有误"}
+      空验证码 -> {"status":0,"msg":"验证码不正确或已过期"}
+
+    图形码用 ddddocr 识别（requirements 里已有 ddddocr==1.5.5 / Pillow）；
+    验证码一次性（发送成功后作废），识别错误就换一张重试，最多 5 次。
+    成功判定：status == 1。
+    """
+    try:
+        import requests
+        import ddddocr
+    except Exception as e:
+        logger.info(f'cp17500失败：缺少依赖（{e}）')
+        return None
+
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.headers.update({
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+        'Referer': 'https://login.17500.cn/v2/user/login.html',
+        'Origin': 'https://login.17500.cn',
+    })
+
+    if dry_run:
+        try:
+            r = s.get('https://www.17500.cn/', timeout=10)
+            logger.info(f'cp17500 dry-run 通过（站点连通 HTTP {r.status_code}）')
+        except Exception as e:
+            logger.info(f'cp17500 dry-run：连通性检查异常 {e}')
+        return None
+
+    try:
+        ocr = ddddocr.DdddOcr(show_ad=False)
+    except Exception as e:
+        logger.info(f'cp17500失败：ddddocr 初始化异常 {e}')
+        return None
+
+    for attempt in range(5):
+        try:
+            r = s.get('https://login.17500.cn/v2/captcha/number', timeout=15, verify=False)
+            code = ocr.classification(r.content)
+            if not code:
+                continue
+            rr = s.post('https://login.17500.cn/v2/sms/send',
+                        data={'phone': phone, 'xfrom': '', 'captcha': code},
+                        timeout=15, verify=False)
+            body = rr.text
+            logger.info(f'cp17500 attempt {attempt} code={code} -> {body[:160]}')
+            try:
+                j = rr.json()
+            except Exception:
+                continue
+            if j.get('status') == 1:
+                return body
+        except Exception as e:
+            logger.info(f'cp17500 attempt {attempt} 异常：{e}')
+    return None
+
+
+FUNCTIONS = [xunjie, shuidi, solarbe, chem17, yolanda, eheren, eqxiu, acadsoc, draw, douban, henhuo, hujiang, cctalk, neteasecg, juhe, tanwan, qzrc, muchong, jiemo, danke, jiuwei, ixingoo, hypergryph, jihuanshe, hulian120, yinghecloud, hosian, iskytrip, starrypro, gdccdz, ycfwcx, maogp, gaodun, jinnuodai, touker, guominpension, daoran, sxweiyong, vqiot, gzjingzhen, daojia, loncin, taichangwang, magneton, cqjjb, henankejia, qdjk, qmbabys, doctorbella, chuangyinzi, tangke2023, robopoet, hhsyl, linqi, isignet, weapp91160, jiliguala, kuaishou, duodian, budingscan, zubajiezuhao, yaofangwang, ps818, caiyun, bg84185858, echoic, dianjixinli, xingzhits, mokatech, cremomo, caizhidao, douya, jd121, cp17500]
